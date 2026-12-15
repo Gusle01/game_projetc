@@ -1,0 +1,44 @@
+extends RefCounted
+
+static func write(game):
+	var path = game.save_path
+	if path.is_empty(): return
+	var data = {
+		"version": 2, "seed": game.deposits.world_seed,
+		"collected": game.deposits.collected, "holes": game.terrain.holes,
+		"position": game.player.position, "yaw": game.player.rotation.y,
+		"pitch": game.camera.rotation.x
+	}
+	for key in ["cash","bag","bread","maximum","stamina","drill","capacity","lift","express","deepest","checkpoint","relic"]:
+		data[key] = game.get(key)
+	var file = FileAccess.open(path+".tmp",FileAccess.WRITE)
+	if file:
+		file.store_var(data)
+		file.flush()
+		var ok = file.get_error()==OK
+		file.close()
+		if ok and DirAccess.rename_absolute(path+".tmp",path)==OK: return
+	game.message("저장 실패 · 디스크 여유 공간을 확인하세요")
+
+static func restore(game):
+	var path = game.save_path
+	if path.is_empty() or not FileAccess.file_exists(path): return false
+	var file = FileAccess.open(path,FileAccess.READ)
+	var data = file.get_var() if file else null
+	var fields = ["cash","bag","bread","maximum","stamina","drill","capacity","lift","express","deepest","checkpoint","relic"]
+	if not data is Dictionary or data.get("version") != 2 or not data.has_all(fields+["holes","collected","seed","position","yaw","pitch"]):
+		game.save_path = ""
+		game.message("저장 파일을 읽지 못했습니다. 원본을 보호하려고 자동 저장을 껐어요.")
+		return false
+	for key in fields: game.set(key,data[key])
+	game.terrain.holes = data.holes
+	game.terrain.rebuild()
+	game.deposits.generate(data.seed)
+	game.deposits.collected = data.collected
+	game.deposits.reveal(data.holes.keys())
+	game.player.position = data.position
+	game.player.rotation.y = data.yaw
+	game.camera.rotation.x = data.pitch
+	if game.drill: game.equip_drill()
+	game.message("이전 탐험을 이어갑니다")
+	return true
