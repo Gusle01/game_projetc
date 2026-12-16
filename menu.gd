@@ -20,6 +20,8 @@ const PAGE_SIZE = 6
 const HELP = -13
 const ORDERS = -14
 const DEEP = -15
+const WORKSHOP = -16
+var workbench = preload("res://workshop_panel.gd").new()
 var previous_page = -5
 var help_from_settings = false
 var paused_here = false
@@ -237,6 +239,9 @@ func refresh():
 	if shop==-3:
 		start.text = "이어서 탐험하기    [Enter]" if game.resumed else "탐험 시작    [Enter]"
 		return
+	if shop==WORKSHOP:
+		workbench.draw()
+		return
 	if shop==DEEP:
 		action.hide()
 		game.expedition.deep.panel(self)
@@ -258,7 +263,7 @@ func refresh():
 		for i in controls.size():
 			rows[i].show()
 			rows[i].text = controls[i]
-		info.text = "F5  저장     ·     Esc  설정     ·     F1  조작법"
+		info.text = "U  공방과 창고   ·   C  루미 탐사   ·   F5  저장   ·   Esc  설정"
 		action.hide()
 		close.text = "설정으로   [Esc]" if help_from_settings else "탐험으로   [F1 / Esc]"
 		return
@@ -378,6 +383,8 @@ func refresh():
 		choice(order_label(),show_page.bind(ORDERS),actions).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		if game.bag.has(game.Catalog.SEALED):
 			choice("유물 1개 감정   ·   80원",appraise,actions).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if shop==0 and not game.workshop.cargo.is_empty():
+		choice("창고 물건 확인   ·   %d개   /   %d원" % [game.workshop.cargo.size(),game.workshop.quote()],workbench.open.bind(self,2))
 	if shop in [1,3]:
 		var start = 0 if shop==1 else 3
 		for i in range(start,start+3):
@@ -395,6 +402,8 @@ func refresh():
 			info.text = "모두 보관 중   ·   Tab 제작 목표   /   Q 납품 의뢰"
 		if game.bag.has(game.Catalog.SEALED) and not game.held.has(game.Catalog.SEALED):
 			info.text = "미감정 유물은 개당 100원에 팔립니다."
+	if shop==0 and not game.workshop.cargo.is_empty() and not game.bag.has(game.Catalog.SEALED):
+		info.text = "가방과 창고는 따로 판매해요."
 	action.text = "[E]   "+game.offer(shop) if shop>=0 else "빵 먹기   ·   체력 +60"
 	action.disabled = (shop == 0 and game.total()==0) or (shop==-1 and (game.bread==0 or game.stamina>=game.maximum)) or (shop==1 and game.capacity>=20)
 
@@ -537,6 +546,7 @@ func house_page():
 			choice("제작대   ·   탐지기와 장갑",show_page.bind(-10))
 			choice("집 꾸미기",show_page.bind(-11))
 			choice("마을 상점 확장",show_page.bind(-12))
+			choice("공방과 창고   [U]",workbench.open.bind(self))
 			choice("마당으로 나가기",leave_house)
 			info.text = "발견물 %d / 41종   ·   G로 전시 교체" % game.discovered.size()
 		-10:

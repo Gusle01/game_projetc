@@ -61,6 +61,11 @@ func _draw():
 	caption(1177,102,"%02d:%02d" % [minutes/60,minutes%60],"fff0ca",17)
 	if not compact and not game.lodge.inside and game.player.position.y<0 and game.expedition.room()<0:
 		depth_meter()
+	if game.workshop.freight and not compact:
+		var w = game.workshop
+		draw_style_box(panel,Rect2(975,130,282,43))
+		caption(994,158,"창고   %d / %d" % [w.cargo.size(),w.CAPACITY[w.freight]],"ffce69" if w.cargo.size()==w.CAPACITY[w.freight] else "cdeae2",17)
+		caption(1135,158,"U  "+("자동" if w.automatic else "수동"),"ffce69",17)
 	draw_reticle()
 	if game.recall>0:
 		var progress = clampf(game.recall/2,0,1)
@@ -75,6 +80,8 @@ func _draw():
 			screen = center+Vector2(local.x,-local.y).normalized()*780
 			if screen==center: screen.y = 595
 		screen = screen.clamp(Vector2(85,170),Vector2(1195,561))
+		if game.lodge.radar=="광맥" and screen.distance_to(center)<68:
+			screen.y = center.y-84
 		if game.pickup_target!=null and Rect2(405,330,470,220).has_point(screen): return
 		draw_arc(screen,16,0,TAU,24,Color("ffcf4d"),3,true)
 		draw_circle(screen,5,Color("fff5b7"))

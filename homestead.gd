@@ -49,7 +49,8 @@ func setup(owner):
 	room.visible = inside
 	refresh_gallery()
 	place_pet(0)
-	placard(self,"전시실  ·  공방",Vector3(0,3.55,8.24),0.008,PI)
+	game.box(self,Vector3(0,3.06,7.57),Vector3(2.65,0.58,0.16),"1f5054")
+	placard(self,"전시실  ·  공방",Vector3(0,3.06,7.47),0.006,PI)
 
 func intact_cell(cell):
 	if available(cell): return cell
@@ -409,6 +410,7 @@ func uncover(cells):
 
 func scan():
 	if inside: return
+	if radar=="광맥": scan_left = 0
 	if made.has(1) and (not made.has(0) or radar!="보물"): radar = "보물"
 	elif made.has(0) and radar!="금속": radar = "금속"
 	else: radar = ""
@@ -441,6 +443,6 @@ func step(dt):
 	scan_left = maxf(0,scan_left-dt)
 	if scan_left>0:
 		var cell = marker_cell
-		if radar=="금속": marker = game.deposits.location(cell)
-		if inside or (radar=="보물" and not buried.has(cell)) or (radar=="금속" and game.deposits.collected.has(cell)):
+		if radar in ["금속","광맥"]: marker = game.deposits.location(cell)
+		if inside or (radar=="보물" and not buried.has(cell)) or (radar in ["금속","광맥"] and game.deposits.collected.has(cell)):
 			scan_left = 0

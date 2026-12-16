@@ -193,6 +193,7 @@ func meadow():
 	for side in [-1,1]:
 		for j in range(-4,5):
 			var base = Vector3(side*rng.randf_range(11,13),0.47,j*3)
+			if side==-1 and j in [-3,-2]: base.x = -14.55
 			for k in 3:
 				Parts.ball(self,base+Vector3(0,0,k*0.53),Vector3(1.6,rng.randf_range(1,2.5),1.48),["589648","72b44b","97c74c"][k])
 			Parts.ball(self,base+Vector3(-side,0,0),Vector3(0.97,0.74,1.1),"858479")

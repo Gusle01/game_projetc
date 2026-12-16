@@ -6,6 +6,7 @@ const COLORS = ["e78735","347482","cc5255","7563aa","39445a"]
 const Catalog = preload("res://catalog.gd")
 const LOOT = Catalog.NAMES
 const VALUES = Catalog.VALUES
+var workshop = preload("res://workshop.gd").new()
 var lodge = preload("res://homestead.gd").new()
 var guide = preload("res://guide.gd").new()
 var progress = preload("res://progression.gd").new()
@@ -176,6 +177,8 @@ func _ready():
 	deposits.process_mode = Node.PROCESS_MODE_PAUSABLE
 	get_tree().auto_accept_quit = false
 	orders.game = self
+	add_child(workshop)
+	workshop.game = self
 	add_child(terrain)
 	add_child(deposits)
 	add_child(expedition)
@@ -220,10 +223,12 @@ func _ready():
 	Preferences.load_local(self)
 	if not resumed:
 		deposits.generate(randi())
+		workshop.generate(true)
 	progress.setup(self)
 	expedition.generate()
 	guide.setup()
 	lodge.setup(self)
+	workshop.setup()
 	tool.visible = not lodge.inside
 	village.update(day_time)
 	started = get_tree().current_scene != self
@@ -269,7 +274,7 @@ func _input(event):
 				menu.show_page(menu.HELP)
 			elif event.keycode==KEY_F1 and menu.shop==menu.HELP:
 				menu.dismiss()
-			elif event.keycode in [KEY_ESCAPE,KEY_TAB,KEY_J,KEY_Q]:
+			elif event.keycode in [KEY_ESCAPE,KEY_TAB,KEY_J,KEY_Q] or (event.keycode==KEY_U and menu.shop==menu.WORKSHOP):
 				menu.dismiss()
 			elif menu.shop==menu.DEEP and event.keycode in [KEY_1,KEY_2,KEY_3,KEY_R]:
 				expedition.deep.shortcut(event.keycode)
@@ -299,11 +304,14 @@ func _input(event):
 				elif guide.nearby()>=0: menu.show_page(-8)
 				elif expedition.nearby()>=0: expedition.unlock()
 				elif expedition.at_clock(): menu.show_page(-6)
+				elif workshop.at_crane(): menu.workbench.open(menu,2)
 				elif nearby()>=0: menu.show_page(nearby())
 			KEY_G:
 				if lodge.inside:
 					lodge.page = (lodge.page+1)%maxi(1,ceili(discovered.size()/6.0))
 					lodge.refresh_gallery()
+			KEY_U: menu.workbench.open(menu)
+			KEY_C: workshop.scan()
 			KEY_T: lodge.scan()
 			KEY_V:
 				if lodge.expanded.has(4) and not lodge.inside and player.position.y>=0:
@@ -515,6 +523,7 @@ func pickup():
 	discovered[kind] = true
 	pickup_target = null
 	sound.play("find")
+	if bag.size()==capacity and workshop.automatic: workshop.send()
 	if bag.size()==capacity and timer<=0:
 		message("가방이 가득 찼어요   ·   Tab 가방   /   R 귀환")
 
@@ -523,13 +532,16 @@ func pickup_hint():
 	pickup_target = deposits.aimed(camera,player.position,reach)
 	pickup_in_reach = pickup_target!=null and deposits.reachable(pickup_target,player.position,reach)
 
+func dig_interval(depth):
+	return progress.delay(depth)*workshop.delay_factor()*(0.9 if lodge.expanded.has(1) else 1.0)
+
 func dig(hit,normal=Vector3.UP):
-	var removed = terrain.excavate(hit,RADII[equipped]+0.15*progress.levels[2])
+	var removed = terrain.excavate(hit,RADII[equipped]+0.15*progress.levels[2]+workshop.radius_bonus())
 	if removed.is_empty():
 		message("300m 도달!  R로 귀환하세요" if hit.y<=-terrain.LIMIT else "채굴 구역 끝입니다")
 		return
-	cooldown = progress.delay(-hit.y)*(0.9 if lodge.expanded.has(1) else 1.0)*(2 if stamina<=0 else 1)
-	stamina = max(0,stamina-COSTS[equipped])
+	cooldown = dig_interval(-hit.y)*(2 if stamina<=0 else 1)
+	stamina = max(0,stamina-workshop.stamina_cost())
 	swing = 0.24
 	var ore = deposits.reveal(removed,true)
 	sound.impact(equipped,hit.y,ore>=0)
@@ -623,13 +635,14 @@ func _physics_process(dt):
 	hint.text = ""
 	if not hud.compact:
 		if player.position.y>=0:
-			hint.text = "WASD 이동     좌클릭 채굴     Tab 가방     F1 조작법     Esc 설정"
+			hint.text = "WASD 이동     좌클릭 채굴     Tab 가방     U 공방     F1 조작법"
 		else:
 			hint.text = "좌클릭 채굴     F 줍기     Tab 가방     R 귀환     F1 조작법"
 			if lodge.made.has(0) or lodge.made.has(1):
 				hint.text = "F 줍기     T 탐지기     Tab 가방     R 귀환     F1 조작법"
 	if player.position.distance_to(lodge.DOOR)<2.4: hint.text = "[E] 내 집  ·  박물관과 제작대"
 	if i>=0: hint.text = "[E]  "+menu.PEOPLE[i]+"와 대화하기   ·   "+SHOPS[i]
+	if workshop.at_crane(): hint.text = "[E]  광물 운송소   ·   창고 관리"
 	var room = expedition.room()
 	if room>=0: hint.text = expedition.NAMES[room] + ("   ·   상자 개봉 완료   /   J 도감" if expedition.opened.has(room) else "   ·   금빛 상자를 찾으세요")
 	if expedition.at_clock(): hint.text = "[E]  멈춘 시계 조사하기"
