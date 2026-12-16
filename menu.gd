@@ -139,7 +139,7 @@ func refresh():
 	title.add_theme_font_size_override("font_size",44 if shop==-3 else 32)
 	if shop==-3:
 		title.text = "지구 반대편까지"
-		balance.text = "발굴 일지    /    04     ·     멈춘 시계"
+		balance.text = "발굴 일지    /    05     ·     마을의 하루"
 		for i in 3:
 			rows[i].show()
 			rows[i].text = ["01     뒷마당에서 보물 찾기","02     채굴한 광물로 장비 강화","03     지하 42m의 수수께끼 풀기"][i]

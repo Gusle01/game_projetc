@@ -32,10 +32,11 @@ func _ready():
 	clips.crystal = tone(740,0.34)
 	clips.find = tone(988,0.26)
 	clips.sale = tone(1318,0.4)
+	for key in ["bird","drop","cricket"]: clips[key] = call_sample(key)
 	for key in clips:
 		var player = AudioStreamPlayer.new()
 		player.stream = clips[key]
-		player.volume_db = -22 if key is int else -10
+		player.volume_db = -22 if key is int or key in ["bird","drop","cricket"] else -10
 		add_child(player)
 		players[key] = player
 	var clock = Timer.new()
@@ -59,3 +60,40 @@ func toggle():
 	if muted:
 		for player in players.values(): player.stop()
 	return not muted
+
+# Short synthesized calls with quiet gaps between phrases.
+func call_sample(kind):
+	var wav = AudioStreamWAV.new()
+	wav.format = AudioStreamWAV.FORMAT_16_BITS
+	wav.mix_rate = RATE
+	var data = PackedByteArray()
+	data.resize(RATE*2)
+	var phase = 0.0
+	for i in RATE:
+		var t = float(i)/RATE
+		var hz = 0.0
+		var env = 0.0
+		match kind:
+			"bird":
+				hz = 1750+530*sin(28*t)+300*t
+				env = pow(max(0,sin(t*TAU*3)),2)*(1-t)
+			"cricket":
+				hz = 3450+105*sin(68*t)
+				env = pow(max(0,sin(t*TAU*17)),2)*sin(PI*t)
+			"drop":
+				var u = fmod(t,0.25)
+				hz = 470+470*(1-exp(-u*40))
+				env = exp(-u*19)*min(1,u*290)*pow(0.4,floor(t*4))
+		phase += TAU*hz/RATE
+		data.encode_s16(i*2,int(9200*sin(phase)*env))
+	wav.data = data
+	return wav
+
+var next_call = 2.0
+func ambience(dt,depth,daylight):
+	next_call -= dt
+	if next_call>0 or muted: return
+	next_call = randf_range(3.2,7.1)
+	var key = "drop" if depth>2 else ("bird" if daylight>0.5 else "cricket")
+	players[key].pitch_scale = randf_range(0.87,1.1)
+	play(key)

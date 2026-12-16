@@ -9,9 +9,12 @@ var terrain = preload("res://terrain.gd").new()
 var player = CharacterBody3D.new()
 var camera = Camera3D.new()
 var lamp = OmniLight3D.new()
-var tool = Node3D.new()
+var tool = preload("res://equipment.gd").new()
+var village = preload("res://village.gd").new()
+var day_time = 0.4
+const DAY_SECONDS = 720.0
 var shops = []
-var hud = Label.new()
+var hud = preload("res://hud.gd").new()
 var hint = Label.new()
 var notice = Label.new()
 var bag = []
@@ -41,7 +44,7 @@ var cooldown = 0.0
 var timer = 0.0
 var recall = 0.0
 const SaveData = preload("res://save_data.gd")
-var save_path = "user://yard_v4.save"
+var save_path = "user://yard_v5.save"
 var discovered = {}
 var expedition = preload("res://expedition.gd").new()
 var deposits = preload("res://deposits.gd").new()
@@ -99,9 +102,7 @@ func yard():
 		for j in range(-3,4):
 			for p in [Vector3(side*16,0,j*5),Vector3(j*5,0,side*16)]:
 				box(self,p+Vector3.UP,Vector3(0.6,3,0.6),"724635")
-				for k in 3:
-					var w = 3.8-k
-					box(self,p+Vector3.UP*(2.8+k*1.25),Vector3(w,1.8,w),"327660" if k==0 else "53a265").rotate_y(j*0.74)
+				village.pine(self,p,j)
 	for j in range(-9,10):
 		box(self,Vector3(j,0.505,-7.64),Vector3(0.97,0.025,1.5),"d8b684" if j%2 else "cfaa78")
 	for j in 90:
@@ -144,7 +145,8 @@ func yard():
 		for z in range(-6,6,2):
 			box(self,Vector3(side*6.95,0.96,z+1),Vector3(0.12,0.14,2),"d49a55")
 	box(self,Vector3(0,2,11),Vector3(7,3,5),"ffd69d",true)
-	box(self,Vector3(0,4,11),Vector3(8,1,6),"b94a39")
+	add_child(village)
+	village.build(env.environment,sun)
 	box(self,Vector3(0,1.7,8.47),Vector3(1.5,2.4,0.1),"704e43")
 
 func keeper(p,i):
@@ -195,12 +197,10 @@ func _ready():
 	lamp.omni_range = 6
 	lamp.light_energy = 0.0
 	camera.add_child(tool)
-	tool.position = Vector3(0.47,-0.48,-0.68)
-	tool.rotation.z = 0.28
 	equip(0)
-	label(hud,Vector2(28,24),22)
-	label(hint,Vector2(0,605),21)
-	label(notice,Vector2(0,105),25)
+	add_child(hud)
+	label(hint,Vector2(0,654),18)
+	label(notice,Vector2(0,137),23)
 	for l in [hint,notice]:
 		l.size.x = 1280
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -214,6 +214,7 @@ func _ready():
 	if not resumed:
 		deposits.generate(randi())
 	expedition.generate()
+	village.update(day_time)
 	started = get_tree().current_scene != self
 	if not started: menu.show_page(-3)
 
@@ -313,17 +314,7 @@ func equip(index):
 		message("아직 잠긴 장비입니다 · 철물점 또는 Q 의뢰 확인")
 		return
 	equipped = index
-	for child in tool.get_children(): child.queue_free()
-	if index<2:
-		var edge = "63d8e3" if index==1 else "dce9ed"
-		box(tool,Vector3.ZERO,Vector3(0.055,0.71,0.055),"864829")
-		box(tool,Vector3(0,0.16,0),Vector3(0.08,0.18,0.08),"36495e")
-		box(tool,Vector3(0,0.36,0),Vector3(0.28,0.24,0.055),"40526a" if index==1 else "849ca8")
-		box(tool,Vector3(0,0.49,0),Vector3(0.25,0.045,0.055),edge)
-		for side in [-1,1]:
-			box(tool,Vector3(side*0.13,0.36,0.02),Vector3(0.025,0.23,0.06),edge)
-		return
-	equip_drill()
+	tool.equip(index)
 
 func buy_steel():
 	if not steel and pay(220):
@@ -340,17 +331,6 @@ func claim():
 	sound.play("sale")
 	message("의뢰 완료 · 태양 드릴을 받았습니다")
 	SaveData.write(self)
-
-func equip_drill():
-	if equipped==3:
-		for j in 4:
-			var ring = box(tool,Vector3(0,0,-0.06*j),Vector3(0.29,0.32,0.027),"ffd84b")
-			ring.material_override.emission_enabled = true
-			ring.material_override.emission = Color("ff862b")
-	box(tool,Vector3.ZERO,Vector3(0.25,0.28,0.48),"793c66" if equipped==3 else "eca92d")
-	box(tool,Vector3(0,0,-0.35),Vector3(0.15,0.15,0.3),"384858")
-	for j in 4:
-		box(tool,Vector3(0,0,-0.5-j*0.05),Vector3(0.16-j*0.03,0.16-j*0.03,0.06),"c4cfdd").rotate_z(j*0.4)
 
 func trade(i):
 	var before = cash
@@ -444,7 +424,7 @@ func dig(hit):
 	sound.play("drill" if equipped>=2 else "dig")
 	if hit.y < -5: sound.play("stone" if hit.y>-19 else "crystal")
 	debris(hit)
-	deposits.reveal(removed)
+	deposits.reveal(removed,true)
 	if bag.size()>=capacity and not (timer>0 and notice.text.begins_with("타임캡슐")):
 		message("가방이 가득 찼어요   ·   남은 광물은 다시 주울 수 있어요")
 	if hit.y <= -8 and not relic:
@@ -481,10 +461,10 @@ func _physics_process(dt):
 	if timer <= 0: notice.text = ""
 	cooldown = max(0,cooldown-dt)
 	swing = max(0,swing-dt)
-	var stroke = sin(swing/0.24*PI)
-	tool.rotation.z = 0.28 + (sin(swing*110)*0.06 if equipped>=2 else -stroke*0.23)
-	tool.position = Vector3(0.47,-0.48,-0.68) + Vector3(-0.17,0.04,-0.22)*stroke
-	tool.rotation.x = -0.65 - stroke*0.85 if equipped<2 else 0.04*sin(swing*170)
+	tool.animate(dt,swing,Vector2(player.velocity.x,player.velocity.z).length())
+	day_time = fposmod(day_time+dt/DAY_SECONDS,1.0)
+	village.update(day_time)
+	sound.ambience(dt,0.5-player.position.y,village.daylight)
 	if DisplayServer.get_name() != "headless" and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		hint.text = "클릭하여 계속하기"
 		return
@@ -512,7 +492,7 @@ func _physics_process(dt):
 			dig(hit.position-hit.normal*0.35)
 	elif cooldown<=0: stamina = min(maximum,stamina+dt*1.5)
 	var i = nearby()
-	hud.text = "깊이 %.1fm     가방 %d/%d (%d원)     소지금 %d원\n체력 %d/%d     빵 %d개     %s" % [max(0,0.5-player.position.y),bag.size(),capacity,total(),cash,stamina,maximum,bread,TOOLS[equipped]]
+	hud.queue_redraw()
 	hint.text = "WASD 이동   좌클릭 채굴   1–4 장비   Tab 가방   J 도감   R 귀환   Q 의뢰   F 빵   Esc 설정"
 	if i>=0: hint.text = "[E]  "+SHOPS[i]+"   ·   "+offer(i)
 	var room = expedition.room()

@@ -21,7 +21,7 @@ func generate(seed_value: int):
 					if y < -18 and roll < 0.4:
 						ores[Vector3i(x,y,z)] = 5 if y <= -33 else 4
 
-func reveal(removed):
+func reveal(removed,flash=false):
 	for cell in removed:
 		for offset in [Vector3i.ZERO,Vector3i.DOWN,Vector3i.UP,Vector3i.RIGHT,Vector3i.LEFT,Vector3i.FORWARD,Vector3i.BACK]:
 			var p = cell + offset
@@ -31,6 +31,7 @@ func reveal(removed):
 				add_child(obj)
 				visible_ores[p] = obj
 				obj.position = Vector3(p) - Vector3(offset)*0.37
+				if flash: sparkle(obj.position - Vector3(offset)*0.17)
 			if offset == Vector3i.ZERO:
 				visible_ores[p].position = Vector3(p)
 
@@ -79,3 +80,19 @@ func model(kind):
 	mat.metallic = 0.25
 	obj.material_override = mat
 	return obj
+
+func sparkle(pos):
+	var star = MeshInstance3D.new()
+	var quad = QuadMesh.new()
+	quad.size = Vector2(0.44,0.58)
+	var mat = ShaderMaterial.new()
+	mat.shader = preload("res://sparkle.gdshader")
+	quad.material = mat
+	star.mesh = quad
+	star.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(star)
+	star.position = pos
+	var tween = star.create_tween()
+	tween.tween_property(star,"position:y",pos.y+0.32,0.48)
+	tween.parallel().tween_property(quad,"size",Vector2.ZERO,0.38).set_delay(0.1)
+	tween.tween_callback(star.queue_free)

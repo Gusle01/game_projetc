@@ -4,7 +4,7 @@ static func write(game):
 	var path = game.save_path
 	if path.is_empty(): return
 	var data = {
-		"version": 4, "steel": game.steel, "equipped": game.equipped,
+		"version": 5, "day_time": game.day_time, "steel": game.steel, "equipped": game.equipped,
 		"solved": game.solved, "rewarded": game.rewarded,
 		"fov": game.camera.fov, "sensitivity": game.sensitivity, "muted": game.sound.muted,
 		"opened": game.expedition.opened, "visited": game.expedition.visited,
@@ -26,6 +26,8 @@ static func write(game):
 
 static func restore(game):
 	var path = game.save_path
+	if path=="user://yard_v5.save" and not FileAccess.file_exists(path):
+		path = "user://yard_v4.save"
 	if path=="user://yard_v4.save" and not FileAccess.file_exists(path):
 		path = "user://yard_v3.save"
 	if path=="user://yard_v3.save" and not FileAccess.file_exists(path):
@@ -34,7 +36,7 @@ static func restore(game):
 	var file = FileAccess.open(path,FileAccess.READ)
 	var data = file.get_var() if file else null
 	var fields = ["cash","bag","bread","maximum","stamina","drill","capacity","lift","express","deepest","checkpoint","relic"]
-	if not data is Dictionary or data.get("version") not in [2,3,4] or not data.has_all(fields+["holes","collected","seed","position","yaw","pitch"]):
+	if not data is Dictionary or data.get("version") not in [2,3,4,5] or not data.has_all(fields+["holes","collected","seed","position","yaw","pitch"]):
 		game.save_path = ""
 		game.message("저장 파일을 읽지 못했습니다. 원본을 보호하려고 자동 저장을 껐어요.")
 		return false
@@ -52,6 +54,7 @@ static func restore(game):
 	game.player.position = data.position
 	game.player.rotation.y = data.yaw
 	game.camera.rotation.x = data.pitch
+	game.day_time = data.get("day_time",0.4)
 	game.steel = data.get("steel",false)
 	game.solved = data.get("solved",false)
 	game.rewarded = data.get("rewarded",false)
