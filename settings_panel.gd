@@ -6,37 +6,58 @@ var switches = {}
 
 func setup(owner):
 	game = owner
-	add_theme_constant_override("separation",10)
-	slider("fov","시야각",65,95,1)
-	slider("sensitivity","마우스 감도",0.5,2.0,0.05)
-	slider("music","배경 음악",0,100,5)
-	slider("effects","효과음과 환경음",0,100,5)
-	var row = HBoxContainer.new()
-	row.add_theme_constant_override("separation",9)
-	add_child(row)
-	for key in ["mute","compact","vsync","reduced"]:
-		var button = Button.new()
-		button.toggle_mode = true
-		button.custom_minimum_size = Vector2(136,48)
-		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		button.add_theme_font_size_override("font_size",17)
-		button.toggled.connect(toggle.bind(key))
-		for state in ["normal","hover","pressed","hover_pressed"]:
-			var bg = StyleBoxFlat.new()
-			bg.set_corner_radius_all(10)
-			bg.bg_color = Color({"normal":"244752","hover":"346674","pressed":"197464","hover_pressed":"258677"}[state])
-			button.add_theme_stylebox_override(state,bg)
-		row.add_child(button)
-		switches[key] = button
+	add_theme_constant_override("separation",12)
+	var groups = HBoxContainer.new()
+	groups.add_theme_constant_override("separation",14)
+	add_child(groups)
+	var display = section(groups,"시야와 조작")
+	var audio = section(groups,"소리")
+	slider(display,"fov","시야각",65,95,1)
+	slider(display,"sensitivity","마우스 감도",0.5,2.0,0.05)
+	slider(audio,"music","배경 음악",0,100,5)
+	slider(audio,"effects","효과음과 환경음",0,100,5)
+	var grid = GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation",14)
+	grid.add_theme_constant_override("v_separation",9)
+	add_child(grid)
+	add_switch(grid,"compact","간결한 화면","상태창을 줄이고 기본 조작 안내를 숨겨요.")
+	add_switch(grid,"mute","전체 음소거","음량 설정을 유지한 채 모든 소리를 꺼요.")
+	add_switch(grid,"reduced","효과 줄이기","채굴 동작과 파편, 빛의 변화를 줄여요.")
+	add_switch(grid,"vsync","수직 동기화","화면이 가로로 갈라지는 현상을 줄여요.")
 
-func slider(key,text,low,high,step):
+func section(parent,title):
+	var panel = PanelContainer.new()
+	var bg = game.menu.style("0b2530",14)
+	bg.content_margin_bottom = 16
+	panel.add_theme_stylebox_override("panel",bg)
+	panel.custom_minimum_size.x = 390
+	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	parent.add_child(panel)
+	var list = VBoxContainer.new()
+	list.add_theme_constant_override("separation",6)
+	panel.add_child(list)
+	var heading = Label.new()
+	heading.text = title
+	heading.add_theme_font_size_override("font_size",19)
+	heading.add_theme_color_override("font_color",Color("ffda87"))
+	list.add_child(heading)
+	return list
+
+func add_switch(parent,key,title,detail):
+	var button = preload("res://settings_switch.gd").new()
+	button.setup(title,detail)
+	parent.add_child(button)
+	button.toggled.connect(toggle.bind(key))
+	switches[key] = button
+
+func slider(parent,key,text,low,high,step):
 	var row = HBoxContainer.new()
-	row.custom_minimum_size.y = 42
-	add_child(row)
+	parent.add_child(row)
 	var name_label = Label.new()
 	name_label.text = text
-	name_label.custom_minimum_size.x = 155
-	name_label.add_theme_font_size_override("font_size",18)
+	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	name_label.add_theme_font_size_override("font_size",17)
 	row.add_child(name_label)
 	var bar = HSlider.new()
 	bar.min_value = low
@@ -44,7 +65,9 @@ func slider(key,text,low,high,step):
 	bar.step = step
 	bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	row.add_child(bar)
+	bar.custom_minimum_size.y = 26
+	bar.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	parent.add_child(bar)
 	for state in ["slider","grabber_area","grabber_area_highlight"]:
 		var bg = StyleBoxFlat.new()
 		bg.bg_color = Color("345563" if state=="slider" else "65dcb4")
@@ -56,7 +79,7 @@ func slider(key,text,low,high,step):
 	result.custom_minimum_size.x = 85
 	result.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	result.add_theme_font_size_override("font_size",18)
-	result.add_theme_color_override("font_color",Color("ffda87"))
+	result.add_theme_color_override("font_color",Color("79e2c4"))
 	row.add_child(result)
 	sliders[key] = [bar,result]
 	bar.value_changed.connect(change.bind(key))
@@ -91,8 +114,8 @@ func refresh():
 	for key in sliders:
 		sliders[key][0].set_value_no_signal(data[key])
 		show_value(key,data[key])
-	var labels = {"mute":"음소거","compact":"간결한 화면","vsync":"수직 동기화","reduced":"효과 줄이기"}
+	game.menu.info.text = "전체 음소거 중   ·   음소거를 끄면 설정한 음량으로 재생됩니다." if game.sound.muted else "효과음 슬라이더를 놓으면 미리 들을 수 있어요."
 	for key in switches:
 		var on = data["muted" if key=="mute" else key]
 		switches[key].set_pressed_no_signal(on)
-		switches[key].text = labels[key]+("  켬" if on else "  끔")
+		switches[key].queue_redraw()

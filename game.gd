@@ -1,6 +1,7 @@
 extends Node3D
 
 const SPAWN = Vector3(0,0.55,4)
+const PRICES = {"steel":220,"drill":500,"bag":400,"bread":50,"stamina":250,"lift":300,"express":600}
 const SHOPS = ["매입소", "철물점", "빵집", "연구소", "승강기"]
 const COLORS = ["e78735","347482","cc5255","7563aa","39445a"]
 const Catalog = preload("res://catalog.gd")
@@ -283,6 +284,8 @@ func _input(event):
 				menu.dismiss()
 			elif menu.page_count>1 and event.keycode in [KEY_LEFT,KEY_RIGHT]:
 				menu.turn_page(menu.page_count,1 if event.keycode==KEY_RIGHT else -1)
+			elif menu.shop==menu.BOOK and menu.book.confirming and event.keycode==KEY_ESCAPE:
+				menu.book.cancel()
 			elif menu.shop==menu.BOOK and menu.book.inspecting and event.keycode in [KEY_ESCAPE,KEY_LEFT,KEY_RIGHT]:
 				if event.keycode==KEY_ESCAPE: menu.book.inspect(false)
 				else: menu.book.preview(clampi(menu.book.sample+(1 if event.keycode==KEY_RIGHT else -1),0,5))
@@ -359,19 +362,10 @@ func nearby():
 			result = i
 	return result
 
-func offer(i):
-	match i:
-		0:
-			var amount = total()
-			if amount==0: return "판매할 물건이 없습니다"
-			return ("보관분 제외 판매" if reserved_count()>0 else "전부 판매")+"  +%d원" % amount
-		1:
-			if not drill: return "전동 드릴  500원"
-			return "모든 장비 구입 완료" if capacity>=20 else "배낭 확장  +10칸   400원"
-		2: return "빵 2개  50원" if lodge.expanded.has(2) else "빵 구매  50원  ·  체력 +60"
-		3: return "최대 체력 +30  250원" if lodge.expanded.has(3) else "최대 체력 +20  250원"
-		4: return "최근 귀환 지점으로 이동" if lift else "승강기 개통  300원"
-	return ""
+func sale_offer():
+	var amount = total()
+	if amount==0: return "판매할 물건이 없습니다"
+	return ("보관분 제외 판매" if reserved_count()>0 else "전부 판매")+"  +%d원" % amount
 
 func reserve_limit(kind):
 	return capacity if held.has(kind) else lodge.required(kind)+orders.required(kind)+forge.required(kind)
@@ -414,7 +408,7 @@ func equip(index):
 	tool.equip(index,forge.ranks[index],workshop.selected[index])
 
 func buy_steel():
-	if not steel and pay(220):
+	if not steel and pay(PRICES.steel):
 		steel = true
 		equip(1)
 		sound.play("sale")
@@ -443,26 +437,26 @@ func trade(i):
 			bag = kept
 			message("판매 완료   +%d원" % amount + ("   ·   %d개 보관" % kept.size() if not kept.is_empty() else ""))
 		1:
-			if drill and capacity<20 and pay(400):
+			if drill and capacity<20 and pay(PRICES.bag):
 				capacity += 10
 				message("가방을 %d칸으로 늘렸어요" % capacity)
-			elif not drill and pay(500):
+			elif not drill and pay(PRICES.drill):
 				drill = true
 				equip(2)
 				message("전동 드릴 장착!  더 넓고 빠르게 채굴합니다")
 		2:
-			if pay(50):
+			if pay(PRICES.bread):
 				bread += 2 if lodge.expanded.has(2) else 1
 				message("빵을 샀어요   ·   B로 먹기")
 		3:
-			if pay(250):
+			if pay(PRICES.stamina):
 				var amount = 30 if lodge.expanded.has(3) else 20
 				maximum += amount
 				stamina += amount
 				message("최대 체력 +%d" % amount)
 		4:
 			if not lift:
-				if pay(300):
+				if pay(PRICES.lift):
 					lift = true
 					message("승강기 개통!   E로 다시 탑승")
 			elif checkpoint != null:
@@ -475,7 +469,7 @@ func trade(i):
 
 func express_lift():
 	if not express:
-		if pay(600):
+		if pay(PRICES.express):
 			express = true
 			message("급행 개통 · 가장 깊은 귀환 지점을 기억합니다")
 			sound.play("sale")

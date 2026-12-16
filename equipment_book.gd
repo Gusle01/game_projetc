@@ -44,7 +44,6 @@ func words(x,y,s,c=PAPER,px=18):
 func button(pos,dims,text,callback,bg="244957",disabled=false):
 	var b = menu.choice(text,callback,self)
 	b.position = pos
-	b.size = dims
 	b.add_theme_font_size_override("font_size",17)
 	for state in ["normal","hover","pressed","disabled"]:
 		var surface = menu.style({"normal":bg,"hover":"337889","pressed":"11675c","disabled":"213b46"}[state],9)
@@ -54,7 +53,9 @@ func button(pos,dims,text,callback,bg="244957",disabled=false):
 		surface.content_margin_right = 14
 		b.add_theme_stylebox_override(state,surface)
 	b.add_theme_color_override("font_disabled_color",DIM)
+	b.size = dims
 	b.disabled = disabled
+	if disabled: b.mouse_default_cursor_shape = Control.CURSOR_ARROW
 	return b
 
 func inspect(on):
@@ -67,7 +68,12 @@ func preview(level):
 	sample = level
 	refresh()
 
+func cancel():
+	confirming = false
+	refresh()
+
 func refresh():
+	attempt_button = null
 	for node in get_children():
 		if node==view: continue
 		remove_child(node)
@@ -98,7 +104,15 @@ func refresh():
 		symbol.kind = i
 		symbol.position = Vector2(28,b.size.y/2)
 		if i==index: b.add_theme_color_override("font_color",GOLD)
-	button(Vector2(22,580),Vector2(255,46),"도감 닫기    [K]" if inspecting else "닫기    [Esc / K]",menu.dismiss)
+		if f.target==i:
+			var mark = ColorRect.new()
+			mark.color = GOLD
+			mark.position = Vector2(3,8)
+			mark.size = Vector2(4,b.size.y-16)
+			mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			b.add_child(mark)
+			b.tooltip_text = "재료 추적 및 자동 보관 중"
+	button(Vector2(22,580),Vector2(255,46),"도감 닫기    [K]" if inspecting or confirming else "닫기    [Esc / K]",menu.dismiss)
 	if inspecting:
 		for n in 6:
 			button(Vector2(330+n*116,478),Vector2(107,48),"+%d" % n,preview.bind(n),"187263" if sample==n else "244957")
@@ -116,29 +130,34 @@ func refresh():
 			var text = "창고에서 %d개 꺼내기" % pickup.size()
 			if full: text = "가방 공간 부족"
 			if not g.workshop.surface(): text = "지상 창고 %d개" % pickup.size()
-			button(Vector2(830,233),Vector2(177,41),text,withdraw,"235775",full or not g.workshop.surface())
+			button(Vector2(803,246),Vector2(202,34),text,withdraw,"235775",full or not g.workshop.surface())
 		for k in f.recipe(index):
 			var icon = preload("res://loot_icon.gd").new()
 			var holder = Control.new()
 			add_child(holder)
-			holder.position = Vector2(333,213+row*35)
+			holder.position = Vector2(337,199+row*40)
 			holder.size = Vector2(52,34)
 			holder.add_child(icon)
 			icon.set_kind(k)
 			row += 1
-		button(Vector2(330,574),Vector2(220,51),"추적 해제" if f.target==index else "재료 추적 · 자동 보관",track)
+		if confirming:
+			button(Vector2(330,574),Vector2(220,51),"취소   [Esc]",cancel)
+		else:
+			button(Vector2(330,574),Vector2(220,51),"재료 추적 해제" if f.target==index else "재료 추적 · 자동 보관",track,"246561" if f.target==index else "244957")
 		var reason = f.reason(index)
 		var title = "브로치 제작" if index==7 else "강화 시도"
-		if confirming: title = "확정   ·   %d원 소모" % f.cost(index)
+		if confirming: title = "제작 확정" if index==7 else "강화 확정"
+		title += "    ·    "+g.hud.money(f.cost(index))
 		attempt_button = button(Vector2(566,574),Vector2(453,51),title if reason=="" else reason,attempt,"a65832" if confirming else "187260",reason!="")
-	if index<4 and f.level(index)>0:
+	if index<4 and f.level(index)>0 and not confirming:
 		var w = g.workshop
 		for j in [1,2]:
 			var bought = w.upgrades[index] & (1<<j)
 			var cost = 2*w.BASE[index]
-			var tag = "장착" if w.selected[index]==j else ("교체" if bought else "%d원" % cost)
+			var tag = "장착 중" if w.selected[index]==j else ("무료 교체" if bought else g.hud.money(cost))
+			if not bought and g.cash<cost: tag = g.hud.money(cost-g.cash)+" 부족"
 			var blocked = index!=g.equipped or w.selected[index]==j or (not bought and (not w.surface() or g.cash<cost))
-			button(Vector2(330+(j-1)*350,458),Vector2(339,44),w.MODS[j]+"   "+tag,fit.bind(j),"235775",blocked)
+			button(Vector2(330+(j-1)*350,460),Vector2(339,44),w.MODS[j]+"   "+tag,fit.bind(j),"235775",blocked)
 	queue_redraw()
 
 func withdraw():
@@ -161,6 +180,7 @@ func track():
 	refresh()
 
 func attempt():
+	if not f.reason(index).is_empty(): return
 	var before = f.level(index)
 	if confirming:
 		f.attempt(index)
@@ -170,7 +190,8 @@ func attempt():
 		view.flash = 1.0
 
 func _draw():
-	rect(0,0,1050,650,"0e2632",24)
+	rect(0,0,1050,650,"d7af73",24)
+	rect(2,2,1046,646,"0e2632",22)
 	rect(300,10,740,630,"163744",19)
 	words(30,46,"장비 도감",GOLD,26)
 	if index<4 and not inspecting:
@@ -183,59 +204,114 @@ func _draw():
 		rect(330,136,689,330,"102c39")
 		words(330,556,["기본 장비","황동으로 모서리를 보강합니다.","금속 보호판을 추가합니다.","장비 고유의 빛이 맥동합니다.","보랏빛으로 물들고 장식이 추가됩니다.","금빛 문장과 전용 채굴 효과가 나타납니다."][sample],GOLD,17)
 		return
-	words(611,56,"소지금   %d원" % g.cash,GOLD,20)
+	draw_string(font,Vector2(591,55),"소지금   "+g.hud.money(g.cash),HORIZONTAL_ALIGNMENT_RIGHT,252,19,GOLD)
 	var lv = f.level(index)
 	var done = lv==f.limit(index)
 	var tag = "최고 단계" if done else "+%d   →   +%d" % [lv,lv+1]
-	if index==7: tag = "착용 중" if done else "제작"
-	words(330,103,tag,MINT,23)
+	if index==7: tag = "착용 중" if done else "확정 제작"
+	rect(330,76,139,37,"205551",10)
+	draw_string(font,Vector2(330,101),tag,HORIZONTAL_ALIGNMENT_CENTER,139,20,MINT)
 	var effect = "모든 장비 강화 성공률 +10%p   ·   영구 적용"
 	if index<4:
-		effect = g.workshop.SKILLS[index] if lv==0 else "단계마다 간격 −4%p  ·  반경 +0.05m"
-		if done: effect = "간격 −16%   ·   반경 +0.20m"
+		effect = g.workshop.SKILLS[index] if lv==0 else "채굴 간격 −4%p    ·    반경 +0.05m"
+		if done: effect = "채굴 간격 −16%    ·    반경 +0.20m"
 	elif index<7: effect = g.progress.EFFECTS[index-4]
-	words(501,102,effect,PAPER,19)
+	words(488,101,effect,PAPER,19)
 	if index<4:
 		var stats = "기본 %.2f초   반경 %.2fm   체력 %d" % [g.DELAYS[index],g.RADII[index],g.COSTS[index]]
 		if index==g.equipped:
 			stats = "현재 %.3f초   반경 %.2fm   체력 %d" % [g.dig_interval(maxf(0,-g.player.position.y)),g.RADII[index]+g.workshop.radius_bonus()+0.15*g.progress.levels[2],g.workshop.stamina_cost()]
-		words(330,140,f.SOURCES[index]+"    /    "+stats,DIM,16)
+		words(330,139,(f.SOURCES[index] if not f.owned(index) else "장비 성능")+"    /    "+stats,DIM,16)
 	else:
-		words(330,140,"장비를 바꿔도 효과가 유지됩니다.",DIM,17)
+		words(330,139,"장비를 바꿔도 효과가 유지됩니다.",DIM,17)
 	if not done:
-		rect(330,161,689,125,"102c39")
-		words(352,195,"필요 재료    ·    사용 가능 / 필요",PAPER,18)
-		words(800,195,"비용   %d원" % f.cost(index),GOLD if g.cash>=f.cost(index) else RED,19)
-		var row = 0
-		for k in f.recipe(index):
-			var y = 236+row*35
-			var n = f.recipe(index)[k]
-			words(398,y,g.LOOT[k])
-			words(551,y,"%d / %d" % [f.available(k),n],MINT if f.available(k)>=n else RED)
-			words(635,y,"표층 0~48m" if k<4 else g.Catalog.hint(k),DIM,17)
-			row += 1
-		var odds = f.odds(index)
-		var left = 330
-		for j in 3:
-			var tint = [MINT,GOLD,RED][j]
-			words(330+j*233,323,["성공","유지","하락"][j]+"    %d%%" % odds[j],tint,20)
-			draw_rect(Rect2(left,338,6.89*odds[j],11),tint)
-			left += 6.89*odds[j]
-		if index!=7:
-			words(330,381,"기본 %d%%   +   장신구 %d%%p   +   재도전 %d%%p" % [f.CHANCES[lv],f.bonus(),f.misses[index]*10],DIM)
-		words(330,411,"시도할 때마다 재료와 돈 소모   ·   장비 파괴 없음",PAPER,17)
+		draw_recipe()
+		draw_chances()
 	else:
-		words(330,208,"장신구 효과" if index==7 else "강화 완료",GOLD,23)
-		words(330,254,"현재 장신구 보너스   +%d%%p" % f.bonus(),MINT,21)
-	if done:
-		words(330,297,"상자 보물을 판매해도 발견한 장신구 효과는 유지됩니다." if index==7 else "현재 단계가 적용되었습니다.",DIM,17)
-		if index<4: words(330,336,g.workshop.SKILLS[index],PAPER,18)
+		rect(330,163,689,135,"102c39")
+		words(352,202,"브로치 제작 완료" if index==7 else "모든 단계 강화 완료",GOLD,22)
+		words(352,240,g.workshop.SKILLS[index] if index<4 else "현재 효과가 적용되어 있어요.",MINT,19)
+		words(352,275,"장신구로 받는 강화 성공률 보너스   +%d%%p" % f.bonus(),DIM,17)
+	if confirming:
+		draw_confirmation()
+		return
 	if index==7:
 		for i in 3:
-			words(330,452+i*27,["336m   물결 귀걸이   ·   성공 +5%p","402m   불꽃 팔찌   ·   하락 방지","472m   왕의 반지   ·   성공 +5%p"][i]+"     "+("적용 중" if g.discovered.has(47+i) else "미발견"),MINT if g.discovered.has(47+i) else DIM,17)
+			var got = g.discovered.has(47+i)
+			words(334,448+i*31,["336m   물결 귀걸이   ·   성공 +5%p","402m   불꽃 팔찌   ·   하락 방지","472m   왕의 반지   ·   성공 +5%p"][i],MINT if got else DIM,17)
+			words(925,448+i*31,"적용 중" if got else "미발견",MINT if got else DIM,17)
 	elif index<4:
-		words(330,446,"장착한 장비의 부품  ·  한 종류만 적용, 교체 무료" if lv else "+1 달성 시 고속 기어와 확장 날 구입 가능",DIM,16)
-	if confirming:
-		words(330,549,"한 번 더 누르면 재료와 돈을 사용합니다.",GOLD,18)
-	elif f.result!="": words(330,549,f.result,RED if "하락" in f.result else (MINT if "성공" in f.result else GOLD),18)
-	elif not done: words(330,549,"유지·하락 시 다음 성공률 +10%p   ·   성공하면 초기화" if index!=7 else "제작하면 자동으로 착용합니다.",DIM,17)
+		var parts = "+1 달성 시 고속 기어와 확장 날 구입 가능"
+		if lv>0:
+			parts = "부품   ·   한 종류만 적용하며 구매한 부품은 무료로 교체할 수 있어요."
+			if index!=g.equipped: parts = "부품을 바꾸려면 먼저 이 장비를 장착하세요."
+			elif not g.workshop.surface(): parts = "부품은 지상에서 구입할 수 있어요. 보유한 부품은 교체할 수 있어요."
+		words(332,447,parts,DIM,16)
+	if f.result!="":
+		rect(330,518,689,45,"0b2834")
+		words(348,547,f.result,RED if "하락" in f.result else (MINT if "성공" in f.result else GOLD),18)
+	elif not done:
+		words(332,549,"유지·하락 시 다음 성공률 +10%p   ·   성공하면 초기화" if index!=7 else "제작하면 자동으로 착용합니다.",DIM,17)
+
+func draw_recipe():
+	rect(330,156,444,132,"0d2935")
+	rect(786,156,233,132,"0d2935")
+	words(349,185,"필요 재료",GOLD,18)
+	words(502,184,"사용 가능 / 필요",DIM,15)
+	words(648,184,"획득 위치",DIM,15)
+	var recipe = f.recipe(index)
+	var row = 0
+	for k in recipe:
+		var y = 222+row*40
+		var available = f.available(k)
+		var needed = recipe[k]
+		words(396,y,g.LOOT[k])
+		words(524,y,"%d / %d" % [available,needed],MINT if available>=needed else RED,19)
+		words(618,y,"표층 0~48m" if k<4 else g.Catalog.hint(k),DIM,15)
+		if recipe.size()==1:
+			var note = "준비 완료"
+			if g.held.has(k): note = "직접 보관 중   ·   Tab에서 보관 해제"
+			elif available<needed:
+				note = "%s %d개 부족" % [g.LOOT[k],needed-available]
+				if g.bag.count(k)>available: note += "    ·    제작·납품분 제외"
+			words(350,265,note,MINT if available>=needed else RED,16)
+		row += 1
+	var cost = f.cost(index)
+	var enough = g.cash>=cost
+	words(805,185,"제작 비용" if index==7 else "강화 비용",GOLD,18)
+	words(805,216,g.hud.money(cost),PAPER if enough else RED,22)
+	words(805,239,"잔액  "+g.hud.money(g.cash-cost) if enough else g.hud.money(cost-g.cash)+" 부족",MINT if enough else RED,16)
+
+func draw_chances():
+	rect(330,300,689,119,"102c39")
+	if index==7:
+		words(350,338,"제작 성공률    100%",MINT,21)
+		words(350,375,"브로치는 한 번만 제작하면 모든 강화에 적용됩니다.",PAPER,17)
+		words(350,401,"상자에서 획득한 장신구 효과와 합산됩니다.",DIM,16)
+		return
+	var odds = f.odds(index)
+	var left = 350.0
+	for j in 3:
+		var tint = [MINT,GOLD,RED][j]
+		words(350+j*228,332,["성공","유지","1단계 하락"][j]+"    %d%%" % odds[j],tint,20)
+		var width = 6.49*odds[j]
+		if width>0: draw_rect(Rect2(left,344,width,10),tint)
+		left += width
+	words(350,380,"기본 %d%%   +   장신구 %d%%p   +   재도전 %d%%p    ·    최대 100%%" % [f.CHANCES[f.level(index)],f.bonus(),f.misses[index]*10],DIM,16)
+	words(350,404,"결과와 관계없이 재료와 돈이 소모됩니다. 장비는 파괴되지 않아요.",PAPER,16)
+
+func draw_confirmation():
+	rect(330,432,689,129,"423737")
+	words(351,464,"브로치를 제작할까요?" if index==7 else "강화를 확정할까요?",GOLD,21)
+	var items = PackedStringArray()
+	var recipe = f.recipe(index)
+	for k in recipe: items.append("%s %d개" % [g.LOOT[k],recipe[k]])
+	items.append(g.hud.money(f.cost(index)))
+	words(351,501,"소모    "+",  ".join(items),PAPER,19)
+	var note = "제작 후 자동으로 착용합니다."
+	if index!=7:
+		var odds = f.odds(index)
+		note = "유지되어도 재료와 돈이 소모됩니다."
+		if odds[0]==100: note = "이번 강화는 성공이 확정됩니다."
+		elif odds[2]>0: note = "유지되거나 하락해도 재료와 돈이 소모됩니다."
+	words(351,536,note,DIM,17)

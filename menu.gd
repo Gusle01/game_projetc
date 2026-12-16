@@ -1,5 +1,6 @@
 extends CanvasLayer
 
+const Offer = preload("res://shop_offer.gd")
 const PEOPLE = ["로이","단비","소미","진 박사","루카"]
 const TownLines = preload("res://town_lines.gd")
 var close = Button.new()
@@ -147,6 +148,8 @@ func _ready():
 	action.pressed.connect(confirm)
 	panel.add_child(express)
 	express.pressed.connect(use_express)
+	for state in ["normal","hover","pressed","disabled"]:
+		express.add_theme_stylebox_override(state,style({"normal":"245361","hover":"347885","pressed":"19665a","disabled":"243e49"}[state]))
 	close.text = "돌아가기   [Esc]"
 	close.flat = true
 	close.pressed.connect(dismiss)
@@ -234,9 +237,18 @@ func clear_options():
 
 func refresh():
 	clear_options()
+	for button in [action,express]:
+		var offer = button.get_node_or_null("Offer")
+		if offer:
+			button.remove_child(offer)
+			offer.queue_free()
+		button.custom_minimum_size.y = 0
+		button.disabled = false
+		button.tooltip_text = ""
+		button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	page_count = 1
 	columns.hide()
-	card.custom_minimum_size.x = 728 if shop==-1 else (640 if shop==0 else 570)
+	card.custom_minimum_size.x = 728 if shop==-1 else (640 if shop>=0 else 570)
 	panel.add_theme_constant_override("separation",4 if shop==0 else 6)
 	options.add_theme_constant_override("separation",6 if shop==0 else 10)
 	card.visible = shop!=BOOK
@@ -246,7 +258,7 @@ func refresh():
 		row.hide()
 		row.add_theme_color_override("font_color",Color("def1f3"))
 	dialogue.visible = shop>=0 or shop in [-8,ORDERS]
-	shade.material = backdrop if dialogue.visible or shop==-1 else null
+	shade.material = backdrop if dialogue.visible or shop in [-1,-4,BOOK] else null
 	alternate = false
 	close.text = "대화 마치기   [Esc]" if dialogue.visible else "돌아가기   [Esc]"
 	close.visible = shop!=-3
@@ -308,10 +320,17 @@ func refresh():
 		title.text = "환경 설정"
 		balance.text = "변경 사항은 바로 적용됩니다"
 		settings.refresh()
-		info.text = "간결한 화면에서는 상태창을 줄이고 기본 조작 안내를 숨겨요."
-		choice("조작법 보기   [F1]",show_page.bind(HELP))
-		if game.started: choice("저장 후 종료",exit_game)
-		action.text = "적용하고 돌아가기"
+		var links = HBoxContainer.new()
+		links.add_theme_constant_override("separation",12)
+		options.add_child(links)
+		choice("조작법 보기   [F1]",show_page.bind(HELP),links).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		if game.started:
+			var exit = choice("저장 후 종료",exit_game,links)
+			exit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			exit.add_theme_color_override("font_color",Color("ffd6bd"))
+			exit.add_theme_stylebox_override("normal",style("513e40"))
+			exit.add_theme_stylebox_override("hover",style("80504c"))
+		action.text = "돌아가기   [Esc]"
 		close.hide()
 		return
 	if shop==-5:
@@ -375,7 +394,6 @@ func refresh():
 			action.hide()
 		return
 	action.visible = shop!=-2
-	express.visible = shop==4 and game.lift
 	if shop==-2:
 		title.text = "발견 도감    %d / %d" % [game.discovered.size(),game.LOOT.size()]
 		balance.text = "아이템을 판매해도 발견 기록은 남아요"
@@ -389,24 +407,9 @@ func refresh():
 		title.text = game.SHOPS[shop]
 		greeting = TownLines.greeting(game,shop)
 		dialogue.present(shop,PEOPLE[shop],greeting)
-		if shop==1:
-			rows[1].show()
-			rows[1].text = "기본 간격   ·   강철 삽 0.36초   /   전동 드릴 0.24초"
-		if shop==2:
-			rows[1].show()
-			rows[1].text = "소지한 빵 %d개     ·     체력 %d / %d" % [game.bread,game.stamina,game.maximum]
-		if shop==4:
-			rows[1].show()
-			rows[1].text = "최근 귀환   %.1fm" % (0.5-game.checkpoint.y) if game.checkpoint!=null else "아직 기록된 지하 지점이 없어요"
-		if shop==1 and not game.steel:
-			var shovel = choice("강철 삽   ·   220원     /     체력 소모 3",steel)
-			shovel.disabled = game.cash<220
-			if not game.drill and game.cash>=220:
-				shovel.add_theme_stylebox_override("normal",style("197463"))
-		if shop==3:
-			choice("의뢰 기록 보기",show_page.bind(-5))
-			if game.solved and not game.rewarded: choice("태양 드릴 받기",claim_reward)
-	balance.text = "소지금  %d원     /     가방  %d / %d" % [game.cash,game.bag.size(),game.capacity]
+		if shop>0:
+			shop_page()
+			return
 	if shop in [0,-1]:
 		list_items(false)
 		var reserved = game.reserved_count()
@@ -424,19 +427,6 @@ func refresh():
 			choice("유물 1개 감정   ·   80원",appraise,actions).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	if shop==0 and not game.workshop.cargo.is_empty():
 		choice("창고 물건 확인   ·   %d개   /   %d원" % [game.workshop.cargo.size(),game.workshop.quote()],workbench.open.bind(self,2))
-	if shop==1:
-		choice("장비 도감과 강화   [K]",book.open.bind(game.equipped))
-		choice("공용 강화   ·   채굴력 / 속도 / 범위",book.open.bind(4))
-	if shop==3:
-		for i in range(3,6):
-			var p = game.progress
-			var level = p.levels[i]
-			var cost = "%d원" % (p.COST[i]*(level+1)) if level<p.MAX_LEVEL else "최대"
-			var b = choice("%s Lv.%d   ·   %s   ·   %s" % [p.LABELS[i],level,p.EFFECTS[i],cost],upgrade.bind(i))
-			b.disabled = level>=p.MAX_LEVEL
-	info.text = "체력 %d / %d     빵 %d개     판매가 %d원" % [game.stamina,game.maximum,game.bread,game.total()]
-	express.visible = shop==4 and game.lift
-	express.text = "가장 깊은 귀환 지점으로 이동" if game.express else "급행 확장  ·  최심부 귀환 지점 보관  600원"
 	if shop==0:
 		info.text = "판매할 물건이 없습니다" if game.bag.is_empty() else "판매 예정 금액   %d원" % game.total()
 		if game.total()==0 and not game.bag.is_empty():
@@ -449,11 +439,68 @@ func refresh():
 		info.text = "체력 %d / %d     ·     빵 %d개     ·     판매 예정  %s" % [game.stamina,game.maximum,game.bread,game.hud.money(game.total())]
 	if shop in [-1,0] and game.lodge.expanded.has(0) and game.total()>0:
 		info.text += "   (매입 보너스 10% 포함)" if shop==-1 else "   ·   총액에 보너스 10% 포함"
-	action.text = "[E]   "+game.offer(shop) if shop>=0 else "빵 먹기   ·   체력 +60"
+	action.text = "[E]   "+game.sale_offer() if shop==0 else "빵 먹기   ·   체력 +60"
 	if shop==-1:
 		if game.stamina>=game.maximum: action.text = "체력이 가득 찼어요"
 		elif game.bread==0: action.text = "먹을 빵이 없어요   ·   빵집에서 구매"
-	action.disabled = (shop == 0 and game.total()==0) or (shop==-1 and (game.bread==0 or game.stamina>=game.maximum)) or (shop==1 and (game.capacity>=20 or (not game.drill and game.cash<500)))
+	action.disabled = (shop == 0 and game.total()==0) or (shop==-1 and (game.bread==0 or game.stamina>=game.maximum))
+
+func shop_page():
+	var g = game
+	var cash = g.hud.money(g.cash)
+	balance.text = "소지금  "+cash
+	match shop:
+		1:
+			balance.text += "     ·     사용 중  "+g.TOOLS[g.equipped]
+			var nav = HBoxContainer.new()
+			nav.add_theme_constant_override("separation",10)
+			options.add_child(nav)
+			choice("장비 도감과 강화   [K]",book.open.bind(g.equipped),nav).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			choice("공용 능력 강화",book.open.bind(4),nav).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			if not g.steel:
+				Offer.new().attach(choice("",steel),g,"강철 삽",tool_stats(1),g.PRICES.steel,1)
+			if not g.drill:
+				Offer.new().attach(action,g,"전동 드릴",tool_stats(2),g.PRICES.drill,2,true)
+			elif g.capacity<20:
+				Offer.new().attach(action,g,"가방 확장","용량  %d칸  →  %d칸" % [g.capacity,g.capacity+10],g.PRICES.bag,-1,true)
+			else:
+				Offer.new().attach(action,g,"가방 확장","현재 용량  %d칸" % g.capacity,0,-1,false,"최대 용량")
+			info.text = "도구를 구매하면 바로 장착합니다." if not g.steel or not g.drill else "도감에서 장비를 교체하거나 강화할 수 있어요."
+		2:
+			balance.text += "     ·     빵 %d개     ·     체력 %d / %d" % [g.bread,g.stamina,g.maximum]
+			var count = 2 if g.lodge.expanded.has(2) else 1
+			Offer.new().attach(action,g,"빵 %d개 구매" % count,"한 개당 체력 60 회복",g.PRICES.bread,-1,true)
+			info.text = "탐험 중 B를 누르면 빵을 하나 먹어요."
+		3:
+			balance.text += "     ·     최대 체력 %d" % g.maximum
+			choice("의뢰 기록 보기",show_page.bind(-5))
+			if g.solved and not g.rewarded: choice("태양 드릴 받기",claim_reward)
+			var p = g.progress
+			for i in range(3,6):
+				var level = p.levels[i]
+				var done = level>=p.MAX_LEVEL
+				var label = p.LABELS[i]+"   Lv.%d" % level
+				if not done: label += "  →  %d" % (level+1)
+				Offer.new().attach(choice("",upgrade.bind(i)),g,label,p.EFFECTS[i],0 if done else p.COST[i]*(level+1),-1,false,"최고 단계" if done else "")
+			var boost = 30 if g.lodge.expanded.has(3) else 20
+			Offer.new().attach(action,g,"최대 체력 +%d" % boost,"체력 한도  %d  →  %d" % [g.maximum,g.maximum+boost],g.PRICES.stamina,-1,true)
+			info.text = "연구소에서 올린 능력은 장비를 바꿔도 유지됩니다."
+		4:
+			if not g.lift:
+				Offer.new().attach(action,g,"승강기 개통","마지막으로 귀환한 깊이까지 이동",g.PRICES.lift,-1,true)
+			else:
+				var recent = g.checkpoint
+				Offer.new().attach(action,g,"최근 지점으로 이동","기록 없음" if recent==null else "지하 %.1fm" % (0.5-recent.y),0,-1,true,"귀환 기록 필요" if recent==null else "")
+				express.show()
+				if not g.express:
+					Offer.new().attach(express,g,"급행 개통","가장 깊었던 귀환 지점까지 이동",g.PRICES.express)
+				else:
+					var deep = g.deepest
+					Offer.new().attach(express,g,"최심부로 이동","기록 없음" if deep==null else "지하 %.1fm" % (0.5-deep.y),0,-1,false,"귀환 기록 필요" if deep==null else "")
+			info.text = "지하에서 R을 2초 눌러 귀환하면 위치가 기록돼요."
+
+func tool_stats(i):
+	return "간격 %.2f초    반경 %.2fm    체력 −%d" % [game.DELAYS[i],game.RADII[i],game.COSTS[i]]
 
 func confirm():
 	if not action.visible or action.disabled: return

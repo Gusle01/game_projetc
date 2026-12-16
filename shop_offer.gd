@@ -1,0 +1,55 @@
+extends Control
+
+# Keep the whole row clickable, including the price and availability text.
+var title = ""
+var detail = ""
+var price = ""
+var status = ""
+var shortfall = false
+var primary = false
+var symbol = -1
+
+func attach(button,g,label,description,cost,id=-1,shortcut=false,blocked=""):
+	name = "Offer"
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	title = label
+	detail = description
+	symbol = id
+	primary = shortcut
+	shortfall = cost>g.cash and blocked.is_empty()
+	price = g.hud.money(cost) if cost>0 else ""
+	if not blocked.is_empty():
+		status = blocked
+	elif shortfall:
+		status = g.hud.money(cost-g.cash)+" 부족"
+	elif cost>0:
+		status = "구매 후 "+g.hud.money(g.cash-cost)
+	button.text = ""
+	button.disabled = shortfall or not blocked.is_empty()
+	button.custom_minimum_size.y = 72
+	button.mouse_default_cursor_shape = Control.CURSOR_ARROW if button.disabled else Control.CURSOR_POINTING_HAND
+	button.tooltip_text = "  ".join([label,description,price,status])
+	button.add_child(self)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	if symbol>=0:
+		var icon = preload("res://gear_symbol.gd").new()
+		icon.kind = symbol
+		icon.position = Vector2(34,36)
+		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(icon)
+
+func _draw():
+	var font = get_theme_font("font")
+	var left = 59 if symbol>=0 else 19
+	var ink = Color("fff5df")
+	var muted = Color("c0dbdf")
+	if primary:
+		var chip = StyleBoxFlat.new()
+		chip.bg_color = Color("b6cbd1" if get_parent().disabled else "ffda87")
+		chip.set_corner_radius_all(6)
+		draw_style_box(chip,Rect2(left,12,26,24))
+		draw_string(font,Vector2(left,30),"E",HORIZONTAL_ALIGNMENT_CENTER,26,16,Color("152e38"))
+	draw_string(font,Vector2(left+(35 if primary else 0),31),title,HORIZONTAL_ALIGNMENT_LEFT,-1,20,ink)
+	draw_string(font,Vector2(left,56),detail,HORIZONTAL_ALIGNMENT_LEFT,-1,16,muted)
+	draw_string(font,Vector2(size.x-205,31),price,HORIZONTAL_ALIGNMENT_RIGHT,186,20,Color("ffdc8b"))
+	draw_string(font,Vector2(size.x-205,56),status,HORIZONTAL_ALIGNMENT_RIGHT,186,16,Color("ffb19f") if shortfall else muted)
