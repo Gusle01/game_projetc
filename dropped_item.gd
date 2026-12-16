@@ -1,6 +1,7 @@
 extends RigidBody3D
 
 var kind: int
+var pickup_key
 
 func setup(id,visual,pos):
 	kind = id
@@ -20,6 +21,17 @@ func setup(id,visual,pos):
 	add_child(shape)
 	visual.position = Vector3.ZERO
 	add_child(visual)
+
+func add_aim_shape(mesh_shape):
+	var area = Area3D.new()
+	area.collision_layer = 8
+	area.collision_mask = 0
+	area.monitoring = false
+	area.monitorable = false
+	var target = CollisionShape3D.new()
+	target.shape = mesh_shape
+	area.add_child(target)
+	add_child(area)
 
 func state():
 	return [kind,transform,linear_velocity,angular_velocity]

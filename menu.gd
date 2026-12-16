@@ -10,6 +10,9 @@ var shop = -1
 var title_scene = preload("res://title_art.gd").new()
 var start = Button.new()
 var center = CenterContainer.new()
+var dialogue = preload("res://dialogue.gd").new()
+var greeting = ""
+var alternate = false
 var shade = ColorRect.new()
 var page = 0
 const PAGE_SIZE = 6
@@ -77,7 +80,14 @@ func _ready():
 	frame.shadow_size = 14
 	frame.shadow_color = Color("061b2777")
 	card.add_theme_stylebox_override("panel",frame)
-	center.add_child(card)
+	var layout = HBoxContainer.new()
+	layout.add_theme_constant_override("separation",24)
+	center.add_child(layout)
+	layout.add_child(dialogue)
+	dialogue.hide()
+	dialogue.more.pressed.connect(talk)
+	card.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	layout.add_child(card)
 	card.add_child(panel)
 	panel.add_theme_constant_override("separation",6)
 	line(title,32,"fff5d6")
@@ -113,7 +123,8 @@ func show_page(index):
 	page = 0
 	shop = index
 	if index==-8: contact = game.guide.nearby()
-	game.dot.hide()
+	for tag in game.guide.nameplates: tag.visible = index!=-8
+	game.pickup_target = null
 	game.tool.hide()
 	game.notice.hide()
 	game.hint.hide()
@@ -158,8 +169,10 @@ func change(key):
 
 func talk():
 	var lines = ["상자 속 물건도 팔아도 돼요. 진 박사가 기록을 보관해요.","1부터 4까지 숫자 키로 가진 장비를 바꿔 보세요.","지하에서 2초간 R을 누르면 무료로 회복할 수 있어요.","26m 상자에서 시간을, 42m 상자에서 방향을 확인해요.","급행은 지금까지 귀환한 가장 깊은 지점으로 갑니다."]
-	if shop==0: info.text = lines[shop] if game.guide.sold else "첫 판매 후 오른쪽 철물점에 들러 보세요."
-	else: rows[0].text = lines[shop]
+	if shop==0 and not game.guide.sold: lines[0] = "첫 판매 후 오른쪽 철물점에 들러 보세요."
+	alternate = not alternate
+	dialogue.speech.text = dialogue.format_line(lines[shop] if alternate else greeting)
+	dialogue.more.text = "처음 이야기로" if alternate else "다른 이야기 듣기"
 
 func refresh():
 	for child in options.get_children():
@@ -169,6 +182,10 @@ func refresh():
 	for row in rows:
 		row.hide()
 		row.add_theme_color_override("font_color",Color("def1f3"))
+	dialogue.visible = shop>=0 or shop==-8
+	shade.color = Color("091729bb" if dialogue.visible else "09172999")
+	alternate = false
+	close.text = "대화 마치기   [Esc]" if dialogue.visible else "돌아가기   [Esc]"
 	close.visible = shop!=-3
 	action.disabled = false
 	discard.hide()
@@ -211,20 +228,22 @@ func refresh():
 	if shop==-8:
 		action.hide()
 		var guide = game.guide
-		title.text = guide.NAMES[contact]
+		title.text = "발굴 의뢰"
 		balance.text = game.expedition.NAMES[contact+2]
-		rows[0].show()
+		var words = guide.REQUESTS[contact]
 		if guide.completed.has(contact):
-			rows[0].text = "도와줘서 고마워! 다음 탐험도 조심해."
+			words = "도와줘서 고마워! 다음 탐험도 조심해."
+			title.text = "의뢰 완료"
 			info.text = "받은 보상   ·   "+guide.completed[contact]
 		elif not game.discovered.has(26+contact):
-			rows[0].text = guide.REQUESTS[contact]
-			info.text = "이곳의 금빛 상자를 열고 돌아오세요."
+			info.text = "금빛 상자에서 %s 찾기" % game.LOOT[26+contact]
 		else:
-			rows[0].text = guide.LINES[contact]
-			info.text = "보상을 하나 선택하세요"
+			words = guide.LINES[contact]
+			title.text = "보상 선택"
+			info.text = "둘 중 하나를 선택하세요"
 			choice("발굴 수당   +%d원" % (400+250*contact),help_local.bind(false))
 			choice("체력 완전 회복과 빵 4개",help_local.bind(true))
+		dialogue.present(contact+5,guide.NAMES[contact],words)
 		return
 	if shop==-7:
 		title.text = "탐험 사건    %d / 10" % game.progress.events.size()
@@ -268,14 +287,11 @@ func refresh():
 		return
 	title.text = "탐험 가방"
 	if shop>=0:
-		title.text = game.SHOPS[shop]+"   ·   "+PEOPLE[shop]
-		title.add_theme_color_override("font_color",Color(game.COLORS[shop]).lightened(0.5))
-		choice("더 이야기하기",talk)
-		if shop!=0:
-			rows[0].show()
-			rows[0].text = TALK[shop]
-			if shop==3 and game.solved:
-				rows[0].text = "태양 드릴로 더 깊이 가 보세요." if game.rewarded else "시계가 움직여요! 약속한 태양 드릴을 드릴게요."
+		title.text = game.SHOPS[shop]
+		greeting = TALK[shop]
+		if shop==3 and game.solved:
+			greeting = "태양 드릴로 더 깊이 가 보세요." if game.rewarded else "시계가 움직여요! 약속한 태양 드릴을 드릴게요."
+		dialogue.present(shop,PEOPLE[shop],greeting)
 		if shop==1:
 			rows[1].show()
 			rows[1].text = "기본 간격   ·   강철 삽 0.36초   /   전동 드릴 0.24초"
@@ -304,8 +320,11 @@ func refresh():
 	info.text = "체력 %d / %d     빵 %d개     합계 %d원" % [game.stamina,game.maximum,game.bread,game.total()]
 	express.visible = shop==4 and game.lift
 	express.text = "가장 깊은 귀환 지점으로 이동" if game.express else "급행 확장  ·  최심부 귀환 지점 보관  600원"
-	if shop==0: info.text = "전부 판매하면 미감정 유물도 개당 100원에 팔립니다." if game.bag.has(game.Catalog.SEALED) else TALK[0]
-	action.text = game.offer(shop) if shop>=0 else "빵 먹기   ·   체력 +60"
+	if shop==0:
+		info.text = "판매할 물건이 없습니다" if game.bag.is_empty() else "판매 예정 금액   %d원" % game.total()
+		if game.bag.has(game.Catalog.SEALED):
+			info.text = "전부 판매하면 미감정 유물도 개당 100원에 팔립니다."
+	action.text = "[E]   "+game.offer(shop) if shop>=0 else "빵 먹기   ·   체력 +60"
 	action.disabled = (shop == 0 and game.bag.is_empty()) or (shop==-1 and (game.bread==0 or game.stamina>=game.maximum)) or (shop==1 and game.capacity>=20)
 
 func confirm():
@@ -358,7 +377,7 @@ func dismiss():
 		show_page(-3)
 		return
 	if shop==-4: game.SaveData.write(game)
-	game.dot.show()
+	for tag in game.guide.nameplates: tag.show()
 	game.tool.visible = not game.lodge.inside
 	game.notice.show()
 	game.hint.show()

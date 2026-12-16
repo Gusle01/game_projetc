@@ -12,6 +12,7 @@ var completed = {}
 var enabled = true
 var sold = false
 var actors = []
+var nameplates = []
 var impact = 0.0
 
 func setup():
@@ -32,6 +33,7 @@ func setup():
 		title.pixel_size = 0.006
 		title.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		actor.add_child(title)
+		nameplates.append(title)
 		title.position.y = 2.13
 		actor.rotation.y = 0.55
 
@@ -68,7 +70,8 @@ func goal():
 		return "상점 맞은편 집에서 두더지 토리 만나기"
 	if not sold and not game.drill and not game.steel:
 		if game.nearby()==0 and not game.bag.is_empty(): return "E로 매입소를 열고 전부 판매하세요"
-		if game.bag.is_empty() and game.deposits.loose.has(game.pickup_target): return "F를 눌러 첫 발견물을 주우세요"
+		if game.bag.is_empty() and game.pickup_target!=null: return ""
+		if game.bag.is_empty() and game.player.position.y<0 and game.nearest_item()!=null: return "파낸 광물을 조준하고 F로 주우세요"
 		if game.bag.is_empty(): return "발밑을 보고 왼쪽 버튼을 눌러 땅을 파세요"
 		if game.bag.size()>=game.capacity or game.total()>=500: return "R을 2초 눌러 판매하러 돌아가세요"
 		return "첫 가방 채우기   %d / %d   ·   Tab으로 확인" % [game.bag.size(),game.capacity]
@@ -92,10 +95,6 @@ func strike():
 func _process(dt):
 	if game==null or game.menu.visible: return
 	impact = maxf(0,impact-dt)
-	var k = impact/0.13
-	game.dot.scale = Vector2.ONE*(1+k*0.55)
-	game.dot.pivot_offset = game.dot.size*0.5
-	game.dot.modulate = Color.WHITE.lerp(Color("ffbd4a"),k)
 	var i = game.expedition.room()-2
 	if i>=0:
 		var offset = game.player.position-actors[i].position

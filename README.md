@@ -20,11 +20,21 @@ Godot 4.4.1 일반판에서 `project.godot`을 열고 F5를 누르세요. macOS�
 시작 화면에서 Enter로 시작하거나 기존 탐험을 이어갑니다.
 
 1. 말뚝 사이에서 마우스로 아래를 보고 왼쪽 버튼을 누르고 있으면 땅을 팝니다. WASD로 이동하고 Space로 점프합니다.
-2. 흙에서 파낸 광물은 중력에 따라 떨어집니다. 가까이 가서 **F**를 한 번 누르면 벽에 가리지 않은 물건 중 가장 가까운 하나를 줍습니다. 기본 줍기 거리는 1.65m입니다. 가방이 가득 차면 광물이 현장에 남습니다. Tab으로 가방을 확인하고 8m 아래에서 타임캡슐을 찾아보세요.
+2. 흙에서 파낸 광물은 중력에 따라 떨어집니다. 광물에 조준선을 맞추고 **F**를 누르면 해당 물건 하나를 줍습니다. 조준한 물건이 없을 때는 벽에 가리지 않은 가장 가까운 물건을 줍습니다. 기본 줍기 거리는 1.65m입니다. 가방이 가득 차면 광물이 현장에 남습니다. Tab으로 가방을 확인하고 8m 아래에서 타임캡슐을 찾아보세요.
 3. R을 2초 누르면 매입소 앞으로 무료 귀환하고 체력을 회복합니다. E로 상점 화면을 열고 버튼을 클릭하거나 E를 다시 눌러 거래합니다. Esc 또는 Tab으로 닫습니다.
 4. 철물점 드릴은 500원, 이후 가방 확장(+10칸)은 400원입니다. 빵집에서 50원에 산 빵은 **B** 또는 가방 화면에서 먹으면 체력이 60 회복됩니다. 연구소에서는 250원에 최대 체력을 20 올립니다.
 5. 승강기에서 300원을 내고 개통하면 마지막 지하 귀환 위치로 이동합니다. 급행을 600원에 추가하면 그동안 귀환했던 지점 중 가장 깊은 곳도 선택할 수 있습니다.
 6. M으로 배경음과 효과음을 함께 끄거나 켭니다. Esc는 환경 설정을 엽니다. 시야각, 마우스 감도와 소리를 바꿀 수 있습니다.
+
+## 대화와 줍기
+
+상인이나 지하 주민에게 다가가 **E**를 누르세요. 왼쪽 말풍선에 대사가 표시되고 오른쪽에서 거래하거나 보상을 선택할 수 있습니다. 상인의 ‘다른 이야기 듣기’를 눌러도 거래는 진행되지 않습니다. **Esc**로 대화를 마칩니다.
+
+![지하 주민의 대사와 의뢰 보상 선택](docs/screenshots/dialogue.png)
+
+파낸 물건을 조준하면 금색 조준선 아래에 이름과 **F 가방에 넣기**가 표시됩니다. 조금 멀면 더 가까이 가라는 안내가 나오고, 가방이 가득 차면 **Tab**으로 가방을 열 수 있습니다.
+
+![구리 위에 조준선을 맞춘 모습](docs/screenshots/pickup.png)
 
 ## v0.8 내 집과 발굴 박물관
 
@@ -122,6 +132,7 @@ godot --headless --script test_village.gd --fixed-fps 60 --quit-after 100
 godot --headless --script test_depth.gd --fixed-fps 60 --quit-after 16000
 godot --headless --script test_guide.gd --fixed-fps 60 --quit-after 100
 godot --headless --script test_home.gd --fixed-fps 60 --quit-after 150
+godot --headless --script test_interaction.gd --fixed-fps 60 --quit-after 150
 godot --headless --script test_pickup.gd --fixed-fps 60 --quit-after 1000
 godot --headless --script test_visual.gd --fixed-fps 60 --quit-after 100
 godot --headless --script test_clock.gd --fixed-fps 60 --quit-after 100

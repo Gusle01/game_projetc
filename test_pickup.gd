@@ -29,7 +29,7 @@ func run():
 	var rest = item.position
 	print("First landing ",rest)
 	assert(rest.y > -1.6 and rest.y < -0.5 and item.linear_velocity.length()<0.1)
-	assert(game.bag.is_empty() and game.hint.text.contains("[F]"))
+	assert(game.bag.is_empty() and game.pickup_target==null)
 	game.dig(Vector3(0,-2,4))
 	for tick in 110: await physics_frame
 	print("Second landing ",item.position)

@@ -1,10 +1,12 @@
 extends Node3D
 
+const DroppedItem = preload("res://dropped_item.gd")
 const COLORS = preload("res://catalog.gd").COLORS
 var ores := {}
 var visible_ores := {}
 # A mined piece retains its source cell even after falling. Inventory drops use integer IDs.
 var loose := {}
+var aim_shapes := {}
 var next_id = 1
 var collected := {}
 var world_seed: int
@@ -67,8 +69,19 @@ func reveal(removed,flash=false):
 				body.sleeping = false
 
 func release(key,kind,obj,pos):
-	var body = preload("res://dropped_item.gd").new()
+	var body = DroppedItem.new()
+	body.pickup_key = key
 	body.setup(kind,obj,pos)
+	# One shared picking mesh per item type. Only the sphere participates in movement.
+	if not aim_shapes.has(kind):
+		var faces = obj.transform * obj.mesh.get_faces()
+		for part in obj.get_children():
+			faces.append_array((obj.transform * part.transform) * part.mesh.get_faces())
+		var shape = ConcavePolygonShape3D.new()
+		shape.set_faces(faces)
+		shape.backface_collision = true
+		aim_shapes[kind] = shape
+	body.add_aim_shape(aim_shapes[kind])
 	loose[key] = body
 	add_child(body)
 	return body
@@ -94,6 +107,27 @@ func restore_drops(saved):
 func location(cell):
 	return loose[cell].position if loose.has(cell) else Vector3(cell)
 
+func aimed(camera,feet,reach):
+	if loose.is_empty(): return null
+	var eye = camera.global_position
+	# Stop on the first terrain or loot hit, ignoring the player's collision layer.
+	var ray = PhysicsRayQueryParameters3D.create(eye,eye-camera.global_basis.z*(reach+2.0),1|8)
+	ray.collide_with_areas = true
+	var hit = get_world_3d().direct_space_state.intersect_ray(ray)
+	if not hit or not hit.collider is Area3D: return null
+	var item = hit.collider.get_parent()
+	if not item is DroppedItem: return null
+	if not loose.has(item.pickup_key): return null
+	if item.position.distance_to(feet+Vector3.UP*0.6)>reach+0.9: return null
+	return item.pickup_key
+
+func reachable(key,feet,reach):
+	var origin = feet+Vector3.UP*0.6
+	var pos = loose[key].position
+	if origin.distance_squared_to(pos)>reach*reach: return false
+	var ray = PhysicsRayQueryParameters3D.create(origin,pos,1)
+	return get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
+
 func closest(feet,reach):
 	var origin = feet+Vector3.UP*0.6
 	var best = reach*reach
@@ -102,8 +136,7 @@ func closest(feet,reach):
 		var pos = loose[key].position
 		var distance = pos.distance_squared_to(origin)
 		if distance>best: continue
-		var ray = PhysicsRayQueryParameters3D.create(origin,pos,1)
-		if not get_world_3d().direct_space_state.intersect_ray(ray).is_empty(): continue
+		if not reachable(key,feet,reach): continue
 		best = distance
 		target = key
 	return target
