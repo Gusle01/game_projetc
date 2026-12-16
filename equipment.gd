@@ -43,13 +43,18 @@ func _ready():
 	tube(sleeve,Vector3.UP*0.38,0.12,0.084,0.09,"f3a93d")
 	tube(sleeve,Vector3.UP*0.47,0.09,0.077,0.085,"293543")
 
+func glove(pos,dims,tint):
+	var node = part(grip,pos,SphereMesh.new(),tint)
+	node.scale = dims
+	return node
+
 func equip(index):
 	kind = index
 	for child in grip.get_children(): child.queue_free()
-	block(grip,Vector3(0.043,0,0),Vector3(0.086,0.14,0.12),"754737")
+	glove(Vector3(0.043,0,0),Vector3(0.12,0.17,0.15),"754737")
 	for i in 4:
-		block(grip,Vector3(-0.012,0.054-i*0.035,0.035),Vector3(0.1,0.032,0.077),"a96438").rotate_z(0.08)
-	block(grip,Vector3(-0.047,0.043,-0.015),Vector3(0.05,0.09,0.072),"e09549").rotate_z(-0.65)
+		glove(Vector3(-0.012,0.054-i*0.035,0.035),Vector3(0.122,0.045,0.092),"a96438").rotate_z(0.08)
+	glove(Vector3(-0.047,0.043,-0.015),Vector3(0.067,0.114,0.088),"e09549").rotate_z(-0.65)
 	if index<2: shovel(index==1)
 	else: drill(index==3)
 	animate(0,0,0)
@@ -119,7 +124,7 @@ func animate(dt, swing, speed):
 	age += dt
 	var k = sin(PI*pow(swing/0.24,2.0))
 	var sway = 0.004*sin(age*2)+speed*0.002*sin(age*10)
-	grip.position = Vector3(0.45,-0.32+sway,-0.62)
+	grip.position = Vector3(0.48,-0.408+sway,-0.62)
 	if kind<2:
 		grip.position += Vector3(-0.16,0.065,-0.13)*k
 		grip.rotation = Vector3(-0.68-1.2*k,0.06,0.27-0.25*k)

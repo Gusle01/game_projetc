@@ -28,8 +28,8 @@ void fragment() {
 	float rock = smoothstep(4.7,5.3,-world.y);
 	float wave = world.y*9.0 + bed*2.6 + 0.3*grain + sin(world.z*0.7);
 	float seam = smoothstep(0.82,1.0,sin(wave));
-	vec3 base = mix(COLOR.rgb,vec3(0.37,0.63,0.235),grass);
-	base *= 0.77 + bed*0.29 + grain*0.16 + (grit-0.5)*0.085;
+	vec3 base = mix(COLOR.rgb,mix(vec3(0.29,0.51,0.21),vec3(0.57,0.69,0.27),noise2(p*0.48)),grass);
+	base *= 0.82 + bed*0.19 + grain*0.16 + (grit-0.5)*0.085;
 	base += grass * vec3(0.07,0.042,0.0) * smoothstep(0.3,0.8,bed);
 	base *= 1.0 + seam * (0.09+rock*0.15) * (1.0-grass);
 	ALBEDO = base;

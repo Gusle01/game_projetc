@@ -1,6 +1,17 @@
 # 지구 반대편까지
 
-Steam 출시를 목표로 하는 1인칭 채굴 탐험 게임. v0.8에서는 지하 200m까지 탐험하며 발견한 보물을 집에 전시하고 두더지 토리와 함께 숨은 상자를 찾습니다.
+Steam 출시를 목표로 하는 1인칭 채굴 탐험 게임. v0.9에서는 지하 200m까지 탐험하며 발견한 보물을 집에 전시하고 두더지 토리와 함께 숨은 상자를 찾습니다.
+
+![안전모를 쓴 토리와 시작 화면](docs/screenshots/title.png)
+
+## v0.9 마을과 캐릭터
+
+![마당에서 바라본 상점 다섯 곳](docs/screenshots/village.png)
+
+- 매입소는 금화, 철물점은 굴뚝, 빵집은 빵, 연구소는 망원경, 승강기는 도르래를 보고 찾을 수 있습니다. 상점을 확장해도 지붕 표식이 남습니다.
+- 상인 5명과 지하 주민 3명이 플레이어 쪽을 바라봅니다. 토리는 쉬거나 걸을 때와 채굴할 때 동작이 달라집니다. 채굴 동작은 연출이며 토리의 동행 효과는 자동 수집 거리 증가입니다.
+- 수정과 자수정은 결정이 모여 있고 금속 원석은 표면에 알갱이가 보입니다. 가까이 드러난 발광 광물은 주변을 비춥니다.
+- v0.8 저장 파일로 그대로 이어서 탐험할 수 있습니다.
 
 ## 실행
 
@@ -94,7 +105,7 @@ Q로 진 박사의 의뢰와 단서를 확인하세요. 26m와 42m의 상자를 
 
 저장 슬롯은 로컬 1개입니다. Godot 경로는 `user://yard_v8.save`이고 macOS 기본 위치는 `~/Library/Application Support/Godot/app_userdata/지구 반대편까지/yard_v8.save`입니다.
 
-v0.8 파일이 없으면 `yard_v7.save`, `yard_v6.save`, `yard_v5.save`, `yard_v4.save`, `yard_v3.save`, `yard_v2.save` 순으로 기존 기록을 찾습니다. 새 저장은 별도 파일에 기록하므로 이전 버전 파일이 유지됩니다.
+yard_v8.save 파일이 없으면 `yard_v7.save`, `yard_v6.save`, `yard_v5.save`, `yard_v4.save`, `yard_v3.save`, `yard_v2.save` 순으로 기존 기록을 찾습니다. v0.7 이하의 파일은 유지하고, v0.8과 v0.9는 같은 파일에 저장합니다.
 
 ## 범위와 다음 개발
 
@@ -111,6 +122,7 @@ godot --headless --script test_village.gd --fixed-fps 60 --quit-after 100
 godot --headless --script test_depth.gd --fixed-fps 60 --quit-after 16000
 godot --headless --script test_guide.gd --fixed-fps 60 --quit-after 100
 godot --headless --script test_home.gd --fixed-fps 60 --quit-after 150
+godot --headless --script test_visual.gd --fixed-fps 60 --quit-after 100
 godot --headless --script test_clock.gd --fixed-fps 60 --quit-after 100
 ```
 

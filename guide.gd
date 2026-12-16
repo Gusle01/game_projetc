@@ -20,25 +20,11 @@ func setup():
 		var y = game.expedition.FLOORS[i+2]
 		var pos = Vector3(-1.9,y-0.5,0.55)
 		game.terrain.protected_cells[Vector3i(-2,y-1,1)] = true
-		var actor = Node3D.new()
+		var actor = preload("res://character.gd").new()
 		add_child(actor)
 		actor.position = pos
 		actors.append(actor)
-		var coat = ["e18b3c","3f9a82","ac5f42"][i]
-		for side in [-1,1]:
-			game.box(actor,Vector3(0.16*side,0.34,0),Vector3(0.24,0.68,0.25),"26384b")
-			game.box(actor,Vector3(0.16*side,0.098,0.05),Vector3(0.27,0.19,0.39),"62442c")
-			game.box(actor,Vector3(0.38*side,0.9,0),Vector3(0.16,0.51,0.23),coat)
-			game.box(actor,Vector3(0.38*side,0.62,0),Vector3.ONE*0.16,"f2bc89")
-		game.box(actor,Vector3(0,0.89,0),Vector3(0.6,0.65,0.36),coat)
-		game.box(actor,Vector3(0,0.69,0),Vector3(0.64,0.09,0.4),"493340")
-		game.box(actor,Vector3(0,1.44,0),Vector3(0.49,0.47,0.46),"efbb88")
-		for side in [-1,1]:
-			game.box(actor,Vector3(side*0.116,1.47,0.24),Vector3(0.055,0.079,0.02),"1c2b37")
-		game.box(actor,Vector3(0,1.33,0.24),Vector3(0.12,0.03,0.02),"964337")
-		game.box(actor,Vector3(0,1.74,0),Vector3(0.56,0.24,0.49),coat)
-		game.box(actor,Vector3(0,1.64,0),Vector3(0.75,0.05,0.68),"f5c86a")
-		game.box(actor,Vector3(0,1.76,0.26),Vector3(0.17,0.15,0.05),"fff4bf")
+		actor.build(5+i)
 		var title = Label3D.new()
 		title.text = NAMES[i]
 		title.font_size = 42

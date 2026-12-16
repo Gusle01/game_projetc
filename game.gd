@@ -110,10 +110,6 @@ func yard():
 				village.pine(self,p,j)
 	for j in range(-9,10):
 		box(self,Vector3(j,0.505,-7.64),Vector3(0.97,0.025,1.5),"d8b684" if j%2 else "cfaa78")
-	for j in 90:
-		var pos = Vector3((7.2+fmod(j*1.71,5.0))*(-1 if j%2 else 1),0.59,fmod(j*3.14,13.0)-6)
-		for k in [-1,0,1]:
-			box(self,pos+Vector3(k*0.1,0,0),Vector3(0.07,0.26,0.07),"4e913e").rotate_z(-0.42*k)
 	for i in SHOPS.size():
 		var p = Vector3((i-2)*4,0.5,-10)
 		shops.append(p)
@@ -125,7 +121,6 @@ func yard():
 			box(self,p+Vector3(side*1.65,1.35,1.32),Vector3(0.21,2.7,0.22),COLORS[i])
 			box(self,p+Vector3(0,3.45,side*0.93),Vector3(4.0,0.22,2.15),COLORS[i]).rotate_x(side*0.42)
 			box(self,p+Vector3(side*1.29,1.93,1.48),Vector3(0.18,0.32,0.2),"ffcf69")
-		box(self,p+Vector3(1.18,3.85,-0.34),Vector3(0.5,1.1,0.6),"8a5741")
 		for j in range(-4,5):
 			box(self,p+Vector3(j*0.41,2.45,1.6),Vector3(0.41,0.25,1),COLORS[i] if j%2==0 else "fff2c4").rotate_x(0.21)
 		var signboard = Label3D.new()
@@ -155,18 +150,10 @@ func yard():
 	box(self,Vector3(0,1.7,8.47),Vector3(1.5,2.4,0.1),"704e43")
 
 func keeper(p,i):
-	var skin = ["f3bc8a","c98562","f9c386","e2ac7e","ae704b"][i]
-	box(self,p+Vector3.UP*1.16,Vector3(0.62,0.55,0.36),COLORS[i])
-	box(self,p+Vector3.UP*1.65,Vector3(0.54,0.5,0.44),skin)
-	box(self,p+Vector3.UP*1.96,Vector3(0.63,0.17,0.54),COLORS[i])
-	box(self,p+Vector3(0,1.88,0.17),Vector3(0.73,0.05,0.57),"ffda89")
-	for side in [-1,1]:
-		box(self,p+Vector3(0.12*side,1.68,0.23),Vector3(0.052,0.074,0.02),"2a2230")
-		box(self,p+Vector3(0.4*side,1.08,0.12),Vector3(0.2,0.2,0.25),skin)
-	box(self,p+Vector3(0,1.54,0.23),Vector3(0.13,0.03,0.02),"8c493b")
-	if i==3:
-		for side in [-1,1]:
-			box(self,p+Vector3(0.12*side,1.68,0.25),Vector3(0.2,0.15,0.02),"486080")
+	var npc = preload("res://character.gd").new()
+	add_child(npc)
+	npc.position = p
+	npc.build(i)
 
 func label(node, pos, size):
 	add_child(node)
@@ -198,7 +185,7 @@ func _ready():
 	player.position = SPAWN
 	player.add_child(camera)
 	camera.position.y = 1.52
-	camera.rotation.x = -0.25
+	camera.rotation.x = -0.11
 	camera.near = 0.04
 	camera.add_child(lamp)
 	lamp.omni_range = 6
@@ -462,6 +449,7 @@ func dig(hit):
 		cash += 300
 		message("타임캡슐 발견!   ‘26m 아래 초록빛을 찾아.’   ·   300원 획득")
 
+	lodge.dig_pose(hit)
 	lodge.uncover(removed)
 
 func home():

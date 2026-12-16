@@ -7,6 +7,10 @@ var options = VBoxContainer.new()
 var hour = 12
 var minute = 30
 var shop = -1
+var title_scene = preload("res://title_art.gd").new()
+var start = Button.new()
+var center = CenterContainer.new()
+var shade = ColorRect.new()
 var page = 0
 const PAGE_SIZE = 6
 var panel = VBoxContainer.new()
@@ -39,16 +43,40 @@ func line(node, size, color):
 
 func _ready():
 	game = get_parent()
-	var shade = ColorRect.new()
+	add_child(title_scene)
+	title_scene.size = Vector2(1280,720)
+	for i in 3:
+		var b = start if i==0 else Button.new()
+		title_scene.add_child(b)
+		b.position = Vector2(104,371+i*79)
+		b.size = Vector2(419,64)
+		b.text = ["탐험 시작","환경 설정","게임 종료"][i]
+		b.add_theme_font_size_override("font_size",24 if i==0 else 21)
+		b.add_theme_color_override("font_color",Color("1a3035") if i==0 else Color("fff5cd"))
+		b.add_theme_color_override("font_hover_color",Color("18303b"))
+		for state in ["normal","hover","pressed"]:
+			var bg = style(("ffc054" if i==0 else "1b3b43") if state=="normal" else "fff0ae",18)
+			bg.set_border_width_all(3)
+			bg.border_color = Color("132730")
+			bg.shadow_color = Color("192333")
+			bg.shadow_size = 1
+			bg.shadow_offset = Vector2(0,5)
+			b.add_theme_stylebox_override(state,bg)
+		b.pressed.connect([confirm,show_page.bind(-4),exit_game][i])
 	shade.color = Color("09172999")
 	shade.size = Vector2(1280,720)
 	add_child(shade)
 	var card = PanelContainer.new()
-	var center = CenterContainer.new()
+
 	center.size = shade.size
 	add_child(center)
 	card.custom_minimum_size = Vector2(570,0)
-	card.add_theme_stylebox_override("panel",style("13283d",24))
+	var frame = style("112f39",22)
+	frame.set_border_width_all(2)
+	frame.border_color = Color("d7af73")
+	frame.shadow_size = 14
+	frame.shadow_color = Color("061b2777")
+	card.add_theme_stylebox_override("panel",frame)
 	center.add_child(card)
 	card.add_child(panel)
 	panel.add_theme_constant_override("separation",6)
@@ -62,14 +90,14 @@ func _ready():
 		icons.append(icon)
 		row.add_child(icon)
 		line(row,18,"d9ebef")
-		row.add_theme_stylebox_override("normal",style("203b52"))
+		row.add_theme_stylebox_override("normal",style("1d424a"))
 	line(info,18,"ffffff")
 	panel.add_child(options)
 	options.add_theme_constant_override("separation",10)
 	panel.add_child(action)
 	action.add_theme_font_size_override("font_size",21)
 	for state in ["normal","hover","pressed","disabled"]:
-		action.add_theme_stylebox_override(state,style({"normal":"248070","hover":"319b86","pressed":"236256","disabled":"36495a"}[state]))
+		action.add_theme_stylebox_override(state,style({"normal":"197463","hover":"319b86","pressed":"236256","disabled":"36495a"}[state]))
 	action.pressed.connect(confirm)
 	panel.add_child(discard)
 	discard.pressed.connect(discard_one)
@@ -114,8 +142,8 @@ func choice(text,callback):
 	options.add_child(b)
 	b.text = text
 	b.add_theme_font_size_override("font_size",19)
-	b.add_theme_stylebox_override("normal",style("284760"))
-	b.add_theme_stylebox_override("hover",style("38667e"))
+	b.add_theme_stylebox_override("normal",style("245361"))
+	b.add_theme_stylebox_override("hover",style("347885"))
 	b.pressed.connect(callback)
 	return b
 
@@ -150,19 +178,14 @@ func refresh():
 	balance.text = ""
 	title.add_theme_color_override("font_color",Color("fff5d6"))
 	title.add_theme_font_size_override("font_size",44 if shop==-3 else 32)
+	title_scene.visible = shop==-3
+	center.visible = shop!=-3
+	shade.visible = shop!=-3
+	if shop==-3:
+		start.text = "이어서 탐험하기    [Enter]" if game.resumed else "탐험 시작    [Enter]"
+		return
 	if shop<=-9:
 		house_page()
-		return
-	if shop==-3:
-		title.text = "지구 반대편까지"
-		balance.text = "발굴 일지    /    08     ·     나의 발굴 박물관"
-		for i in 3:
-			rows[i].show()
-			rows[i].text = ["01     뒷마당에서 보물 찾기","02     채굴한 광물로 장비 강화","03     다섯 동굴을 거쳐 200m 도달"][i]
-		info.text = "WASD 이동     좌클릭 채굴     E 대화     Q 의뢰"
-		action.text = "이어서 탐험하기   [Enter]" if game.resumed else "탐험 시작   [Enter]"
-		choice("환경 설정",show_page.bind(-4))
-		choice("게임 종료",exit_game)
 		return
 	if shop==-4:
 		title.text = "환경 설정"

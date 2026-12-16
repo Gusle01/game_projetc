@@ -253,6 +253,7 @@ func expand(i):
 	finish(game.SHOPS[i]+" 확장 완료")
 
 func extend_shop(i):
+	game.village.crowns[i].position.y += 1.3
 	var p = game.shops[i]
 	var color = game.COLORS[i]
 	game.box(self,p+Vector3.UP*4.12,Vector3(3.55,1.65,2.65),color)
@@ -262,30 +263,45 @@ func extend_shop(i):
 		game.village.glow(p+Vector3(x,4.33,1.42),Vector3(0.64,0.68,0.06))
 		game.box(self,p+Vector3(x,4.33,1.47),Vector3(0.055,0.73,0.05),"5d3e29")
 
-func round_part(pos,size,color):
-	var obj = MeshInstance3D.new()
-	var mesh = SphereMesh.new()
-	mesh.radial_segments = 14
-	mesh.rings = 7
-	obj.mesh = mesh
-	pet.add_child(obj)
-	obj.position = pos
-	obj.scale = size
-	var mat = StandardMaterial3D.new()
-	mat.albedo_color = Color(color)
-	obj.material_override = mat
+const Parts = preload("res://character.gd")
+var body = Node3D.new()
+var paws = []
+var feet = []
+var eyes = []
+var digging = 0.0
+var dig_target = Vector3.ZERO
+var gait = 0.0
+var pose = "idle"
 
 func make_mole():
-	round_part(Vector3(0,0.36,0),Vector3(0.65,0.65,0.57),"57383a")
-	round_part(Vector3(0,0.38,0.21),Vector3(0.43,0.37,0.26),"ffd9aa")
-	round_part(Vector3(0,0.46,0.34),Vector3(0.16,0.11,0.12),"ef808a")
-	round_part(Vector3(0,0.61,0),Vector3(0.66,0.28,0.59),"ef9731")
-	round_part(Vector3(0,0.59,0.29),Vector3(0.13,0.13,0.08),"fff996")
+	pet.add_child(body)
+	Parts.ball(body,Vector3(0,0.36,0),Vector3(0.65,0.65,0.57),"633c38")
+	Parts.ball(body,Vector3(0,0.35,0.21),Vector3(0.43,0.37,0.26),"ffd9aa")
+	Parts.ball(body,Vector3(0,0.427,0.34),Vector3(0.16,0.104,0.12),"ef808a")
+	Parts.ball(body,Vector3(0,0.636,0),Vector3(0.66,0.27,0.59),"ef9731")
+	Parts.ball(body,Vector3(0,0.577,0.025),Vector3(0.73,0.06,0.64),"ffb73f")
+	Parts.ball(body,Vector3(0,0.637,0.298),Vector3(0.17,0.17,0.084),"293946")
+	var light = Parts.ball(body,Vector3(0,0.637,0.329),Vector3(0.118,0.118,0.07),"fff996")
+	light.material_override.emission_enabled = true
+	light.material_override.emission = Color("ffe8a5")
 	for side in [-1,1]:
-		round_part(Vector3(0.13*side,0.5,0.24),Vector3(0.058,0.07,0.05),"140f19")
-		round_part(Vector3(0.29*side,0.21,0.12),Vector3(0.23,0.15,0.25),"da906a")
+		var eye = Parts.ball(body,Vector3(0.132*side,0.474,0.245),Vector3(0.064,0.079,0.052),"140f19")
+		eyes.append(eye)
+		Parts.ball(eye,Vector3(-0.13,0.17,0.46),Vector3.ONE*0.27,"ffffff")
+		Parts.ball(body,Vector3(0.2*side,0.417,0.219),Vector3(0.074,0.034,0.03),"f2876f")
+		var paw = Node3D.new()
+		body.add_child(paw)
+		paws.append(paw)
+		paw.position = Vector3(0.262*side,0.312,0.087)
+		Parts.ball(paw,Vector3(0,-0.09,0.066),Vector3(0.21,0.19,0.25),"bd6f44")
 		for j in range(-1,2):
-			round_part(Vector3(0.29*side+j*0.05,0.2,0.25),Vector3(0.04,0.05,0.13),"fff2dc")
+			Parts.ball(paw,Vector3(j*0.052,-0.134,0.177),Vector3(0.048,0.06,0.14),"fff2dc")
+		feet.append(Parts.ball(pet,Vector3(0.14*side,0.067,0),Vector3(0.19,0.134,0.28),"422d30"))
+
+func dig_pose(hit):
+	if following and not inside:
+		dig_target = hit
+		digging = 0.52
 
 func befriend():
 	if not adopted:
@@ -309,9 +325,25 @@ func place_pet(dt):
 		pet.position = target
 	else:
 		pet.position = pet.position.lerp(target,1.0-exp(-6*dt))
-	var d = game.player.position-pet.position
-	pet.rotation.y = atan2(d.x,d.z)
-	pet.rotation.z = sin(age*7)*0.07
+	digging = maxf(0,digging-dt)
+	var walking = following and Vector2(game.player.velocity.x,game.player.velocity.z).length()>0.3
+	pose = "dig" if digging>0 and following and not inside else ("walk" if walking else "idle")
+	var face = game.player.position
+	if pose=="walk": face += game.player.velocity
+	if pose=="dig": face = dig_target
+	var d = face-pet.position
+	pet.rotation.y = lerp_angle(pet.rotation.y,atan2(d.x,d.z),minf(1,dt*14) if dt>0 else 1.0)
+	gait += dt*(19 if pose=="dig" else 14)
+	var stride = sin(gait)
+	body.position.y = 0.012*sin(age*3) if pose=="idle" else abs(stride)*0.046
+	body.rotation.x = 0.32+0.15*sin(gait*2) if pose=="dig" else 0.0
+	body.rotation.z = stride*0.085 if pose=="walk" else sin(age*2)*0.036
+	for i in 2:
+		var step = stride*(1 if i==0 else -1)
+		paws[i].rotation.x = -0.65+step*1.0 if pose=="dig" else (step*0.48 if pose=="walk" else 0.06*sin(age*3))
+		feet[i].position.z = step*0.121 if pose=="walk" else 0.0
+		feet[i].position.y = 0.067+(maxf(0,step)*0.12 if pose=="walk" else 0.0)
+		eyes[i].scale.y = 0.008 if fmod(age,3.6)>3.45 else 0.079
 
 func uncover(cells):
 	for cell in cells:

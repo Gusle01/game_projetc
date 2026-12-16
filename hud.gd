@@ -7,15 +7,21 @@ var panel = StyleBoxFlat.new()
 func _ready():
 	game = get_parent()
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	panel.bg_color = Color("102639ed")
-	panel.set_corner_radius_all(14)
+	panel.bg_color = Color("122e36ed")
+	panel.shadow_color = Color("101c2544")
+	panel.shadow_size = 3
+	panel.shadow_offset = Vector2(0,3)
+	panel.set_corner_radius_all(16)
 	panel.set_border_width_all(1)
-	panel.border_color = Color("def2fa53")
+	panel.border_color = Color("ffecbc72")
 
 func caption(x,y,value,color="ffffff",px=19):
 	draw_string(font,Vector2(x,y),value,HORIZONTAL_ALIGNMENT_LEFT,-1,px,Color(color))
 
 func _draw():
+	if game.hint.visible and not game.hint.text.is_empty():
+		var width = font.get_string_size(game.hint.text,HORIZONTAL_ALIGNMENT_LEFT,-1,18).x+44
+		draw_style_box(panel,Rect2(640-width/2,645,width,44))
 	var goal = game.guide.goal()
 	if not goal.is_empty():
 		var w = font.get_string_size(goal,HORIZONTAL_ALIGNMENT_LEFT,-1,18).x+56
@@ -23,13 +29,22 @@ func _draw():
 		draw_circle(Vector2(658-w/2,47),5,Color("ffc75b"))
 		caption(674-w/2,54,goal,"fff3ce",18)
 	draw_style_box(panel,Rect2(22,20,284,100))
-	caption(42,51,"체력    %d / %d" % [game.stamina,game.maximum])
+	draw_colored_polygon(PackedVector2Array([Vector2(44,42),Vector2(55,31),Vector2(51,41),Vector2(59,41),Vector2(46,55),Vector2(50,43)]),Color("ffcd5d"))
+	caption(67,51,"체력    %d / %d" % [game.stamina,game.maximum])
 	caption(229,51,"빵  %d" % game.bread,"ffcf80",17)
+	for x in [43,285]:
+		draw_circle(Vector2(x,68),5,Color("384d5b"))
 	draw_line(Vector2(43,68),Vector2(285,68),Color("384d5b"),10)
-	draw_line(Vector2(43,68),Vector2(43+242*game.stamina/game.maximum,68),Color("65e2b8" if game.stamina>20 else "ff845d"),10)
+	if game.stamina>0:
+		var end = 43+242.0*game.stamina/game.maximum
+		var fill = Color("65e2b8" if game.stamina>20 else "ff845d")
+		draw_line(Vector2(43,68),Vector2(end,68),fill,10)
+		for x in [43,end]: draw_circle(Vector2(x,68),5,fill)
 	caption(42,102,"%s    ·    %.1fm" % [game.TOOLS[game.equipped],0.0 if game.lodge.inside else clampf(0.5-game.player.position.y,0,game.terrain.LIMIT)],"b4dfe8",18)
 	draw_style_box(panel,Rect2(975,20,282,100))
 	caption(994,50,"가방  %d / %d" % [game.bag.size(),game.capacity])
+	draw_circle(Vector2(1130,43),9,Color("eaa431"))
+	draw_circle(Vector2(1130,43),6,Color("ffdc71"))
 	caption(1144,50,"%d원" % game.cash,"ffcf80")
 	var step = 244.0/game.capacity
 	for i in game.capacity:

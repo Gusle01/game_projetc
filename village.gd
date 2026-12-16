@@ -51,7 +51,8 @@ func build(environment, sunlight):
 			game.box(self,p+Vector3(j*0.29,0.4,1.409),Vector3(0.024,0.69,0.03),"844833")
 		game.box(self,p+Vector3(0,2.98,2.01),Vector3(1.96,0.55,0.09),"54332c")
 		game.box(self,p+Vector3(0,3.91,0),Vector3(4,0.17,0.26),"713e34")
-		game.box(self,p+Vector3(1.18,4.4,-0.34),Vector3(0.7,0.16,0.75),"572f30")
+		roof(i,p)
+	meadow()
 	for side in [-1,1]:
 		game.box(self,Vector3(0,4.2,11+side*1.48),Vector3(8,0.28,3.66),"ae4633").rotate_x(side*0.42)
 		game.box(self,Vector3(side*3.34,2,8.42),Vector3(0.31,3.2,0.34),"7e4934")
@@ -106,6 +107,10 @@ func update(t):
 	for mat in windows: mat.emission = Color("ffad44")*(1.2-daylight)
 
 func pine(parent,base,j):
+	if abs(j)==2:
+		for k in [-1,0,1]:
+			Parts.ball(parent,base+Vector3(k*1.1,4.2-abs(k)*1.3,0),Vector3(3.4,4.2,3.6),["669c39","9bc344","44904b"][k+1])
+		return
 	for k in 3:
 		var cone = CylinderMesh.new()
 		cone.height = (3.3+cos(j*4)*0.8)
@@ -119,3 +124,75 @@ func pine(parent,base,j):
 		mat.albedo_color = Color(["285a51","32775b","49975e"][k])
 		node.material_override = mat
 		parent.add_child(node)
+
+const Parts = preload("res://character.gd")
+var crowns = []
+
+func roof(i,p):
+	var top = Node3D.new()
+	add_child(top)
+	crowns.append(top)
+	top.position = p+Vector3.UP*3.91
+	match i:
+		0:
+			for side in [-1,1]:
+				game.box(top,Vector3(side*0.64,0.29,0.34),Vector3(1.78,0.18,1.5),"723b29").rotate_z(-side*0.56)
+			Parts.ball(top,Vector3(0,0.55,1.06),Vector3(1.33,1.33,0.32),"ffaf25")
+			Parts.ball(top,Vector3(0,0.55,1.13),Vector3(1.07,1.07,0.32),"ffdb57")
+			game.box(top,Vector3(0,0.55,1.3),Vector3(0.46,0.46,0.07),"b36521").rotate_z(PI/4)
+		1:
+			for j in 3:
+				var x = (j-1)*0.95
+				var h = 1.82-j*0.44
+				game.box(top,Vector3(x,h/2-0.24,0),Vector3(0.68,h+0.48,0.72),"834338")
+				for y in [h-0.35,h]:
+					game.box(top,Vector3(x,y,0),Vector3(0.84,0.17,0.88),"343644")
+		2:
+			Parts.ball(top,Vector3(0,0.35,0),Vector3(2.85,1.47,1.43),"ed9132")
+			for j in [-1,0,1]:
+				Parts.ball(top,Vector3(j*0.61,0.74,0.39),Vector3(0.22,0.76,0.59),"ffe399").rotate_z(-0.43)
+		3:
+			Parts.ball(top,Vector3.ZERO,Vector3(3,2.77,2.91),"357384")
+			var scope = Node3D.new()
+			top.add_child(scope)
+			scope.position = Vector3(0,1,0.63)
+			scope.rotation.z = 0.56
+			game.box(scope,Vector3.RIGHT*0.61,Vector3(2,0.47,0.48),"354057")
+			for x in [0.71,1.58]:
+				game.box(scope,Vector3.RIGHT*x,Vector3(0.18,0.63,0.64),"ffb942")
+			Parts.ball(scope,Vector3.RIGHT*1.7,Vector3(0.22,0.55,0.56),"79faff")
+		4:
+			for side in [-1,1]:
+				game.box(top,Vector3(side*0.91,1,0),Vector3(0.25,2.9,0.44),"65372b").rotate_z(side*0.19)
+				game.box(top,Vector3(0,0.59,0.16),Vector3(0.14,2.57,0.17),"9e6034").rotate_z(side*0.88)
+			game.box(top,Vector3(0,2.42,0),Vector3(2.35,0.21,1.32),"4c3940")
+			Parts.ball(top,Vector3(0,1.69,0.31),Vector3(1.33,1.33,0.38),"394254")
+			Parts.ball(top,Vector3(0,1.69,0.47),Vector3(0.79,0.79,0.26),"ffad32")
+
+func meadow():
+	var rng = RandomNumberGenerator.new()
+	rng.seed = 2367
+	var grass = MultiMesh.new()
+	grass.transform_format = MultiMesh.TRANSFORM_3D
+	grass.instance_count = 1800
+	var blade = QuadMesh.new()
+	blade.size = Vector2(0.078,0.32)
+	var mat = ShaderMaterial.new()
+	mat.shader = preload("res://grass.gdshader")
+	blade.material = mat
+	grass.mesh = blade
+	for j in grass.instance_count:
+		var s = rng.randf_range(0.52,1.42)
+		var p = Vector3(rng.randf_range(7,13)*(-1 if j%2 else 1),0.5+s*0.15,rng.randf_range(-6.5,7))
+		grass.set_instance_transform(j,Transform3D(Basis(Vector3.UP,rng.randf()*TAU).scaled(Vector3.ONE*s),p))
+		if j%22==0 or j%22==1:
+			Parts.ball(self,p+Vector3.UP*0.1,Vector3(0.17,0.13,0.16),["fff1bc","ffd130","ff9366"][j%3])
+	var patch = MultiMeshInstance3D.new()
+	patch.multimesh = grass
+	add_child(patch)
+	for side in [-1,1]:
+		for j in range(-4,5):
+			var base = Vector3(side*rng.randf_range(11,13),0.47,j*3)
+			for k in 3:
+				Parts.ball(self,base+Vector3(0,0,k*0.53),Vector3(1.6,rng.randf_range(1,2.5),1.48),["589648","72b44b","97c74c"][k])
+			Parts.ball(self,base+Vector3(-side,0,0),Vector3(0.97,0.74,1.1),"858479")

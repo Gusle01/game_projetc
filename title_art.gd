@@ -1,0 +1,121 @@
+extends Control
+
+# Original vector title scene, laid out in the game's 1280 x 720 canvas.
+var font = ThemeDB.fallback_font
+const INK = "182c37"
+
+func oval(x,y,w,h,c):
+	draw_set_transform(Vector2(x,y),0,Vector2(w,h)/100.0)
+	draw_circle(Vector2.ZERO,100,Color(c),true,-1,true)
+	draw_set_transform(Vector2.ZERO)
+
+func dome(x,y,w,h,c):
+	var points = []
+	for j in 61:
+		var a = PI*j/60
+		points.append(Vector2(x+cos(a)*w,y-sin(a)*h))
+	shape(points,c)
+
+func shape(points,c):
+	draw_colored_polygon(PackedVector2Array(points),Color(c))
+
+func star(x,y,r,c):
+	var points = []
+	for k in 8:
+		points.append(Vector2(x,y)+Vector2.UP.rotated(k*PI/4)*(r if k%2==0 else r*0.31))
+	shape(points,c)
+
+func gem(x,y,w,h,angle,c):
+	var origin = Vector2(x,y)
+	var colors = [Color(c).darkened(0.35),Color(c),Color(c).lightened(0.54)]
+	var top = origin+Vector2(0,-h).rotated(angle)
+	for i in 3:
+		var a = Vector2((i-1.5)*w,0).rotated(angle)
+		var b = Vector2((i-0.5)*w,0).rotated(angle)
+		var up = Vector2(0,-h*0.74).rotated(angle)
+		draw_colored_polygon([origin+a,origin+b,origin+b+up,origin+a+up],colors[i])
+		draw_colored_polygon([origin+a+up,origin+b+up,top],colors[i].lightened(0.22))
+
+func word(x,y,txt,px,tint):
+	var pos = Vector2(x,y)
+	for dy in [9,0]:
+		draw_string_outline(font,pos+Vector2(0,dy),txt,HORIZONTAL_ALIGNMENT_LEFT,-1,px,18,Color(INK))
+	draw_string_outline(font,pos,txt,HORIZONTAL_ALIGNMENT_LEFT,-1,px,5,Color(tint))
+	draw_string(font,pos,txt,HORIZONTAL_ALIGNMENT_LEFT,-1,px,Color(tint))
+
+func _draw():
+	var rng = RandomNumberGenerator.new()
+	rng.seed = 907
+	for j in 100:
+		draw_rect(Rect2(0,j*6,1280,7),Color("4cbed1").lerp(Color("ffe3a5"),j/99.0))
+	for i in 5:
+		oval(989,234,190-i*22,190-i*22,"fff2ad37" if i<4 else "fff4c0")
+	for cloud in [Vector2(67,140),Vector2(516,89),Vector2(1222,161),Vector2(765,209)]:
+		for k in 5: oval(cloud.x+52*k-93,cloud.y,65,11+sin(k*PI/4)*27,"fff8dc")
+	for layer in 3:
+		var base = 310+layer*83
+		var ridge = [Vector2(-10,720)]
+		for k in range(-1,21):
+			ridge.append(Vector2(k*69,base+rng.randf_range(-85,35)))
+		ridge.append(Vector2(1400,720))
+		shape(ridge,["80b5aa","4c9689","286968"][layer])
+	for k in 48:
+		var x = k*29
+		var y = 461+rng.randf_range(-48,45)
+		for j in 3:
+			var w = 44-j*9
+			shape([Vector2(x-w,y-j*32),Vector2(x,y-j*32-82),Vector2(x+w,y-j*32)],"1b5860" if k%2 else "21525a")
+	# Cross-section of a tunnel.
+	for i in 3:
+		var edge = [Vector2(0,734)]
+		for k in 33:
+			edge.append(Vector2(k*40,452+24*i+sin(k*0.4)*20-65*cos(k*0.16)+rng.randf_range(-6,8)))
+		edge.append(Vector2(1280,734))
+		shape(edge,["9eba57","9c5e39","452f39"][i])
+	for k in 110:
+		var x = rng.randi_range(0,1280)
+		var y = rng.randi_range(566,720)
+		oval(x,y,rng.randf_range(3,19),rng.randf_range(2,7),"302735" if k%2 else "61403f")
+	for side in [-1,1]:
+		var center = 931+side*228
+		for i in 4:
+			gem(center+i*26,575,18,110+44*sin(i*1.8+side),side*0.38+i*0.12,"36c6ba" if side==1 else "9b7bcc")
+	# Tori's lamp, helmet, whiskers and digging gloves.
+	oval(943,470,223,191,INK)
+	oval(943,464,213,185,"593c3c")
+	oval(933,475,180,142,"785047")
+	oval(930,478,133,97,"efb580")
+	for side in [-1,1]:
+		var x = 931+side*94
+		oval(x,410,17,23,INK)
+		oval(x-4,402,5,7,"fff9db")
+		oval(931+side*136,456,24,12,"d07a65")
+		for j in 2:
+			draw_line(Vector2(931+side*137,475+j*14),Vector2(931+side*190,468+j*27),Color("ffc992"),4,true)
+	draw_arc(Vector2(932,477),33,0.35,PI-0.35,25,Color(INK),6,true)
+	oval(932,450,50,32,INK)
+	oval(932,445,46,28,"ef8271")
+	oval(918,435,12,6,"ffce9e")
+	dome(943,303,197,134,INK)
+	dome(943,307,188,129,"d46c25")
+	dome(935,294,168,114,"ffae30")
+	oval(872,222,43,12,"ffd971")
+	draw_rect(Rect2(751,294,384,47),Color("8b4826"))
+	for j in 3: oval(944,343-j*5,232-j*7,36-j*5,[INK,"ed8528","ffca46"][j])
+	for j in 5: oval(931,289,79-11*j,79-11*j,[INK,"446171","1a353d","ffc03e","fff6c1"][j])
+	star(924,278,28,"ffffff")
+	oval(948,657,298,42,"292433")
+	for side in [-1,1]:
+		var x = 945+side*158
+		oval(x,571,98,70,INK)
+		oval(x,567,89,62,"bb6740")
+		for j in range(-1,2):
+			oval(x+j*50,606,26,44,INK)
+			oval(x+j*50,603,20,38,"ffe3ab")
+	for k in 16:
+		star(rng.randf_range(637,1268),rng.randf_range(525,712),rng.randf_range(3,11),"ffdf88")
+	word(106,191,"지구",116,"fff8d7")
+	word(99,310,"반대편까지",110,"ffc445")
+	star(402,124,30,"fff4c0")
+	star(445,169,14,"fff4c0")
+	draw_string(font,Vector2(48,681),"v0.9    /    지구 반대편까지",HORIZONTAL_ALIGNMENT_LEFT,-1,17,Color("ffdda3"))
