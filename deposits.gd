@@ -1,6 +1,6 @@
 extends Node3D
 
-const COLORS = ["e98956","ffbd52","68e2fa","ffdd52"]
+const COLORS = ["e98956","ffbd52","68e2fa","ffdd52","63ffcc","df9bff","ffbf6c","ffe899"]
 var ores := {}
 var visible_ores := {}
 var collected := {}
@@ -10,13 +10,16 @@ func generate(seed_value: int):
 	world_seed = seed_value
 	var rng = RandomNumberGenerator.new()
 	rng.seed = world_seed
-	for y in range(0,-19,-1):
+	for y in range(0,-49,-1):
 		for x in range(-6,7):
 			for z in range(-6,7):
 				# A starter seam runs directly below the spawn.
 				if rng.randf() < 0.14 or (x == 0 and z == 4):
 					var roll = rng.randf()
 					ores[Vector3i(x,y,z)] = 3 if roll < 0.04 else (2 if roll < 0.25 else (1 if roll < 0.55 else 0))
+
+					if y < -18 and roll < 0.4:
+						ores[Vector3i(x,y,z)] = 5 if y <= -33 else 4
 
 func reveal(removed):
 	for cell in removed:
@@ -58,6 +61,10 @@ func model(kind):
 			gem.height = 0.07
 			gem.top_radius = 0.23
 		2: gem.height = 0.63
+		4,5:
+			gem.height = 0.72
+			gem.top_radius = 0.0
+			gem.radial_segments = 5
 		3:
 			gem.radial_segments = 4
 			gem.height = 0.23

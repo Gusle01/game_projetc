@@ -3,8 +3,8 @@ extends Node3D
 const SPAWN = Vector3(0,0.55,4)
 const SHOPS = ["매입소", "철물점", "빵집", "연구소", "승강기"]
 const COLORS = ["e78735","347482","cc5255","7563aa","39445a"]
-const LOOT = ["구리", "옛 동전", "수정", "금괴"]
-const VALUES = [35, 65, 110, 300]
+const LOOT = ["구리", "옛 동전", "수정", "금괴","비취","자수정","황동 열쇠","태양 나침반"]
+const VALUES = [35, 65, 110, 300, 180, 260, 750, 1500]
 var terrain = preload("res://terrain.gd").new()
 var player = CharacterBody3D.new()
 var camera = Camera3D.new()
@@ -29,13 +29,16 @@ var cooldown = 0.0
 var timer = 0.0
 var recall = 0.0
 const SaveData = preload("res://save_data.gd")
-var save_path = "user://yard_v2.save"
+var save_path = "user://yard_v3.save"
+var discovered = {}
+var expedition = preload("res://expedition.gd").new()
 var deposits = preload("res://deposits.gd").new()
 var menu = preload("res://menu.gd").new()
 var sound = preload("res://sound.gd").new()
 var capacity = 10
 var autosave = 0.0
 var swing = 0.0
+var release_to_dig = false
 var pickup_timer = 0.0
 
 func box(parent, pos, size, tint, fixed=false):
@@ -143,6 +146,7 @@ func _ready():
 	get_tree().auto_accept_quit = false
 	add_child(terrain)
 	add_child(deposits)
+	add_child(expedition)
 	add_child(sound)
 	add_child(menu)
 	yard()
@@ -184,6 +188,7 @@ func _ready():
 
 	if not SaveData.restore(self):
 		deposits.generate(randi())
+	expedition.generate()
 
 func _notification(what):
 	if what == NOTIFICATION_WM_CLOSE_REQUEST and is_node_ready():
@@ -209,7 +214,7 @@ func message(s):
 func _input(event):
 	if menu.visible:
 		if event is InputEventKey and event.pressed and not event.echo:
-			if event.keycode in [KEY_ESCAPE,KEY_TAB]:
+			if event.keycode in [KEY_ESCAPE,KEY_TAB,KEY_J]:
 				menu.dismiss()
 			elif event.keycode == KEY_E:
 				menu.confirm()
@@ -227,7 +232,9 @@ func _input(event):
 	if event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
 			KEY_E:
-				if nearby()>=0: menu.show_page(nearby())
+				if expedition.nearby()>=0: expedition.unlock()
+				elif nearby()>=0: menu.show_page(nearby())
+			KEY_J: menu.show_page(-2)
 			KEY_TAB: menu.show_page(-1)
 			KEY_F: eat()
 			KEY_M: message("소리 켜짐" if sound.toggle() else "소리 꺼짐")
@@ -332,10 +339,11 @@ func debris(hit):
 	chip.size = Vector3(0.085,0.07,0.1)
 	var mat = StandardMaterial3D.new()
 	mat.albedo_color = Color("ac6841") if hit.y>-5 else Color("81718e")
+	if hit.y < -19: mat.albedo_color = Color("459aaf") if hit.y>-33 else Color("a062c1")
 	chip.material = mat
 	particles.mesh = chip
 	particles.one_shot = true
-	particles.amount = 18
+	particles.amount = 26 if drill else 15
 	particles.lifetime = 0.43
 	particles.explosiveness = 1
 	particles.direction = Vector3.UP
@@ -351,6 +359,7 @@ func debris(hit):
 func pickup():
 	var found = deposits.gather(player.position,terrain.holes,bag,capacity)
 	if found.is_empty(): return
+	for kind in found: discovered[kind] = true
 	sound.play("find")
 	if timer>0 and notice.text.begins_with("타임캡슐"): return
 	message("%s 획득   ·   가방 %d / %d" % [LOOT[found[0]],bag.size(),capacity])
@@ -366,11 +375,12 @@ func dig(hit):
 	sound.play("drill" if drill else "dig")
 	debris(hit)
 	deposits.reveal(removed)
-	if bag.size()>=capacity: message("가방이 가득 찼어요   ·   남은 광물은 다시 주울 수 있어요")
+	if bag.size()>=capacity and not (timer>0 and notice.text.begins_with("타임캡슐")):
+		message("가방이 가득 찼어요   ·   남은 광물은 다시 주울 수 있어요")
 	if hit.y <= -8 and not relic:
 		relic = true
 		cash += 300
-		message("타임캡슐 발견!   ‘아래에서 기다릴게.’   ·   300원 획득")
+		message("타임캡슐 발견!   ‘26m 아래 초록빛을 찾아.’   ·   300원 획득")
 
 func home():
 	if player.position.y < -0.5:
@@ -396,12 +406,13 @@ func _physics_process(dt):
 	if pickup_timer<=0:
 		pickup_timer = 0.12
 		pickup()
-	lamp.light_energy = clamp(-player.position.y*0.35,0,0.86)
+	lamp.light_energy = 0.36 if expedition.room()>=0 else clamp(-player.position.y*0.35,0,0.86)
 	timer -= dt
 	if timer <= 0: notice.text = ""
 	cooldown = max(0,cooldown-dt)
 	swing = max(0,swing-dt)
 	var stroke = sin(swing/0.24*PI)
+	tool.rotation.z = 0.28 + (sin(swing*110)*0.06 if drill else -stroke*0.23)
 	tool.position = Vector3(0.47,-0.48,-0.68) + Vector3(-0.17,0.04,-0.22)*stroke
 	tool.rotation.x = -0.65 - stroke*0.85 if not drill else 0.04*sin(swing*170)
 	if DisplayServer.get_name() != "headless" and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
@@ -416,19 +427,26 @@ func _physics_process(dt):
 	player.move_and_slide()
 	player.position.x = clamp(player.position.x,-14,14)
 	player.position.z = clamp(player.position.z,-14,14)
-	if player.position.y < -24:
+	if player.position.y < -terrain.LIMIT-6:
 		player.position = SPAWN
 		home()
+	expedition.enter(expedition.room())
 	recall = recall+dt if Input.is_key_pressed(KEY_R) else 0.0
 	if recall >= 2: home()
-	if cooldown<=0 and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+	if not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT): release_to_dig = false
+	if cooldown<=0 and not release_to_dig and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
 		var origin = camera.global_position
 		var query = PhysicsRayQueryParameters3D.create(origin,origin-camera.global_basis.z*4,1,[player.get_rid()])
 		var hit = get_world_3d().direct_space_state.intersect_ray(query)
-		if hit and hit.collider == terrain: dig(hit.position-hit.normal*0.35)
+		if hit and hit.collider == terrain:
+			dig(hit.position-hit.normal*0.35)
 	elif cooldown<=0: stamina = min(maximum,stamina+dt*1.5)
 	var i = nearby()
 	hud.text = "깊이 %.1fm     가방 %d/%d (%d원)     소지금 %d원\n체력 %d/%d     빵 %d개     %s" % [max(0,0.5-player.position.y),bag.size(),capacity,total(),cash,stamina,maximum,bread,"전동 드릴" if drill else "삽"]
-	hint.text = "WASD 이동   Space 점프   좌클릭 채굴   Tab 가방   R 귀환   F 빵   M 소리   F5 저장   Esc 마우스"
+	hint.text = "WASD 이동   Space 점프   좌클릭 채굴   Tab 가방   J 도감   R 귀환   F 빵   M 소리   F5 저장   Esc 마우스"
 	if i>=0: hint.text = "[E]  "+SHOPS[i]+"   ·   "+offer(i)
+	var room = expedition.room()
+	if room>=0: hint.text = expedition.NAMES[room] + ("   ·   상자 개봉 완료   /   J 도감" if expedition.opened.has(room) else "   ·   금빛 상자를 찾으세요")
+	if expedition.nearby()>=0: hint.text = "[E]  보물상자 열기"
+	if release_to_dig: hint.text = "동굴 발견   ·   채굴을 계속하려면 왼쪽 버튼을 놓고 다시 누르세요"
 	if recall>0: hint.text = "귀환 중   %d%%" % (recall*50)
