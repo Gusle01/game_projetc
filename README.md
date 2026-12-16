@@ -1,6 +1,6 @@
 # 지구 반대편까지
 
-Steam 출시를 목표로 하는 1인칭 채굴 탐험 게임. v0.6에서는 다섯 지하 공간의 보물을 모으고 장비와 능력을 강화하며 200m까지 내려갑니다.
+Steam 출시를 목표로 하는 1인칭 채굴 탐험 게임. v0.7에서는 다섯 지하 공간의 보물을 모으고 장비와 능력을 강화하며 200m까지 내려갑니다.
 
 ## 실행
 
@@ -15,7 +15,19 @@ Godot 4.4.1 일반판에서 `project.godot`을 열고 F5를 누르세요. macOS�
 5. 승강기에서 300원을 내고 개통하면 마지막 지하 귀환 위치로 이동합니다. 급행을 600원에 추가하면 그동안 귀환했던 지점 중 가장 깊은 곳도 선택할 수 있습니다.
 6. M으로 배경음과 효과음을 함께 끄거나 켭니다. Esc는 환경 설정을 엽니다. 시야각, 마우스 감도와 소리를 바꿀 수 있습니다.
 
-## v0.6 심층 탐험
+## v0.7 지하에서 만난 사람들
+
+H로 목표 안내를 켜거나 끕니다. 첫 가방을 채워 R로 귀환하고 매입소에서 E를 두 번 누르면 일괄 판매합니다. 오른쪽 철물점에서 220원짜리 강철 삽과 500원짜리 전동 드릴 중 선택하세요. 초반 가격은 구리 50원, 옛 동전 60원, 수정 90원, 금괴 225원입니다.
+
+Tab 가방과 J 도감에서 아이콘을 확인할 수 있습니다. 아래 세 지역에서 상자 보물을 발견하고 주민 가까이에서 E를 누르세요. 물건은 미리 팔아도 됩니다. 주민별로 발굴 수당과 보급품 중 하나를 한 번 선택할 수 있습니다. 보급품은 빵 4개와 체력 완전 회복입니다.
+
+| 주민 | 필요한 발견 기록 | 발굴 수당 |
+|---|---|---:|
+| 광부 모루 · 72m | 마지막 열차표 | 400원 |
+| 식물학자 이슬 · 126m | 정글 왕관 | 650원 |
+| 발굴대장 솔 · 184m | 시조새 골격 | 900원 |
+
+## 심층 탐험
 
 | 도착 깊이 | 장소 | 상자 보물 |
 |---|---|---|
@@ -62,9 +74,9 @@ Q로 진 박사의 의뢰와 단서를 확인하세요. 26m와 42m의 상자를 
 
 10초마다, 거래 및 귀환 시, 음식 섭취 시, 창을 정상적으로 닫을 때 자동 저장합니다. F5로 직접 저장할 수 있습니다. 다음 실행 시 같은 위치에서 자동으로 이어집니다. 강제 종료하면 마지막 저장 이후의 변경 사항이 사라질 수 있습니다.
 
-저장 슬롯은 로컬 1개입니다. Godot 경로는 `user://yard_v6.save`이고 macOS 기본 위치는 `~/Library/Application Support/Godot/app_userdata/지구 반대편까지/yard_v6.save`입니다.
+저장 슬롯은 로컬 1개입니다. Godot 경로는 `user://yard_v7.save`이고 macOS 기본 위치는 `~/Library/Application Support/Godot/app_userdata/지구 반대편까지/yard_v7.save`입니다.
 
-v0.6 파일이 없으면 `yard_v5.save`, `yard_v4.save`, `yard_v3.save`, `yard_v2.save` 순으로 기존 기록을 찾습니다. 새 저장은 별도 파일에 기록하므로 이전 버전 파일이 유지됩니다.
+v0.7 파일이 없으면 `yard_v6.save`, `yard_v5.save`, `yard_v4.save`, `yard_v3.save`, `yard_v2.save` 순으로 기존 기록을 찾습니다. 새 저장은 별도 파일에 기록하므로 이전 버전 파일이 유지됩니다.
 
 ## 범위와 다음 개발
 
@@ -79,5 +91,9 @@ godot --headless --script test.gd --fixed-fps 60 --quit-after 700
 godot --headless --script test_expedition.gd --fixed-fps 60 --quit-after 3600
 godot --headless --script test_village.gd --fixed-fps 60 --quit-after 100
 godot --headless --script test_depth.gd --fixed-fps 60 --quit-after 16000
+godot --headless --script test_guide.gd --fixed-fps 60 --quit-after 100
 godot --headless --script test_clock.gd --fixed-fps 60 --quit-after 100
 ```
+
+
+`godot --headless --script benchmark.gd`는 시작점 아래의 수직 굴착과 첫 가방 판매액을 재현합니다. 지형 갱신 시간은 렌더링과 전체 물리 프레임이 제외된 수치입니다.

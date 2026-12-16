@@ -30,6 +30,10 @@ func _ready():
 	clips.drill = tone(205,0.15,true)
 	clips.stone = tone(396,0.12,true)
 	clips.crystal = tone(740,0.34)
+	clips.thud = tone(74,0.16)
+	clips.steel = tone(545,0.22)
+	clips.solar = tone(310,0.15)
+	clips.gravel = tone(204,0.24,true)
 	clips.find = tone(988,0.26)
 	clips.sale = tone(1318,0.4)
 	for key in ["bird","drop","cricket"]: clips[key] = call_sample(key)
@@ -97,3 +101,11 @@ func ambience(dt,depth,daylight):
 	var key = "drop" if depth>2 else ("bird" if daylight>0.5 else "cricket")
 	players[key].pitch_scale = randf_range(0.87,1.1)
 	play(key)
+
+func impact(tool_index,y):
+	var body = ["dig","steel","drill","solar"][tool_index]
+	var surface = "thud" if y>-5 else ("stone" if y>-19 else ("crystal" if y>-48 else "gravel"))
+	for key in [body,surface]:
+		players[key].pitch_scale = randf_range(0.91,1.09)
+		players[key].volume_db = -11 if key==body else -15
+		play(key)

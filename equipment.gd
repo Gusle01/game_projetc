@@ -59,6 +59,11 @@ func shovel(steel):
 	tube(grip,Vector3.UP*0.08,0.6,0.029,0.033,"39455a" if steel else "b16a35")
 	for h in [0.1,0.245,0.29]:
 		tube(grip,Vector3.UP*h,0.026,0.037,0.037,"efac49")
+	if steel:
+		for side in [-1,1]:
+			block(grip,Vector3(0.103*side,0.412,0.052),Vector3(0.022,0.19,0.028),rim).rotation.z = -side*0.1
+		for i in 3:
+			block(grip,Vector3(0.046*(i-1),0.568,0.012),Vector3(0.032,0.092,0.032),rim)
 	blade(false,"335270" if steel else "748da4")
 	blade(true,rim)
 	tube(grip,Vector3(0,0.34,0.021),0.17,0.018,0.04,"4a6171")
@@ -95,6 +100,15 @@ func drill(solar):
 		band.material_override.emission = Color(accent)*0.75
 	tube(motor,Vector3.DOWN*0.235,0.035,0.108,0.085,"36445a")
 	tube(motor,Vector3.DOWN*0.256,0.012,0.044,0.044,accent)
+	if solar:
+		for i in 8:
+			var angle = TAU*i/8
+			var fin = block(motor,Vector3(sin(angle)*0.138,0.018,cos(angle)*0.138),Vector3(0.022,0.19,0.057),accent)
+			fin.rotation.y = angle
+			fin.material_override.emission = Color("ff9524")*0.6
+	else:
+		for j in 4:
+			block(motor,Vector3(-0.107,-0.033+j*0.03,0),Vector3(0.035,0.012,0.11),"273647")
 	bit = Node3D.new()
 	motor.add_child(bit)
 	for j in 7:
@@ -103,7 +117,7 @@ func drill(solar):
 
 func animate(dt, swing, speed):
 	age += dt
-	var k = sin(PI*swing/0.24)
+	var k = sin(PI*pow(swing/0.24,2.0))
 	var sway = 0.004*sin(age*2)+speed*0.002*sin(age*10)
 	grip.position = Vector3(0.45,-0.32+sway,-0.62)
 	if kind<2:

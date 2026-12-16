@@ -16,6 +16,12 @@ func caption(x,y,value,color="ffffff",px=19):
 	draw_string(font,Vector2(x,y),value,HORIZONTAL_ALIGNMENT_LEFT,-1,px,Color(color))
 
 func _draw():
+	var goal = game.guide.goal()
+	if not goal.is_empty():
+		var w = font.get_string_size(goal,HORIZONTAL_ALIGNMENT_LEFT,-1,18).x+56
+		draw_style_box(panel,Rect2(640-w/2,24,w,46))
+		draw_circle(Vector2(658-w/2,47),5,Color("ffc75b"))
+		caption(674-w/2,54,goal,"fff3ce",18)
 	draw_style_box(panel,Rect2(22,20,284,100))
 	caption(42,51,"체력    %d / %d" % [game.stamina,game.maximum])
 	caption(229,51,"빵  %d" % game.bread,"ffcf80",17)

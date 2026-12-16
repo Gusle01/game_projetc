@@ -15,6 +15,8 @@ var discard = Button.new()
 var express = Button.new()
 var action = Button.new()
 var rows = []
+var icons = []
+var contact = -1
 var balance = Label.new()
 var title = Label.new()
 var info = Label.new()
@@ -55,6 +57,10 @@ func _ready():
 	for i in PAGE_SIZE:
 		var row = Label.new()
 		rows.append(row)
+		var icon = preload("res://loot_icon.gd").new()
+		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		icons.append(icon)
+		row.add_child(icon)
 		line(row,18,"d9ebef")
 		row.add_theme_stylebox_override("normal",style("203b52"))
 	line(info,18,"ffffff")
@@ -78,6 +84,7 @@ func _ready():
 func show_page(index):
 	page = 0
 	shop = index
+	if index==-8: contact = game.guide.nearby()
 	game.dot.hide()
 	game.tool.hide()
 	game.notice.hide()
@@ -123,13 +130,14 @@ func change(key):
 
 func talk():
 	var lines = ["상자 속 물건도 팔아도 돼요. 진 박사가 기록을 보관해요.","1부터 4까지 숫자 키로 가진 장비를 바꿔 보세요.","지하에서 2초간 R을 누르면 무료로 회복할 수 있어요.","26m 상자에서 시간을, 42m 상자에서 방향을 확인해요.","급행은 지금까지 귀환한 가장 깊은 지점으로 갑니다."]
-	if shop==0: info.text = lines[shop]
+	if shop==0: info.text = lines[shop] if game.guide.sold else "첫 판매 후 오른쪽 철물점에 들러 보세요."
 	else: rows[0].text = lines[shop]
 
 func refresh():
 	for child in options.get_children():
 		options.remove_child(child)
 		child.queue_free()
+	for icon in icons: icon.set_kind(-1)
 	for row in rows:
 		row.hide()
 		row.add_theme_color_override("font_color",Color("def1f3"))
@@ -144,7 +152,7 @@ func refresh():
 	title.add_theme_font_size_override("font_size",44 if shop==-3 else 32)
 	if shop==-3:
 		title.text = "지구 반대편까지"
-		balance.text = "발굴 일지    /    06     ·     지하 200m"
+		balance.text = "발굴 일지    /    07     ·     지하에서 만난 사람들"
 		for i in 3:
 			rows[i].show()
 			rows[i].text = ["01     뒷마당에서 보물 찾기","02     채굴한 광물로 장비 강화","03     다섯 동굴을 거쳐 200m 도달"][i]
@@ -173,6 +181,24 @@ func refresh():
 			rows[i].text = ("완료    " if done[i] else "진행    ")+steps[i]
 		info.text = "열쇠의 각인    ·    세 시 정각에 문이 열린다" if done[0] else "상자의 물건은 팔아도 조사 기록이 남습니다."
 		action.hide()
+		return
+	if shop==-8:
+		action.hide()
+		var guide = game.guide
+		title.text = guide.NAMES[contact]
+		balance.text = game.expedition.NAMES[contact+2]
+		rows[0].show()
+		if guide.completed.has(contact):
+			rows[0].text = "도와줘서 고마워! 다음 탐험도 조심해."
+			info.text = "받은 보상   ·   "+guide.completed[contact]
+		elif not game.discovered.has(26+contact):
+			rows[0].text = guide.REQUESTS[contact]
+			info.text = "이곳의 금빛 상자를 열고 돌아오세요."
+		else:
+			rows[0].text = guide.LINES[contact]
+			info.text = "보상을 하나 선택하세요"
+			choice("발굴 수당   +%d원" % (400+250*contact),help_local.bind(false))
+			choice("체력 완전 회복과 빵 4개",help_local.bind(true))
 		return
 	if shop==-7:
 		title.text = "탐험 사건    %d / 10" % game.progress.events.size()
@@ -330,6 +356,7 @@ func list_items(journal):
 		if journal and not game.discovered.has(kind):
 			row.text = "???     ·     "+game.Catalog.hint(kind)
 			continue
+		icons[j].set_kind(kind)
 		var tier = game.Catalog.TIERS[kind]
 		row.add_theme_color_override("font_color",Color(game.Catalog.TINTS[tier]))
 		var n = game.bag.count(kind) if not journal else 1
@@ -351,3 +378,8 @@ func appraise():
 	game.progress.appraise()
 	refresh()
 	info.text = game.notice.text
+
+
+func help_local(supplies):
+	game.guide.choose(contact,supplies)
+	refresh()

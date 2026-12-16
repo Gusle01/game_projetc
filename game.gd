@@ -6,6 +6,7 @@ const COLORS = ["e78735","347482","cc5255","7563aa","39445a"]
 const Catalog = preload("res://catalog.gd")
 const LOOT = Catalog.NAMES
 const VALUES = Catalog.VALUES
+var guide = preload("res://guide.gd").new()
 var progress = preload("res://progression.gd").new()
 var terrain = preload("res://terrain.gd").new()
 var player = CharacterBody3D.new()
@@ -46,7 +47,7 @@ var cooldown = 0.0
 var timer = 0.0
 var recall = 0.0
 const SaveData = preload("res://save_data.gd")
-var save_path = "user://yard_v6.save"
+var save_path = "user://yard_v7.save"
 var discovered = {}
 var expedition = preload("res://expedition.gd").new()
 var deposits = preload("res://deposits.gd").new()
@@ -56,6 +57,7 @@ var capacity = 10
 var autosave = 0.0
 var swing = 0.0
 var release_to_dig = false
+var lighting_timer = 0.0
 var pickup_timer = 0.0
 
 func box(parent, pos, size, tint, fixed=false):
@@ -180,6 +182,7 @@ func _ready():
 	add_child(expedition)
 	add_child(sound)
 	add_child(menu)
+	add_child(guide)
 	yard()
 	add_child(player)
 	var col = CollisionShape3D.new()
@@ -210,13 +213,14 @@ func _ready():
 	label(dot,Vector2(631,343),22)
 	dot.text = "+"
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	message("뒷마당에서 발밑을 파 보세요   ·   첫 목표  500원 모아 드릴 구매")
+	message("첫 목표   ·   발굴한 물건으로 내 장비 마련하기")
 
 	resumed = SaveData.restore(self)
 	if not resumed:
 		deposits.generate(randi())
 	progress.setup(self)
 	expedition.generate()
+	guide.setup()
 	village.update(day_time)
 	started = get_tree().current_scene != self
 	if not started: menu.show_page(-3)
@@ -265,9 +269,11 @@ func _input(event):
 	if event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
 			KEY_E:
-				if expedition.nearby()>=0: expedition.unlock()
+				if guide.nearby()>=0: menu.show_page(-8)
+				elif expedition.nearby()>=0: expedition.unlock()
 				elif expedition.at_clock(): menu.show_page(-6)
 				elif nearby()>=0: menu.show_page(nearby())
+			KEY_H: guide.toggle()
 			KEY_Q: menu.show_page(-5)
 			KEY_1,KEY_2,KEY_3,KEY_4: equip(event.keycode-KEY_1)
 			KEY_J: menu.show_page(-2)
@@ -340,12 +346,13 @@ func trade(i):
 	match i:
 		0:
 			message("판매 완료   +%d원" % total())
+			if not bag.is_empty(): guide.sold = true
 			cash += total()
 			bag.clear()
 		1:
 			if drill and capacity<20 and pay(400):
 				capacity += 10
-				message("가방을 20칸으로 늘렸어요")
+				message("가방을 %d칸으로 늘렸어요" % capacity)
 			elif not drill and pay(500):
 				drill = true
 				equip(2)
@@ -427,8 +434,8 @@ func dig(hit):
 	cooldown = progress.delay(-hit.y)*(2 if stamina<=0 else 1)
 	stamina = max(0,stamina-COSTS[equipped])
 	swing = 0.24
-	sound.play("drill" if equipped>=2 else "dig")
-	if hit.y < -5: sound.play("stone" if hit.y>-19 else "crystal")
+	sound.impact(equipped,hit.y)
+	guide.strike()
 	debris(hit)
 	deposits.reveal(removed,true)
 	if bag.size()>=capacity and not (timer>0 and (notice.text.begins_with("타임캡슐") or notice.text.begins_with("탐험 사건"))):
@@ -469,7 +476,10 @@ func _physics_process(dt):
 	swing = max(0,swing-dt)
 	tool.animate(dt,swing,Vector2(player.velocity.x,player.velocity.z).length())
 	day_time = fposmod(day_time+dt/DAY_SECONDS,1.0)
-	village.update(day_time)
+	lighting_timer -= dt
+	if lighting_timer<=0 or abs(village.daylight-smoothstep(-0.17,0.32,sin(TAU*(day_time-0.25))))>0.1:
+		village.update(day_time)
+		lighting_timer = 0.1
 	sound.ambience(dt,0.5-player.position.y,village.daylight)
 	if DisplayServer.get_name() != "headless" and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		hint.text = "클릭하여 계속하기"
@@ -500,11 +510,12 @@ func _physics_process(dt):
 	elif cooldown<=0: stamina = min(maximum,stamina+dt*1.5)
 	var i = nearby()
 	hud.queue_redraw()
-	hint.text = "WASD 이동   좌클릭 채굴   1–4 장비   Tab 가방   J 도감   R 귀환   Q 의뢰   F 빵   Esc 설정"
+	hint.text = "WASD 이동   좌클릭 채굴   1–4 장비   Tab 가방   J 도감   R 귀환   Q 의뢰   F 빵   H 안내   Esc 설정"
 	if i>=0: hint.text = "[E]  "+SHOPS[i]+"   ·   "+offer(i)
 	var room = expedition.room()
 	if room>=0: hint.text = expedition.NAMES[room] + ("   ·   상자 개봉 완료   /   J 도감" if expedition.opened.has(room) else "   ·   금빛 상자를 찾으세요")
 	if expedition.at_clock(): hint.text = "[E]  멈춘 시계 조사하기"
 	if expedition.nearby()>=0: hint.text = "[E]  보물상자 열기"
+	if guide.nearby()>=0: hint.text = "[E]  "+guide.NAMES[guide.nearby()]+"와 대화하기"
 	if release_to_dig: hint.text = "동굴 발견   ·   채굴을 계속하려면 왼쪽 버튼을 놓고 다시 누르세요"
 	if recall>0: hint.text = "귀환 중   %d%%" % (recall*50)

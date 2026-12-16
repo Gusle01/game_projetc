@@ -3,6 +3,7 @@ extends Node3D
 const COLORS = preload("res://catalog.gd").COLORS
 var ores := {}
 var visible_ores := {}
+var bands := {}
 var collected := {}
 var world_seed: int
 
@@ -45,6 +46,9 @@ func reveal(removed,flash=false):
 				var obj = model(ores[p])
 				add_child(obj)
 				visible_ores[p] = obj
+				var band = floori(p.y/8.0)
+				if not bands.has(band): bands[band] = {}
+				bands[band][p] = true
 				obj.position = Vector3(p) - Vector3(offset)*0.37
 				if flash: sparkle(obj.position - Vector3(offset)*0.17)
 			if offset == Vector3i.ZERO:
@@ -52,7 +56,11 @@ func reveal(removed,flash=false):
 
 func gather(feet: Vector3, holes: Dictionary, bag: Array, capacity: int, reach=1.65):
 	var found = []
-	for p in visible_ores.keys():
+	if bag.size()>=capacity: return found
+	var candidates = []
+	for band in range(floori((feet.y+0.6-reach)/8),floori((feet.y+0.6+reach)/8)+1):
+		candidates.append_array(bands.get(band,{}).keys())
+	for p in candidates:
 		if bag.size() >= capacity: break
 		if not holes.has(p) or Vector3(p).distance_to(feet+Vector3.UP*0.6)>reach: continue
 		bag.append(ores[p])
@@ -60,6 +68,7 @@ func gather(feet: Vector3, holes: Dictionary, bag: Array, capacity: int, reach=1
 		collected[p] = true
 		visible_ores[p].queue_free()
 		visible_ores.erase(p)
+		bands[floori(p.y/8.0)].erase(p)
 	return found
 
 func model(kind):
@@ -95,6 +104,46 @@ func model(kind):
 			gem.top_radius = 0.23
 			gem.height = 0.35
 	obj.mesh = gem
+	match kind:
+		8,9,10,11,14,16,24,25:
+			var stone = SphereMesh.new()
+			stone.radial_segments = 7
+			stone.rings = 4
+			stone.radius = 0.21
+			stone.height = 0.52 if kind==24 else 0.34
+			obj.mesh = stone
+		12,20,22,23:
+			gem.radial_segments = 16
+			gem.top_radius = gem.bottom_radius
+			gem.height = 0.09
+			var edge = TorusMesh.new()
+			edge.inner_radius = 0.16
+			edge.outer_radius = 0.22
+			edge.rings = 16
+			edge.ring_segments = 6
+			detail(obj,edge,Vector3.UP*0.05,"ffc679")
+			if kind==12:
+				for hand in 2:
+					var needle = BoxMesh.new()
+					needle.size = Vector3(0.025,0.02,0.13)
+					detail(obj,needle,Vector3(0.06*hand,0.055,-0.06*(1-hand)),"493e32").rotate_y(hand*PI/2)
+		15,17,18,19:
+			for i in 5:
+				var petal = SphereMesh.new()
+				petal.radius = 0.072
+				petal.height = 0.29
+				petal.radial_segments = 6
+				petal.rings = 4
+				var a = TAU*i/5
+				detail(obj,petal,Vector3(sin(a)*0.15,0.11,cos(a)*0.15),"aff780").rotation = Vector3(0.93,a,0)
+		29:
+			var chest = BoxMesh.new()
+			chest.size = Vector3(0.4,0.34,0.39)
+			obj.mesh = chest
+			for i in 2:
+				var strap = BoxMesh.new()
+				strap.size = Vector3(0.048,0.365,0.42)
+				detail(obj,strap,Vector3.ZERO,"f6c641").rotate_y(i*PI/2)
 	obj.rotation = Vector3(0.55,0.4,0.3)
 	var mat = StandardMaterial3D.new()
 	mat.albedo_color = Color(COLORS[kind])
@@ -119,3 +168,14 @@ func sparkle(pos):
 	tween.tween_property(star,"position:y",pos.y+0.32,0.48)
 	tween.parallel().tween_property(quad,"size",Vector2.ZERO,0.38).set_delay(0.1)
 	tween.tween_callback(star.queue_free)
+
+func detail(parent,mesh,pos,color):
+	var node = MeshInstance3D.new()
+	parent.add_child(node)
+	node.mesh = mesh
+	node.position = pos
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var mat = StandardMaterial3D.new()
+	mat.albedo_color = Color(color)
+	node.material_override = mat
+	return node
