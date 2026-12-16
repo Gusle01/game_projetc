@@ -60,19 +60,51 @@ func chime(notes):
 	wav.data = data
 	return wav
 
+const Mining = preload("res://mining_fx.gd")
+
+# A low strike with a second, staggered texture of grains or resonant overtones.
+func contact(layer):
+	var sample = AudioStreamWAV.new()
+	sample.mix_rate = RATE
+	sample.format = AudioStreamWAV.FORMAT_16_BITS
+	var data = PackedByteArray()
+	var rng = RandomNumberGenerator.new()
+	rng.seed = 407+layer
+	var frames = int(RATE*0.31)
+	data.resize(frames*2)
+	var hz = [88,312,832,174,136,71,485,532][layer]
+	var filtered = 0.0
+	for i in frames:
+		var t = float(i)/RATE
+		var phase = TAU*hz*t
+		var noise = rng.randf_range(-1,1)
+		filtered = lerpf(filtered,noise,0.18)
+		var tail = 0.0
+		match layer:
+			0: tail = 2.1*filtered+0.24*sin(phase*0.7)
+			1: tail = 0.32*sin(phase*2.71)+0.5*noise
+			2: tail = 0.38*sin(phase*1.502)+0.21*sin(phase*2.02)
+			3: tail = noise*pow(cos(t*92),6)+filtered
+			4: tail = 1.6*filtered+0.45*sin(phase*(1.5-t*2))
+			5: tail = 0.55*sin(phase*0.72)+noise*pow(cos(t*61),12)
+			6: tail = 0.48*sin(phase*(0.63+1.6*t))+filtered
+			7: tail = 0.36*sin(phase*1.33)+0.24*sin(phase*2.5)
+		var wave = 0.7*sin(phase)*exp(-31*t)+tail*pow(1.0-t/0.31,2)
+		data.encode_s16(i*2,int(12300*wave*minf(1,t*950)))
+	sample.data = data
+	return sample
+
 func _ready():
+	for layer in Mining.SURFACES.size():
+		clips[Mining.SURFACES[layer]] = contact(layer)
+	clips.vein = chime([392,587,784,1175])
 	for note in [48,53,55,57,60,62,64,67,69,72]:
 		clips[note] = tone(440*pow(2.0,(note-69)/12.0),1.6)
 	clips.dig = tone(120,0.18,true)
 	clips.drill = tone(205,0.15,true)
-	clips.stone = tone(396,0.12,true)
-	clips.crystal = tone(740,0.34)
 	clips.thud = tone(74,0.16)
 	clips.steel = tone(545,0.22)
 	clips.solar = tone(310,0.15)
-	clips.gravel = tone(204,0.24,true)
-	clips.echo = tone(622,0.38)
-	clips.basalt = tone(96,0.24,true)
 	clips.ring = tone(1244,0.16)
 	for i in 3: clips["signal%d" % i] = tone([523,659,784][i],0.48)
 	clips.find = tone(988,0.26)
@@ -189,8 +221,7 @@ func ambience(dt,depth,daylight):
 
 func impact(tool_index,y,ore=false):
 	var body = ["dig","steel","drill","solar"][tool_index]
-	var surface = "thud" if y>-5 else ("stone" if y>-19 else ("crystal" if y>-48 else "gravel"))
-	if y<=-200: surface = "echo" if y>=-250 else "basalt"
+	var surface = Mining.SURFACES[Mining.surface(y)]
 	var layers = [body,surface]
 	if ore: layers.append("ring")
 	for key in layers:

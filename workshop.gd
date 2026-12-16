@@ -15,11 +15,17 @@ var upgrades = [0,0,0,0]
 var selected = [0,0,0,0]
 var centers = []
 var veins = {}
+const SEAMS = ["별빛 사파이어","용의 눈","극광석"]
+const TINT = ["82d6ff","ffb08a","cbabff"]
+var found = {}
+var banner = -1
+var banner_left = 0.0
+var sight_delay = 0.0
 var art = preload("res://workshop_art.gd").new()
 
 func state():
 	return {"freight":freight,"automatic":automatic,"cargo":cargo,"robot":robot,
-		"upgrades":upgrades,"selected":selected,"centers":centers}
+		"upgrades":upgrades,"selected":selected,"centers":centers,"found":found}
 
 func restore(data):
 	for k in state():
@@ -68,15 +74,50 @@ func setup():
 		light.position = Vector3(entry[0])
 		light.light_color = Color(["70bfff","ff9075","ac7eff"][entry[1]])
 		light.omni_range = 3.3
-		light.light_energy = 0.85
+		light.light_energy = 0.50
 	for cell in veins:
 		var ore = game.deposits.visible_ores.get(cell)
 		if ore:
-			ore.position = Vector3(cell)+Vector3.BACK*0.57
+			ore.position = Vector3(cell)+Vector3.BACK*0.73
 			ore.position.y += 0.16*sin(cell.x*11.0)
-			ore.material_override.emission = Color(game.Catalog.COLORS[veins[cell]])*0.85
+			ore.material_override.emission = Color(game.Catalog.COLORS[veins[cell]])*0.38
 	add_child(art)
 	art.build(self)
+
+func announce(entry):
+	var index = entry[1]
+	found[index] = true
+	banner = index
+	banner_left = 2.6
+	game.sound.play("vein")
+	if game.tool.reduced or DisplayServer.get_name()=="headless": return
+	for cell in veins:
+		var ore = game.deposits.visible_ores.get(cell)
+		if ore and cell.distance_squared_to(entry[0])<=6:
+			game.deposits.sparkle(ore.position+Vector3.BACK*0.2)
+
+func observe(dt,removed=[]):
+	banner_left = maxf(0,banner_left-dt)
+	if found.size()>=centers.size(): return
+	sight_delay -= dt
+	if removed.is_empty() and sight_delay>0: return
+	sight_delay = 0.12
+	var eye = game.camera.global_position
+	for entry in centers:
+		if found.has(entry[1]): continue
+		if removed.is_empty() and eye.distance_squared_to(Vector3(entry[0]))>49: continue
+		for cell in veins:
+			if cell.distance_squared_to(entry[0])>6: continue
+			if removed.has(cell):
+				announce(entry)
+				return
+			var ore = game.deposits.visible_ores.get(cell)
+			if not ore or eye.distance_squared_to(ore.position)>25: continue
+			if not game.camera.is_position_in_frustum(ore.position): continue
+			var ray = PhysicsRayQueryParameters3D.create(eye,ore.position,1,[game.player.get_rid()])
+			if get_world_3d().direct_space_state.intersect_ray(ray).is_empty():
+				announce(entry)
+				return
 
 func scan():
 	if not robot or game.lodge.inside:

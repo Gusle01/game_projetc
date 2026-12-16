@@ -66,6 +66,8 @@ var capacity = 10
 var autosave = 0.0
 var wave_delay = 0.0
 var swing = 0.0
+var stroke_time = 0.24
+var mining = preload("res://mining_fx.gd").new()
 var release_to_dig = false
 var lighting_timer = 0.0
 var pickup_target = null
@@ -181,6 +183,7 @@ func _ready():
 	orders.game = self
 	forge.game = self
 	forge.rng.randomize()
+	add_child(mining)
 	add_child(workshop)
 	workshop.game = self
 	add_child(terrain)
@@ -404,6 +407,7 @@ func equip(index):
 		message("아직 잠긴 장비입니다 · 철물점 또는 Q 의뢰 확인")
 		return
 	equipped = index
+	swing = 0.0
 	tool.equip(index,forge.ranks[index],workshop.selected[index])
 
 func buy_steel():
@@ -487,32 +491,6 @@ func master_strike(hit,normal):
 	add_child(wave)
 	wave.start(hit,normal,equipped,tool.hue())
 
-func debris(hit,normal,ore):
-	if DisplayServer.get_name()=="headless": return
-	var particles = CPUParticles3D.new()
-	var chip = BoxMesh.new()
-	chip.size = Vector3(0.085,0.07,0.1)
-	var mat = StandardMaterial3D.new()
-	mat.albedo_color = terrain.strata(hit.y,normal.y).lightened(0.12)
-	if ore>=0: mat.albedo_color = mat.albedo_color.lerp(Color(Catalog.COLORS[ore]),0.55)
-	chip.material = mat
-	particles.mesh = chip
-	particles.one_shot = true
-	particles.amount = 6 if tool.reduced else (19 if equipped>=2 else 12)
-	particles.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	particles.process_mode = Node.PROCESS_MODE_PAUSABLE
-	particles.lifetime = 0.43
-	particles.explosiveness = 1
-	particles.direction = normal
-	particles.spread = 70
-	particles.initial_velocity_min = 1.5
-	particles.initial_velocity_max = 3.7
-	particles.angular_velocity_max = 340
-	particles.finished.connect(particles.queue_free)
-	add_child(particles)
-	particles.position = hit+normal*0.38
-	particles.restart()
-
 func pickup_range():
 	var reach = 1.65+progress.levels[5]*0.35
 	if lodge.following: reach += 1.0
@@ -568,12 +546,14 @@ func dig(hit,normal=Vector3.UP):
 		return
 	cooldown = dig_interval(-hit.y)*(2 if stamina<=0 else 1)
 	stamina = max(0,stamina-workshop.stamina_cost())
-	swing = 0.24
-	var ore = deposits.reveal(removed,true)
+	stroke_time = minf(cooldown,[0.36,0.28,0.22,0.17][equipped])
+	swing = 1.0
+	var ore = deposits.reveal(removed,not tool.reduced)
+	workshop.observe(0,removed)
 	sound.impact(equipped,hit.y,ore>=0)
 	guide.strike(ore>=0)
 	master_strike(hit,normal)
-	debris(hit,normal,ore)
+	mining.burst(hit,normal,mining.surface(hit.y),terrain.strata(hit.y,normal.y),equipped,ore,tool.reduced)
 	if bag.size()>=capacity and not (timer>0 and (notice.text.begins_with("타임캡슐") or notice.text.begins_with("탐험 사건") or notice.text.begins_with("비밀 상자"))):
 		message("가방이 가득 찼어요   ·   남은 광물은 다시 주울 수 있어요")
 	if hit.y <= -8 and not relic:
@@ -585,6 +565,7 @@ func dig(hit,normal=Vector3.UP):
 	lodge.uncover(removed)
 
 func home():
+	workshop.banner_left = 0.0
 	if player.position.y < -0.5:
 		checkpoint = player.position
 		if deepest == null or checkpoint.y < deepest.y: deepest = checkpoint
@@ -607,12 +588,13 @@ func _physics_process(dt):
 		autosave = 0
 		SaveData.write(self)
 	lodge.step(dt)
+	workshop.observe(dt)
 	lamp.light_energy = 0.36 if expedition.room()>=0 else clamp(-player.position.y*0.35,0,0.86)
 	timer -= dt
 	if timer <= 0: notice.text = ""
 	cooldown = max(0,cooldown-dt)
 	wave_delay = maxf(0,wave_delay-dt)
-	swing = max(0,swing-dt)
+	swing = max(0,swing-dt/stroke_time)
 	tool.animate(dt,swing,Vector2(player.velocity.x,player.velocity.z).length())
 	day_time = fposmod(day_time+dt/DAY_SECONDS,1.0)
 	lighting_timer -= dt

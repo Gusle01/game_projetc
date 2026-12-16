@@ -74,6 +74,17 @@ func _draw():
 		draw_style_box(panel,Rect2(975,130,282,43))
 		caption(994,158,"창고   %d / %d" % [w.cargo.size(),w.CAPACITY[w.freight]],"ffce69" if w.cargo.size()==w.CAPACITY[w.freight] else "cdeae2",17)
 		caption(1135,158,"U  "+("자동" if w.automatic else "수동"),"ffce69",17)
+	if game.workshop.banner_left>0:
+		var w = game.workshop
+		var accent = Color(w.TINT[w.banner])
+		var center = Vector2(476,107)
+		draw_style_box(panel,Rect2(448,82,384,50))
+		for sign_x in [-1,1]:
+			var side = center+Vector2(sign_x*11,0)
+			draw_colored_polygon(PackedVector2Array([center+Vector2.UP*15,side,center+Vector2.DOWN*15]),accent if sign_x==1 else accent.lightened(0.55))
+		caption(499,114,"희귀 광맥 발견",w.TINT[w.banner],19)
+		draw_line(Vector2(628,96),Vector2(628,118),Color("ffffff55"),1)
+		caption(645,114,w.SEAMS[w.banner],"fff4d6",20)
 	draw_reticle()
 	if game.recall>0:
 		var progress = clampf(game.recall/2,0,1)

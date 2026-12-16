@@ -238,24 +238,35 @@ func reinforce_motor(motor):
 func animate(dt, swing, speed):
 	age += dt
 	if rank>=3:
-		var brightness = 0.66 if reduced else 0.72+0.16*sin(age*2.6)+swing*1.6
+		var brightness = 0.66 if reduced else 0.72+0.16*sin(age*2.6)+swing*0.4
 		for mat in lights: mat.emission_energy_multiplier = brightness
-	if rotor and not reduced: rotor.rotate_y(dt*(0.52+swing*19))
+	if rotor and not reduced: rotor.rotate_y(dt*(0.52+swing*4.6))
 	if display_only: return
-	var k = sin(PI*pow(swing/0.24,2.0))
+	# swing counts down from 1 to 0 within one strike, even with speed upgrades.
+	var t = 1.0-swing
+	var reach = [0.23,0.16,0.19,0.13][kind]
+	var hit = smoothstep(0,reach,t)*(1.0-smoothstep(reach,0.84,t))
+	var lift = sin(PI*smoothstep(reach,1,t))
+	var strength = 0.32 if reduced else 1.0
+	hit *= strength
+	lift *= strength
 	var sway = 0.0 if reduced else 0.004*sin(age*2)+speed*0.002*sin(age*10)
 	grip.position = Vector3(0.48,-0.408+sway,-0.62)
 	if kind<2:
-		grip.position += Vector3(-0.16,0.065,-0.13)*k
-		grip.rotation = Vector3(-0.68-1.2*k,0.06,0.27-0.25*k)
+		var steel = kind==1
+		grip.position += Vector3(-0.16,0.065,-0.13)*hit
+		grip.position += Vector3(0.018,0.038,0.058)*lift
+		grip.rotation = Vector3(-0.68-1.2*hit+0.15*lift,0.06,0.27-0.25*hit)
+		# Scoop with the wooden handle, cut diagonally with the steel edge.
+		grip.rotation.z += 0.21*hit if steel else -0.18*lift
+		grip.position.x -= 0.046*lift if steel else 0.0
 	else:
-		grip.position += Vector3(0.036,-0.024,-0.052)+Vector3(-0.06,0.018,-0.09)*k
-		grip.rotation = Vector3(-0.17,0.48,0.0 if reduced else 0.03*sin(swing*160))
-		if swing>0 and not reduced: bit.rotate_y(dt*(18+24*swing/0.24))
-	# Rebound just after the forward stroke. Keep the camera and aim steady.
-	var recoil = 0.0 if reduced else sin(PI*clampf(swing/0.145,0,1))
-	grip.position.z += recoil*(0.055 if kind<2 else 0.033)
-	grip.rotation.x += recoil*(0.13 if kind<2 else 0.045)
+		var solar = kind==3
+		var pulse = 0.0 if reduced else sin(t*TAU*(2 if solar else 3))*hit
+		grip.position += Vector3(0.036,-0.024,-0.052)+Vector3(-0.06,0.018,-0.09)*hit
+		grip.position.z += 0.033*lift+0.018*pulse
+		grip.rotation = Vector3(-0.17+0.045*lift,0.48,0.075*hit if solar else 0.035*pulse)
+		if swing>0 and not reduced: bit.rotate_y(dt*(16+hit*(46 if solar else 27)))
 	var wrist = grip.position + Vector3(0.046,-0.015,0.045)
 	var elbow = Vector3(0.57,-0.56,-0.1)
 	sleeve.position = (wrist+elbow)*0.5
