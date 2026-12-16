@@ -89,6 +89,13 @@ func draw_reticle():
 	var impact = game.guide.impact/0.13
 	draw_circle(center,4+impact*2,ink,true,-1,true)
 	draw_circle(center,2.4+impact*2,gold if active else Color.WHITE.lerp(gold,impact),true,-1,true)
+	if impact>0:
+		var tint = gold if game.guide.hit_ore else Color.WHITE
+		tint.a = impact
+		for i in 4:
+			var ray = Vector2.RIGHT.rotated(PI/4+i*PI/2)
+			var start = center+ray*(14+7*(1-impact))
+			draw_line(start,start+ray*(9 if game.guide.hit_ore else 5),tint,2,true)
 	if not active: return
 	draw_arc(center,10,0,TAU,32,ink,4,true)
 	draw_arc(center,10,0,TAU,32,gold,2,true)
@@ -122,7 +129,7 @@ func depth_meter():
 	var depth = snappedf(clampf(0.5-game.player.position.y,0,game.terrain.LIMIT),0.1)
 	var last = 0
 	var next = game.terrain.LIMIT
-	for mark in [8,26,42,72,126,184,200]:
+	for mark in [8,26,42,72,126,184,200,226,276,300]:
 		if depth<mark:
 			next = mark
 			break

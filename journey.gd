@@ -28,20 +28,27 @@ func switch_view():
 	refresh()
 
 func refresh():
-	toggle.text = "동굴별 탐험 현황" if badges else "탐험 배지   %d / 6" % earned()
+	toggle.text = "동굴별 탐험 현황" if badges else "탐험 배지   %d / 7" % earned()
 	queue_redraw()
 
 func text_at(x,y,words,color=IVORY,px=18):
 	draw_string(font,Vector2(x,y),words,HORIZONTAL_ALIGNMENT_LEFT,-1,px,color)
 
+func old_chests():
+	var count = 0
+	for i in 5:
+		if game.expedition.opened.has(i): count += 1
+	return count
+
 func challenges():
 	return [
 		["첫 거래","매입소에서 판매",int(game.guide.sold),1],
-		["보물 사냥꾼","동굴의 금빛 상자",game.expedition.opened.size(),5],
+		["보물 사냥꾼","동굴의 금빛 상자",old_chests(),5],
 		["지하의 이웃","주민 의뢰 완료",game.guide.completed.size(),3],
 		["마을의 장인","집에서 장비 제작",game.lodge.made.size(),3],
-		["박물관장","발견물 도감 등록",game.discovered.size(),game.LOOT.size()],
-		["최심부 탐험가","최고 깊이 (m)",floori(game.progress.record),game.terrain.LIMIT]
+		["박물관장","발견물 도감 등록",mini(33,game.discovered.size()),33],
+		["최심부 탐험가","최고 깊이 (m)",mini(200,floori(game.progress.record)),200],
+		["심층 개척자","심층 상자 2개와 300m",int(game.expedition.opened.has(5))+int(game.expedition.opened.has(6))+int(game.progress.record>=300),3]
 	]
 
 func earned():
@@ -63,6 +70,7 @@ func _draw():
 func room_status(i):
 	var e = game.expedition
 	if not e.visited.has(i): return "미탐사"
+	if i>=5: return "유물 회수 완료" if e.opened.has(i) else e.deep.prompt(i)
 	if not e.opened.has(i): return "금빛 상자 찾기"
 	if i==0: return "황동 열쇠 발견"
 	if i==1:
@@ -75,21 +83,21 @@ func draw_route():
 	var e = game.expedition
 	text_at(27,44,"지하 탐험 경로",IVORY,26)
 	text_at(27,75,"최고 %.1fm   ·   비밀 상자 %d / 12" % [game.progress.record,game.lodge.opened.size()],MUTED,17)
-	draw_line(Vector2(48,116),Vector2(48,468),Color("38616b"),4)
-	for i in 6:
-		var y = 121+i*69
-		var end = i==5
-		var visited = game.progress.record>=200 if end else e.visited.has(i)
+	draw_line(Vector2(48,108),Vector2(48,471),Color("38616b"),4)
+	for i in 8:
+		var y = 105+i*51
+		var end = i==7
+		var visited = game.progress.record>=300 if end else e.visited.has(i)
 		var done = visited
 		var title = "최심부"
-		var depth = 200
-		var note = "탐험 완료" if visited else "200m에 도달하세요"
+		var depth = 300
+		var note = "탐험 완료" if visited else "300m에 도달하세요"
 		var tint = GOLD
 		if not end:
 			title = e.NAMES[i]
 			depth = 1-e.FLOORS[i]
 			note = room_status(i)
-			done = e.opened.has(i) and (i==0 or (i==1 and game.solved) or game.guide.completed.has(i-2))
+			done = e.opened.has(i) and (i>=5 or i==0 or (i==1 and game.solved) or game.guide.completed.has(i-2))
 			tint = Color(e.HUES[i])
 		draw_circle(Vector2(48,y+5),14,INK)
 		draw_circle(Vector2(48,y+5),12,tint if visited else Color("55818b"),false,3,true)
@@ -102,7 +110,7 @@ func draw_route():
 
 func draw_badges():
 	text_at(27,44,"탐험 배지",IVORY,26)
-	text_at(27,75,"달성한 목표   %d / 6" % earned(),MUTED,17)
+	text_at(27,75,"달성한 목표   %d / 7" % earned(),MUTED,17)
 	var y = 120
 	for task in challenges():
 		var done = task[2]>=task[3]
@@ -117,4 +125,4 @@ func draw_badges():
 		text_at(91,y,task[0],tint if done else IVORY,19)
 		text_at(91,y+24,task[1],MUTED,16)
 		draw_string(font,Vector2(260,y+10),"%d / %d" % [task[2],task[3]],HORIZONTAL_ALIGNMENT_RIGHT,107,17,MINT if done else MUTED)
-		y += 68
+		y += 58

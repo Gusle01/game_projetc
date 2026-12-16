@@ -1,8 +1,9 @@
 extends Node3D
 
-const FLOORS = [-25,-41,-71,-125,-183]
-const NAMES = ["비취 동굴","멈춘 시계의 방","잊힌 폐광","빛나는 지하 정글","거인의 화석 지대"]
-const HUES = ["42ffdc","d68fff","ffa550","52ffc1","ffce96"]
+const FLOORS = [-25,-41,-71,-125,-183,-225,-275]
+const NAMES = ["비취 동굴","멈춘 시계의 방","잊힌 폐광","빛나는 지하 정글","거인의 화석 지대","울림 수정 동굴","지열 발전소"]
+const HUES = ["42ffdc","d68fff","ffa550","52ffc1","ffce96","57eeff","ff753a"]
+var deep = preload("res://deep_chambers.gd").new()
 var game
 var opened = {}
 var visited = {}
@@ -13,6 +14,8 @@ var rng = RandomNumberGenerator.new()
 
 func generate():
 	game = get_parent()
+	add_child(deep)
+	deep.game = game
 	rng.seed = game.deposits.world_seed ^ 0xCA7E
 	for i in FLOORS.size():
 		var y = FLOORS[i]
@@ -49,6 +52,9 @@ func light_at(pos,hue,energy):
 	lamp.position = pos
 
 func decorate(i,base):
+	if i>=5:
+		deep.build(i,base)
+		return
 	var hue = HUES[i]
 	light_at(base+Vector3(0,2,1),"ffb05b",2.6 if i<2 else 1.45)
 	if i>=2:
@@ -130,6 +136,9 @@ func enter(i):
 func unlock():
 	var i = nearby()
 	if i<0: return
+	if i>=5 and not deep.solved.has(i):
+		game.menu.show_page(game.menu.DEEP)
+		return
 	if game.bag.size()>=game.capacity:
 		game.message("가방이 가득 찼어요 · Tab에서 물건을 비우거나 지상에서 판매하세요")
 		return
@@ -138,7 +147,7 @@ func unlock():
 	game.bag.append(kind)
 	game.discovered[kind] = true
 	chests[i].create_tween().tween_property(chests[i],"rotation:x",-1.9,0.35)
-	game.message("%s 획득!   %s" % [game.LOOT[kind],["‘시계는 3시에 멈췄다.’","‘세 시에 문이 열린다.’","다음 목적지 · 126m 정글","다음 목적지 · 184m 화석 지대","마지막 목표 · 200m"][i]])
+	game.message("%s 획득!   %s" % [game.LOOT[kind],["‘시계는 3시에 멈췄다.’","‘세 시에 문이 열린다.’","다음 목적지 · 126m 정글","다음 목적지 · 184m 화석 지대","다음 목적지 · 226m 수정 동굴","다음 목적지 · 276m 발전소","마지막 목표 · 300m"][i]])
 	game.sound.play("sale")
 	game.SaveData.write(game)
 

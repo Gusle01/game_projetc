@@ -131,7 +131,11 @@ func animate(dt, swing, speed):
 	else:
 		grip.position += Vector3(-0.06,0.018,-0.09)*k
 		grip.rotation = Vector3(-0.17,0.48,0.03*sin(swing*160))
-		if swing>0: bit.rotate_y(dt*23)
+		if swing>0: bit.rotate_y(dt*(18+24*swing/0.24))
+	# Rebound just after the forward stroke. Keep the camera and aim steady.
+	var recoil = sin(PI*clampf(swing/0.145,0,1))
+	grip.position.z += recoil*(0.055 if kind<2 else 0.033)
+	grip.rotation.x += recoil*(0.13 if kind<2 else 0.045)
 	var wrist = grip.position + Vector3(0.046,-0.015,0.045)
 	var elbow = Vector3(0.57,-0.56,-0.1)
 	sleeve.position = (wrist+elbow)*0.5

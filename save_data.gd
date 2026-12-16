@@ -9,7 +9,7 @@ static func write(game):
 		"appraisals": game.progress.appraisals, "record": game.progress.record,
 		"day_time": game.day_time, "steel": game.steel, "equipped": game.equipped,
 		"solved": game.solved, "rewarded": game.rewarded,
-		"opened": game.expedition.opened, "visited": game.expedition.visited,
+		"deep_solved": game.expedition.deep.solved, "opened": game.expedition.opened, "visited": game.expedition.visited,
 		"discovered": game.discovered, "seed": game.deposits.world_seed,
 		"drops": game.deposits.snapshot(), "collected": game.deposits.collected, "holes": game.terrain.holes,
 		"position": game.player.position, "yaw": game.player.rotation.y,
@@ -62,6 +62,7 @@ static func restore(game):
 	game.orders.restore(data.get("orders",{}))
 	game.terrain.holes = data.holes
 	game.expedition.visited = data.get("visited",{})
+	game.expedition.deep.solved = data.get("deep_solved",{})
 	game.expedition.opened = data.get("opened",{})
 	game.discovered = data.get("discovered",{})
 	game.deposits.generate(data.seed)

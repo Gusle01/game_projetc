@@ -3,7 +3,7 @@ extends StaticBody3D
 # Surface nets on a small integer grid. Store only excavated samples.
 const AXES = [Vector3i.RIGHT, Vector3i.UP, Vector3i.BACK]
 var holes := {}
-const LIMIT = 200
+const LIMIT = 300
 const HEIGHT = 8
 var sections = {}
 # Edges are keyed by twice their midpoint, so each transition has one integer key.
@@ -154,4 +154,6 @@ func strata(y: float,ny: float) -> Color:
 	if y >= -48: return Color(0x352743ff)
 	if y >= -99: return Color(0x634738ff)
 	if y >= -149: return Color(0x205347ff)
-	return Color(0x84523eff)
+	if y >= -200: return Color(0x84523eff)
+	if y >= -250: return Color(0x24425eff)
+	return Color(0x512e42ff)

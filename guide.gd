@@ -14,6 +14,7 @@ var sold = false
 var actors = []
 var nameplates = []
 var impact = 0.0
+var hit_ore = false
 
 func setup():
 	game = get_parent()
@@ -39,7 +40,7 @@ func setup():
 
 func nearby():
 	var index = game.expedition.room()-2
-	if index<0: return -1
+	if index<0 or index>=actors.size(): return -1
 	if game.player.position.distance_to(actors[index].position)>2.25: return -1
 	if game.player.position.distance_to(game.expedition.chests[index+2].global_position)<1.65: return -1
 	return index
@@ -71,6 +72,9 @@ func goal():
 			return "납품 준비 완료   ·   매입소에서 납품 의뢰 열기" if game.nearby()==0 else "납품 준비 완료   ·   R로 매입소에 귀환하세요"
 		if game.bag.size()>=game.capacity: return "가방 가득 참   ·   Tab 가방 정리 또는 R 귀환"
 		return "납품   /   "+game.orders.requirements(game.orders.active)+"   ·   Q 의뢰"
+	var room = game.expedition.room()
+	if room>=5 and not game.expedition.opened.has(room):
+		return game.expedition.deep.goal(room)
 	if game.lodge.tracked>=0:
 		var index = game.lodge.tracked
 		if game.lodge.ready_to_craft(index):
@@ -90,7 +94,7 @@ func goal():
 		if game.cash>=220: return "철물점에서 E   ·   강철 삽 220원 또는 드릴 500원"
 		return "다시 채굴해서 강철 삽 구입비 %d원 모으기" % (220-game.cash)
 	var region = game.expedition.room()-2
-	if region>=0 and not completed.has(region):
+	if region>=0 and region<actors.size() and not completed.has(region):
 		if not game.discovered.has(26+region): return "금빛 상자를 열고 "+NAMES[region]+" 만나기"
 		return NAMES[region]+"에게 다가가 E로 보상을 선택하세요"
 	if game.bag.has(game.Catalog.SEALED): return "매입소에서 전부 판매하기 전에 유물을 감정하세요"
@@ -98,15 +102,18 @@ func goal():
 	for i in 3:
 		if not completed.has(i):
 			return "%dm   ·   보물 발견 후 %s 만나기" % [1-game.expedition.FLOORS[i+2],NAMES[i]]
-	return "200m 도달하기" if game.progress.record<200 else "탐험 완료   ·   J로 도감 확인"
+	for i in [5,6]:
+		if not game.expedition.opened.has(i): return "%dm   ·   %s 탐사" % [1-game.expedition.FLOORS[i],game.expedition.NAMES[i]]
+	return "300m 도달하기" if game.progress.record<300 else "탐험 완료   ·   J로 도감 확인"
 
-func strike():
+func strike(ore=false):
+	hit_ore = ore
 	impact = 0.13
 
 func _process(dt):
 	if game==null or game.menu.visible: return
 	impact = maxf(0,impact-dt)
 	var i = game.expedition.room()-2
-	if i>=0:
+	if i>=0 and i<actors.size():
 		var offset = game.player.position-actors[i].position
 		actors[i].rotation.y = atan2(offset.x,offset.z)

@@ -58,9 +58,13 @@ const REPORTS = [
 
 func cross(depth):
 	var previous = record
-	record = maxf(record,minf(depth,200.0))
-	if previous<200 and record>=200:
-		game.message("200m 도달!   J에서 탐험 기록을 확인하세요")
+	record = maxf(record,minf(depth,game.terrain.LIMIT))
+	if previous<game.terrain.LIMIT and record>=game.terrain.LIMIT:
+		game.message("300m 도달!   J에서 탐험 배지를 확인하세요")
+		game.sound.play("sale")
+		game.SaveData.write(game)
+	elif previous<200 and record>=200:
+		game.message("200m 돌파!   226m에서 울리는 수정의 소리")
 		game.sound.play("sale")
 		game.SaveData.write(game)
 	for i in DEPTHS.size():

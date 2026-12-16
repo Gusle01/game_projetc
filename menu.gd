@@ -19,6 +19,7 @@ var page = 0
 const PAGE_SIZE = 6
 const HELP = -13
 const ORDERS = -14
+const DEEP = -15
 var previous_page = -5
 var help_from_settings = false
 var paused_here = false
@@ -236,6 +237,10 @@ func refresh():
 	if shop==-3:
 		start.text = "이어서 탐험하기    [Enter]" if game.resumed else "탐험 시작    [Enter]"
 		return
+	if shop==DEEP:
+		action.hide()
+		game.expedition.deep.panel(self)
+		return
 	if shop==ORDERS:
 		order_board()
 		return
@@ -337,7 +342,7 @@ func refresh():
 		balance.text = "아이템을 판매해도 발견 기록은 남아요"
 		list_items(true)
 		choice("탐험 사건과 최고 깊이",show_page.bind(-7))
-		info.text = "동굴 %d / 5      상자 %d / 5      사건 %d / 10" % [game.expedition.visited.size(),game.expedition.opened.size(),game.progress.events.size()]
+		info.text = "동굴 %d / 7      상자 %d / 7      사건 %d / 10" % [game.expedition.visited.size(),game.expedition.opened.size(),game.progress.events.size()]
 		return
 	title.text = "탐험 가방"
 	if shop>=0:
@@ -533,7 +538,7 @@ func house_page():
 			choice("집 꾸미기",show_page.bind(-11))
 			choice("마을 상점 확장",show_page.bind(-12))
 			choice("마당으로 나가기",leave_house)
-			info.text = "발견물 %d / 33종   ·   G로 전시 교체" % game.discovered.size()
+			info.text = "발견물 %d / 41종   ·   G로 전시 교체" % game.discovered.size()
 		-10:
 			title.text = "제작대"
 			info.text = "재료는 가방에서 소모돼요. 탐지기는 T로 전환하세요."

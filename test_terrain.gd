@@ -31,6 +31,6 @@ func run():
 			t.rebuild()
 			assert(triangles(t)==previous)
 	assert(t.solid(Vector3i(0,-8,0)))
-	assert(t.excavate(Vector3(0,-205,0),2.54).is_empty())
+	assert(t.excavate(Vector3(0,-305,0),2.54).is_empty())
 	print("TERRAIN PASS")
 	quit()

@@ -271,6 +271,8 @@ func _input(event):
 				menu.dismiss()
 			elif event.keycode in [KEY_ESCAPE,KEY_TAB,KEY_J,KEY_Q]:
 				menu.dismiss()
+			elif menu.shop==menu.DEEP and event.keycode in [KEY_1,KEY_2,KEY_3,KEY_R]:
+				expedition.deep.shortcut(event.keycode)
 			elif event.keycode==KEY_ENTER and get_viewport().gui_get_focus_owner() is Button:
 				return
 			elif event.keycode in [KEY_E,KEY_ENTER]:
@@ -462,27 +464,28 @@ func express_lift():
 		message("지하에서 먼저 귀환해 주세요")
 	SaveData.write(self)
 
-func debris(hit):
+func debris(hit,normal,ore):
+	if DisplayServer.get_name()=="headless": return
 	var particles = CPUParticles3D.new()
 	var chip = BoxMesh.new()
 	chip.size = Vector3(0.085,0.07,0.1)
 	var mat = StandardMaterial3D.new()
-	mat.albedo_color = Color("ac6841") if hit.y>-5 else Color("81718e")
-	if hit.y < -19: mat.albedo_color = Color("459aaf") if hit.y>-33 else Color("a062c1")
+	mat.albedo_color = terrain.strata(hit.y,normal.y).lightened(0.12)
+	if ore>=0: mat.albedo_color = mat.albedo_color.lerp(Color(Catalog.COLORS[ore]),0.55)
 	chip.material = mat
 	particles.mesh = chip
 	particles.one_shot = true
 	particles.amount = 26 if equipped>=2 else 15
 	particles.lifetime = 0.43
 	particles.explosiveness = 1
-	particles.direction = Vector3.UP
+	particles.direction = normal
 	particles.spread = 70
 	particles.initial_velocity_min = 1.5
 	particles.initial_velocity_max = 3.7
 	particles.angular_velocity_max = 340
 	particles.finished.connect(particles.queue_free)
 	add_child(particles)
-	particles.position = hit+Vector3.UP*0.3
+	particles.position = hit+normal*0.38
 	particles.restart()
 
 func pickup_range():
@@ -520,18 +523,18 @@ func pickup_hint():
 	pickup_target = deposits.aimed(camera,player.position,reach)
 	pickup_in_reach = pickup_target!=null and deposits.reachable(pickup_target,player.position,reach)
 
-func dig(hit):
+func dig(hit,normal=Vector3.UP):
 	var removed = terrain.excavate(hit,RADII[equipped]+0.15*progress.levels[2])
 	if removed.is_empty():
-		message("200m 도달!  R로 귀환하세요" if hit.y<=-200 else "채굴 구역 끝입니다")
+		message("300m 도달!  R로 귀환하세요" if hit.y<=-terrain.LIMIT else "채굴 구역 끝입니다")
 		return
 	cooldown = progress.delay(-hit.y)*(0.9 if lodge.expanded.has(1) else 1.0)*(2 if stamina<=0 else 1)
 	stamina = max(0,stamina-COSTS[equipped])
 	swing = 0.24
-	sound.impact(equipped,hit.y)
-	guide.strike()
-	debris(hit)
-	deposits.reveal(removed,true)
+	var ore = deposits.reveal(removed,true)
+	sound.impact(equipped,hit.y,ore>=0)
+	guide.strike(ore>=0)
+	debris(hit,normal,ore)
 	if bag.size()>=capacity and not (timer>0 and (notice.text.begins_with("타임캡슐") or notice.text.begins_with("탐험 사건") or notice.text.begins_with("비밀 상자"))):
 		message("가방이 가득 찼어요   ·   남은 광물은 다시 주울 수 있어요")
 	if hit.y <= -8 and not relic:
@@ -613,7 +616,7 @@ func _physics_process(dt):
 		var query = PhysicsRayQueryParameters3D.create(origin,origin-camera.global_basis.z*4,1,[player.get_rid()])
 		var hit = get_world_3d().direct_space_state.intersect_ray(query)
 		if hit and hit.collider == terrain:
-			dig(hit.position-hit.normal*0.35)
+			dig(hit.position-hit.normal*0.35,hit.normal)
 	elif cooldown<=0: stamina = min(maximum,stamina+dt*1.5)
 	var i = nearby()
 	hud.queue_redraw()
@@ -630,7 +633,8 @@ func _physics_process(dt):
 	var room = expedition.room()
 	if room>=0: hint.text = expedition.NAMES[room] + ("   ·   상자 개봉 완료   /   J 도감" if expedition.opened.has(room) else "   ·   금빛 상자를 찾으세요")
 	if expedition.at_clock(): hint.text = "[E]  멈춘 시계 조사하기"
-	if expedition.nearby()>=0: hint.text = "[E]  보물상자 열기"
+	if expedition.nearby()>=0:
+		hint.text = "[E]  "+expedition.deep.prompt(room) if room>=5 else "[E]  보물상자 열기"
 	if guide.nearby()>=0: hint.text = "[E]  "+guide.NAMES[guide.nearby()]+"와 대화하기"
 	pickup_hint()
 	if pickup_target!=null and i<0 and room<0 and not hint.text.begins_with("[E]"): hint.text = ""
