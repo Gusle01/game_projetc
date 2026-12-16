@@ -14,10 +14,10 @@ func setup(owner):
 	var row = HBoxContainer.new()
 	row.add_theme_constant_override("separation",9)
 	add_child(row)
-	for key in ["mute","compact","vsync"]:
+	for key in ["mute","compact","vsync","reduced"]:
 		var button = Button.new()
 		button.toggle_mode = true
-		button.custom_minimum_size = Vector2(170,48)
+		button.custom_minimum_size = Vector2(136,48)
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		button.add_theme_font_size_override("font_size",17)
 		button.toggled.connect(toggle.bind(key))
@@ -82,6 +82,7 @@ func toggle(on,key):
 		"mute":
 			if on!=game.sound.muted: game.sound.toggle()
 		"compact": game.hud.compact = on
+		"reduced": game.tool.reduced = on
 		"vsync": game.set_vsync(on)
 	refresh()
 
@@ -90,7 +91,7 @@ func refresh():
 	for key in sliders:
 		sliders[key][0].set_value_no_signal(data[key])
 		show_value(key,data[key])
-	var labels = {"mute":"음소거","compact":"간결한 화면","vsync":"수직 동기화"}
+	var labels = {"mute":"음소거","compact":"간결한 화면","vsync":"수직 동기화","reduced":"효과 줄이기"}
 	for key in switches:
 		var on = data["muted" if key=="mute" else key]
 		switches[key].set_pressed_no_signal(on)

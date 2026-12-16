@@ -31,6 +31,7 @@ func run():
 	m.settings.sliders.sensitivity[0].value = 1.35
 	m.settings.sliders.fov[0].value = 88
 	m.settings.switches.compact.button_pressed = true
+	m.settings.switches.reduced.button_pressed = true
 	m.settings.switches.vsync.button_pressed = false
 	assert(g.sound.players[60].volume_db==-80)
 	g.sound.impact(2,-35)
@@ -41,13 +42,14 @@ func run():
 	g = scene.instantiate()
 	g.save_path = path
 	root.add_child(g)
-	assert(g.hud.compact and g.camera.fov==88 and not g.vsync_enabled)
+	assert(g.tool.reduced and g.hud.compact and g.camera.fov==88 and not g.vsync_enabled)
 	assert(g.sound.music==0 and g.sound.effects==35 and not g.sound.muted)
 	g.save_path = g.Preferences.DEFAULT_SAVE
 	assert(g.Preferences.save_local(g,path+".cfg"))
 	g.sound.set_mix(100,100)
+	g.tool.reduced = false
 	g.Preferences.load_local(g,path+".cfg")
-	assert(g.sound.music==0 and g.sound.effects==35)
+	assert(g.tool.reduced and g.sound.music==0 and g.sound.effects==35)
 	g.save_path = path
 	g.message("타임캡슐 발견")
 	g.deposits.drop(0,g.player.position+Vector3.UP*0.5)

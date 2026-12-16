@@ -5,6 +5,30 @@ var sleeve = Node3D.new()
 var bit: Node3D
 var age = 0.0
 var kind = 0
+var rank = 0
+var module = 0
+var display_only = false
+var reduced = false
+var lights = []
+var rotor: Node3D
+const ENERGY = ["8bff90","75f5ff","69bdff","ffb632"]
+const FINISH = ["기본","황동 보강","은빛 강철","공명","별빛","태양의 문장"]
+
+func hue():
+	return "be96ff" if rank==4 else ENERGY[kind]
+
+func shine(node):
+	var mat = node.material_override
+	mat.albedo_color = Color(hue()).darkened(0.28)
+	mat.emission = Color(hue())*0.78
+	lights.append(mat)
+	return node
+
+func collar(parent,h,length,r,tint):
+	var band = tube(parent,Vector3.UP*h,length,r,r,tint)
+	band.material_override.metallic = 0.36
+	band.material_override.roughness = 0.32
+	return band
 
 func part(parent, pos, mesh, tint):
 	var node = MeshInstance3D.new()
@@ -36,9 +60,10 @@ func tube(parent,pos,length,r1,r2,tint):
 
 func _ready():
 	# Keep the entire first-person rig within the body collision radius.
-	scale = Vector3.ONE*0.23
+	scale = Vector3.ONE if display_only else Vector3.ONE*0.23
 	add_child(grip)
 	add_child(sleeve)
+	if display_only: return
 	tube(sleeve,Vector3.ZERO,1,0.078,0.11,"255363")
 	tube(sleeve,Vector3.UP*0.38,0.12,0.084,0.09,"f3a93d")
 	tube(sleeve,Vector3.UP*0.47,0.09,0.077,0.085,"293543")
@@ -48,16 +73,26 @@ func glove(pos,dims,tint):
 	node.scale = dims
 	return node
 
-func equip(index):
+func equip(index,level=0,attachment=0):
+	rank = level
+	module = attachment
+	lights.clear()
+	rotor = null
+	bit = null
 	kind = index
-	for child in grip.get_children(): child.queue_free()
+	for child in grip.get_children():
+		grip.remove_child(child)
+		child.queue_free()
+	if not display_only: hands()
+	if index<2: shovel(index==1)
+	else: drill(index==3)
+	animate(0,0,0)
+
+func hands():
 	glove(Vector3(0.043,0,0),Vector3(0.12,0.17,0.15),"754737")
 	for i in 4:
 		glove(Vector3(-0.012,0.054-i*0.035,0.035),Vector3(0.122,0.045,0.092),"a96438").rotate_z(0.08)
 	glove(Vector3(-0.047,0.043,-0.015),Vector3(0.067,0.114,0.088),"e09549").rotate_z(-0.65)
-	if index<2: shovel(index==1)
-	else: drill(index==3)
-	animate(0,0,0)
 
 func shovel(steel):
 	var rim = "69e3dd" if steel else "d5e4ea"
@@ -72,6 +107,7 @@ func shovel(steel):
 	blade(false,"335270" if steel else "748da4")
 	blade(true,rim)
 	tube(grip,Vector3(0,0.34,0.021),0.17,0.018,0.04,"4a6171")
+	if rank>0: reinforce_blade()
 	for h in [0.32,0.38]:
 		block(grip,Vector3(0,h,0.052),Vector3.ONE*0.013,rim)
 
@@ -91,7 +127,9 @@ func blade(edge,tint):
 
 func drill(solar):
 	var casing = "753852" if solar else "e58b2d"
+	if rank>=2: casing = "392c50" if solar else "274467"
 	var accent = "ffce48" if solar else "64dfe5"
+	if rank>=3: accent = hue()
 	tube(grip,Vector3.ZERO,0.28,0.042,0.05,"283443")
 	var motor = Node3D.new()
 	grip.add_child(motor)
@@ -120,20 +158,102 @@ func drill(solar):
 		var r = 0.094-j*0.012
 		tube(bit,Vector3.UP*(0.236+0.045*j),0.054,r*0.65,r,"bed0d8" if j%2 else "57718b").rotation.y = j*0.25
 
+	if rank>0: reinforce_motor(motor)
+
+func reinforce_blade():
+	var trim = "ffc454" if rank!=2 else "ceeafa"
+	collar(grip,0.317,0.061,0.046,trim)
+	collar(grip,0.196,0.091,0.034,"483436")
+	for h in [-0.21,-0.18,0.15,0.24]: collar(grip,h,0.014,0.037,trim)
+	for side in [-1,1]:
+		var rail = block(grip,Vector3(side*0.116,0.433,0.046),Vector3(0.028,0.194,0.03),trim)
+		rail.rotation.z = -side*0.12
+		if module==2:
+			block(grip,Vector3(side*0.153,0.459,0.056),Vector3(0.03,0.151,0.028),"e2e6ef").rotation.z = -side*0.09
+		if rank>=2:
+			var plate = block(grip,Vector3(side*0.061,0.414,0.028),Vector3(0.068,0.17,0.016),"32406a" if rank>=4 else "bfd6df")
+			plate.rotation.z = -side*0.27
+			plate.rotation.y = -side*0.22
+			block(grip,Vector3(side*0.094,0.512,0.036),Vector3(0.044,0.036,0.022),trim).rotation.z = -side*0.24
+		if rank>=3:
+			var streak = shine(block(grip,Vector3(side*0.064,0.427,0.05),Vector3(0.012,0.15,0.009),hue()))
+			streak.rotation.z = -side*0.27
+		if rank>=4:
+			block(grip,Vector3(side*0.106,0.551,0.047),Vector3(0.033,0.092,0.036),trim).rotation.z = -side*0.4
+		if rank>=5:
+			for j in 3:
+				var feather = block(grip,Vector3(side*(0.111+j*0.019),0.483-j*0.043,0.068),Vector3(0.085,0.022,0.014),trim)
+				feather.rotation.z = side*0.53
+	if module==1:
+		for j in 3: collar(grip,0.16+j*0.032,0.015,0.04,"61eac8")
+	if rank>=3:
+		shine(collar(grip,0.287,0.022,0.041,hue()))
+		block(grip,Vector3(0,0.466,0.039),Vector3(0.083,0.083,0.024),trim).rotation.z = PI/4
+		shine(block(grip,Vector3(0,0.466,0.057),Vector3(0.051,0.051,0.023),hue())).rotation.z = PI/4
+	if rank==5:
+		for j in 3:
+			shine(block(grip,Vector3((j-1)*0.043,0.56,0.024),Vector3(0.018,0.065,0.018),hue()))
+
+func reinforce_motor(motor):
+	var trim = "ffd05e" if rank==5 else ("e1ecff" if rank>=2 else "fbb755")
+	for h in [-0.146,0.115]: collar(motor,h,0.038,0.137,trim)
+	collar(motor,-0.244,0.018,0.103,trim)
+	if module==1:
+		for j in 3: collar(motor,-0.06+j*0.048,0.016,0.133,"62e8cb")
+	elif module==2:
+		for j in 6:
+			var a = j*TAU/6
+			block(bit,Vector3(0.09,0.254,0).rotated(Vector3.UP,a),Vector3(0.033,0.101,0.044),trim).rotation.y = a
+	if rank>=2:
+		for j in 6:
+			var a = j*TAU/6
+			var p = Vector3.RIGHT.rotated(Vector3.UP,a)
+			var casing = block(motor,p*0.128+Vector3.UP*0.006,Vector3(0.029,0.175,0.068),trim)
+			casing.rotation.y = a
+			if rank>=3:
+				var strip = shine(block(motor,p*0.145,Vector3(0.009,0.128,0.032),hue()))
+				strip.rotation.y = a
+	if rank>=3:
+		collar(motor,-0.267,0.027,0.077,"13253b")
+		shine(collar(motor,-0.286,0.014,0.048,hue()))
+		shine(collar(motor,0.157,0.025,0.135,hue()))
+	if rank>=4:
+		rotor = Node3D.new()
+		motor.add_child(rotor)
+		for j in 8:
+			var a = j*TAU/8
+			var p = Vector3.RIGHT.rotated(Vector3.UP,a)
+			var fin = block(rotor,p*0.141+Vector3.UP*0.195,Vector3(0.053,0.084,0.042),trim)
+			fin.rotation.y = a
+			fin.rotate_object_local(Vector3.FORWARD,0.35)
+			if rank==5:
+				var jewel = shine(block(rotor,p*0.171+Vector3.UP*0.192,Vector3(0.015,0.044,0.026),hue()))
+				jewel.rotation.y = a
+				var ray = block(motor,p*0.075+Vector3.DOWN*0.275,Vector3(0.039,0.014,0.016),trim)
+				ray.rotation.y = a
+	if rank==5:
+		for j in [1,3,5]:
+			shine(collar(bit,0.255+j*0.045,0.016,0.096-j*0.012,hue()))
+
 func animate(dt, swing, speed):
 	age += dt
+	if rank>=3:
+		var brightness = 0.66 if reduced else 0.72+0.16*sin(age*2.6)+swing*1.6
+		for mat in lights: mat.emission_energy_multiplier = brightness
+	if rotor and not reduced: rotor.rotate_y(dt*(0.52+swing*19))
+	if display_only: return
 	var k = sin(PI*pow(swing/0.24,2.0))
-	var sway = 0.004*sin(age*2)+speed*0.002*sin(age*10)
+	var sway = 0.0 if reduced else 0.004*sin(age*2)+speed*0.002*sin(age*10)
 	grip.position = Vector3(0.48,-0.408+sway,-0.62)
 	if kind<2:
 		grip.position += Vector3(-0.16,0.065,-0.13)*k
 		grip.rotation = Vector3(-0.68-1.2*k,0.06,0.27-0.25*k)
 	else:
-		grip.position += Vector3(-0.06,0.018,-0.09)*k
-		grip.rotation = Vector3(-0.17,0.48,0.03*sin(swing*160))
-		if swing>0: bit.rotate_y(dt*(18+24*swing/0.24))
+		grip.position += Vector3(0.036,-0.024,-0.052)+Vector3(-0.06,0.018,-0.09)*k
+		grip.rotation = Vector3(-0.17,0.48,0.0 if reduced else 0.03*sin(swing*160))
+		if swing>0 and not reduced: bit.rotate_y(dt*(18+24*swing/0.24))
 	# Rebound just after the forward stroke. Keep the camera and aim steady.
-	var recoil = sin(PI*clampf(swing/0.145,0,1))
+	var recoil = 0.0 if reduced else sin(PI*clampf(swing/0.145,0,1))
 	grip.position.z += recoil*(0.055 if kind<2 else 0.033)
 	grip.rotation.x += recoil*(0.13 if kind<2 else 0.045)
 	var wrist = grip.position + Vector3(0.046,-0.015,0.045)

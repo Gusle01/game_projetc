@@ -57,6 +57,28 @@ func available(kind):
 	if game.held.has(kind): return 0
 	return maxi(0,game.bag.count(kind)-game.lodge.required(kind)-game.orders.required(kind))
 
+# Pull only the missing part of this recipe, after craft and order reservations.
+func from_storage(i):
+	var items = []
+	var needs = recipe(i)
+	for kind in needs:
+		if game.held.has(kind): continue
+		var reserved = game.lodge.required(kind)+game.orders.required(kind)
+		var deficit = maxi(0,needs[kind]+reserved-game.bag.count(kind))
+		for n in mini(game.workshop.cargo.count(kind),deficit): items.append(kind)
+	return items
+
+func withdraw(i):
+	if not game.workshop.surface(): return
+	var items = from_storage(i)
+	if items.is_empty() or items.size()+game.bag.size()>game.capacity: return
+	for k in items:
+		game.workshop.cargo.erase(k)
+		game.bag.append(k)
+	result = "지상 창고에서 재료 %d개를 가져왔어요." % items.size()
+	game.sound.play("find")
+	game.SaveData.write(game)
+
 func reason(i):
 	if not owned(i): return "장비를 먼저 획득하세요"
 	if level(i)>=limit(i): return "완료"
@@ -107,10 +129,11 @@ func attempt(i):
 		if i<4:
 			ranks[i] += change
 			if ranks[i]>0: game.workshop.upgrades[i] |= 1
+			if i==game.equipped and change!=0: game.equip(i)
 		else: game.progress.levels[i-4] += change
 		misses[i] = 0 if change>0 else misses[i]+1
 		result = "%s   ·   %s +%d   /   −%d원" % [["한 단계 하락","단계 유지","강화 성공"][change+1],label(i),level(i),price]
 	if target==i and level(i)>=limit(i): target = -1
-	game.sound.play("sale" if change>0 else "thud")
+	game.sound.play(["lower","steady","forged"][change+1])
 	game.SaveData.write(game)
 	return true

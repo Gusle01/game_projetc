@@ -64,6 +64,7 @@ var menu = preload("res://menu.gd").new()
 var sound = preload("res://sound.gd").new()
 var capacity = 10
 var autosave = 0.0
+var wave_delay = 0.0
 var swing = 0.0
 var release_to_dig = false
 var lighting_timer = 0.0
@@ -277,6 +278,9 @@ func _input(event):
 				menu.show_page(menu.HELP)
 			elif event.keycode==KEY_F1 and menu.shop==menu.HELP:
 				menu.dismiss()
+			elif menu.shop==menu.BOOK and menu.book.inspecting and event.keycode in [KEY_ESCAPE,KEY_LEFT,KEY_RIGHT]:
+				if event.keycode==KEY_ESCAPE: menu.book.inspect(false)
+				else: menu.book.preview(clampi(menu.book.sample+(1 if event.keycode==KEY_RIGHT else -1),0,5))
 			elif event.keycode in [KEY_ESCAPE,KEY_TAB,KEY_J,KEY_Q] or (event.keycode==KEY_U and menu.shop==menu.WORKSHOP) or (event.keycode==KEY_K and menu.shop==menu.BOOK):
 				menu.dismiss()
 			elif menu.shop==menu.DEEP and event.keycode in [KEY_1,KEY_2,KEY_3,KEY_R]:
@@ -401,7 +405,7 @@ func equip(index):
 		message("아직 잠긴 장비입니다 · 철물점 또는 Q 의뢰 확인")
 		return
 	equipped = index
-	tool.equip(index)
+	tool.equip(index,forge.ranks[index],workshop.selected[index])
 
 func buy_steel():
 	if not steel and pay(220):
@@ -476,6 +480,14 @@ func express_lift():
 		message("지하에서 먼저 귀환해 주세요")
 	SaveData.write(self)
 
+func master_strike(hit,normal):
+	if tool.rank!=5 or tool.reduced or wave_delay>0: return
+	wave_delay = 0.24
+	if DisplayServer.get_name()=="headless": return
+	var wave = preload("res://master_impact.gd").new()
+	add_child(wave)
+	wave.start(hit,normal,equipped,tool.hue())
+
 func debris(hit,normal,ore):
 	if DisplayServer.get_name()=="headless": return
 	var particles = CPUParticles3D.new()
@@ -487,7 +499,9 @@ func debris(hit,normal,ore):
 	chip.material = mat
 	particles.mesh = chip
 	particles.one_shot = true
-	particles.amount = 26 if equipped>=2 else 15
+	particles.amount = 6 if tool.reduced else (19 if equipped>=2 else 12)
+	particles.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	particles.process_mode = Node.PROCESS_MODE_PAUSABLE
 	particles.lifetime = 0.43
 	particles.explosiveness = 1
 	particles.direction = normal
@@ -550,6 +564,7 @@ func dig(hit,normal=Vector3.UP):
 	var ore = deposits.reveal(removed,true)
 	sound.impact(equipped,hit.y,ore>=0)
 	guide.strike(ore>=0)
+	master_strike(hit,normal)
 	debris(hit,normal,ore)
 	if bag.size()>=capacity and not (timer>0 and (notice.text.begins_with("타임캡슐") or notice.text.begins_with("탐험 사건") or notice.text.begins_with("비밀 상자"))):
 		message("가방이 가득 찼어요   ·   남은 광물은 다시 주울 수 있어요")
@@ -587,6 +602,7 @@ func _physics_process(dt):
 	timer -= dt
 	if timer <= 0: notice.text = ""
 	cooldown = max(0,cooldown-dt)
+	wave_delay = maxf(0,wave_delay-dt)
 	swing = max(0,swing-dt)
 	tool.animate(dt,swing,Vector2(player.velocity.x,player.velocity.z).length())
 	day_time = fposmod(day_time+dt/DAY_SECONDS,1.0)
@@ -639,7 +655,7 @@ func _physics_process(dt):
 	hint.text = ""
 	if not hud.compact:
 		if player.position.y>=0:
-			hint.text = "WASD 이동     좌클릭 채굴     Tab 가방     K 장비     U 공방     F1 조작법"
+			hint.text = "WASD 이동   좌클릭 채굴   Tab 가방   K 장비   U 공방   F1 도움말"
 		else:
 			hint.text = "좌클릭 채굴     F 줍기     Tab 가방     R 귀환     F1 조작법"
 			if lodge.made.has(0) or lodge.made.has(1):

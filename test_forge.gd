@@ -63,6 +63,7 @@ func run():
 	next_roll(f,95)
 	assert(f.attempt(2) and f.level(2)==3 and f.misses[2]==1)
 	assert(g.equipped==2 and g.workshop.selected[2]==1 and g.bag.is_empty())
+	assert(g.tool.rank==3 and g.tool.module==1)
 	g.bag = [34,34]
 	next_roll(f,0)
 	assert(f.attempt(2) and f.level(2)==4)

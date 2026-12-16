@@ -26,6 +26,24 @@ func tone(hz, duration, rough=false):
 	sample.data = data
 	return sample
 
+func chime(notes):
+	var wav = AudioStreamWAV.new()
+	wav.format = AudioStreamWAV.FORMAT_16_BITS
+	wav.mix_rate = RATE
+	var data = PackedByteArray()
+	var frames = int(RATE*(0.48+notes.size()*0.085))
+	data.resize(frames*2)
+	for i in frames:
+		var mix = 0.0
+		for j in notes.size():
+			var t = float(i)/RATE-j*0.085
+			if t<0: break
+			var phase = TAU*notes[j]*t
+			mix += (sin(phase)+0.18*sin(2.01*phase))*minf(t*180,1.0)*exp(-t*10)
+		data.encode_s16(i*2,int(9500*mix))
+	wav.data = data
+	return wav
+
 func _ready():
 	for note in [48,53,55,57,60,62,64,67,69,72]:
 		clips[note] = tone(440*pow(2.0,(note-69)/12.0),1.6)
@@ -43,6 +61,9 @@ func _ready():
 	for i in 3: clips["signal%d" % i] = tone([523,659,784][i],0.48)
 	clips.find = tone(988,0.26)
 	clips.sale = tone(1318,0.4)
+	clips.forged = chime([523,659,784,1047])
+	clips.steady = chime([440,440])
+	clips.lower = chime([392,330,262])
 	for key in ["bird","drop","cricket"]: clips[key] = call_sample(key)
 	for key in clips:
 		var player = AudioStreamPlayer.new()

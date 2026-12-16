@@ -12,16 +12,22 @@ var index = 0
 var confirming = false
 var font = ThemeDB.fallback_font
 var attempt_button
+var view = preload("res://gear_view.gd").new()
+var inspecting = false
+var sample = 0
 
 func setup(m):
 	menu = m
 	g = m.game
 	f = g.forge
 	custom_minimum_size = Vector2(1050,650)
+	add_child(view)
 	hide()
 
 func open(i):
 	index = i
+	inspecting = false
+	sample = f.level(i)
 	f.result = ""
 	confirming = false
 	menu.show_page(menu.BOOK)
@@ -40,24 +46,49 @@ func button(pos,dims,text,callback,bg="244957",disabled=false):
 	b.position = pos
 	b.size = dims
 	b.add_theme_font_size_override("font_size",17)
-	b.add_theme_stylebox_override("normal",menu.style(bg,10))
-	b.add_theme_stylebox_override("disabled",menu.style("213b46",10))
+	for state in ["normal","hover","pressed","disabled"]:
+		var surface = menu.style({"normal":bg,"hover":"337889","pressed":"11675c","disabled":"213b46"}[state],9)
+		surface.content_margin_top = 3
+		surface.content_margin_bottom = 3
+		surface.content_margin_left = 14
+		surface.content_margin_right = 14
+		b.add_theme_stylebox_override(state,surface)
 	b.add_theme_color_override("font_disabled_color",DIM)
 	b.disabled = disabled
 	return b
 
+func inspect(on):
+	confirming = false
+	inspecting = on
+	sample = f.level(index)
+	refresh()
+
+func preview(level):
+	sample = level
+	refresh()
+
 func refresh():
 	for node in get_children():
+		if node==view: continue
 		remove_child(node)
 		node.queue_free()
+	if index<4:
+		var lv = sample if inspecting else f.level(index)
+		view.present(index,lv,f.level(index) if f.owned(index) else -1,g.workshop.selected[index] if lv>0 else 0,inspecting,g.tool.reduced)
+		if not inspecting:
+			button(Vector2(22,201),Vector2(255,40),"외형 비교   ·   +0 ~ +5",inspect.bind(true),"25566a")
+	else: view.hide()
+	var compact_list = index<4 and not inspecting
+	var row_size = Vector2(255,37 if compact_list else 50)
 	for i in 8:
 		var rank = "+%d" % f.level(i) if i!=7 else ("착용" if f.charm else "제작")
 		if not f.owned(i): rank = "잠김"
-		var b = button(Vector2(22,88+i*59),Vector2(255,50),"         "+f.label(i),open.bind(i),"186a65" if i==index else "1e404c")
+		var top = 249+i*41 if compact_list else 88+i*59
+		var b = button(Vector2(22,top),row_size,"         "+f.label(i),open.bind(i),"186a65" if i==index else "1e404c")
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		var badge = Label.new()
 		b.add_child(badge)
-		badge.position = Vector2(189,11)
+		badge.position = Vector2(189,(b.size.y-26)/2)
 		badge.size = Vector2(54,26)
 		badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		badge.text = rank
@@ -65,14 +96,27 @@ func refresh():
 		var symbol = preload("res://gear_symbol.gd").new()
 		b.add_child(symbol)
 		symbol.kind = i
-		symbol.position = Vector2(28,25)
+		symbol.position = Vector2(28,b.size.y/2)
 		if i==index: b.add_theme_color_override("font_color",GOLD)
-	button(Vector2(22,580),Vector2(255,46),"닫기    [Esc / K]",menu.dismiss)
+	button(Vector2(22,580),Vector2(255,46),"도감 닫기    [K]" if inspecting else "닫기    [Esc / K]",menu.dismiss)
+	if inspecting:
+		for n in 6:
+			button(Vector2(330+n*116,478),Vector2(107,48),"+%d" % n,preview.bind(n),"187263" if sample==n else "244957")
+		button(Vector2(330,574),Vector2(689,51),"강화 화면으로 돌아가기",inspect.bind(false))
+		queue_redraw()
+		return
 	if index<4 and f.owned(index):
 		button(Vector2(865,29),Vector2(154,44),"장착 중" if index==g.equipped else "이 장비 장착",equip,"235775",index==g.equipped)
 	var done = f.level(index)>=f.limit(index)
 	if not done:
 		var row = 0
+		var pickup = f.from_storage(index)
+		if pickup.size()>0:
+			var full = g.capacity-g.bag.size()<pickup.size()
+			var text = "창고에서 %d개 꺼내기" % pickup.size()
+			if full: text = "가방 공간 부족"
+			if not g.workshop.surface(): text = "지상 창고 %d개" % pickup.size()
+			button(Vector2(830,233),Vector2(177,41),text,withdraw,"235775",full or not g.workshop.surface())
 		for k in f.recipe(index):
 			var icon = preload("res://loot_icon.gd").new()
 			var holder = Control.new()
@@ -97,6 +141,11 @@ func refresh():
 			button(Vector2(330+(j-1)*350,458),Vector2(339,44),w.MODS[j]+"   "+tag,fit.bind(j),"235775",blocked)
 	queue_redraw()
 
+func withdraw():
+	confirming = false
+	f.withdraw(index)
+	refresh()
+
 func equip():
 	g.equip(index)
 	g.SaveData.write(g)
@@ -112,16 +161,28 @@ func track():
 	refresh()
 
 func attempt():
+	var before = f.level(index)
 	if confirming:
 		f.attempt(index)
 	confirming = not confirming
 	refresh()
+	if index<4 and f.level(index)>before and not g.tool.reduced:
+		view.flash = 1.0
 
 func _draw():
 	rect(0,0,1050,650,"0e2632",24)
 	rect(300,10,740,630,"163744",19)
-	words(30,54,"장비 도감",GOLD,28)
+	words(30,46,"장비 도감",GOLD,26)
+	if index<4 and not inspecting:
+		rect(21,60,258,140,"123644")
+		words(158,44,"+"+str(f.level(index))+" "+g.tool.FINISH[f.level(index)] if f.owned(index) else "미획득",MINT,15)
 	words(330,57,f.label(index),PAPER,27)
+	if inspecting:
+		words(660,54,"외형 비교   /   실제 장비는 유지됩니다",MINT,17)
+		words(330,103,"드래그로 회전   ·   ← → 단계 비교   ·   Esc 돌아가기",DIM,18)
+		rect(330,136,689,330,"102c39")
+		words(330,556,["기본 장비","황동으로 모서리를 보강합니다.","금속 보호판을 추가합니다.","장비 고유의 빛이 맥동합니다.","보랏빛으로 물들고 장식이 추가됩니다.","금빛 문장과 전용 채굴 효과가 나타납니다."][sample],GOLD,17)
+		return
 	words(611,56,"소지금   %d원" % g.cash,GOLD,20)
 	var lv = f.level(index)
 	var done = lv==f.limit(index)
@@ -151,7 +212,7 @@ func _draw():
 			var n = f.recipe(index)[k]
 			words(398,y,g.LOOT[k])
 			words(551,y,"%d / %d" % [f.available(k),n],MINT if f.available(k)>=n else RED)
-			words(680,y,"표층 0~48m" if k<4 else g.Catalog.hint(k),DIM,17)
+			words(635,y,"표층 0~48m" if k<4 else g.Catalog.hint(k),DIM,17)
 			row += 1
 		var odds = f.odds(index)
 		var left = 330

@@ -147,6 +147,7 @@ func improve(branch):
 		selected[i] = branch
 	else: return
 	upgrades[i] |= 1<<branch
+	game.equip(i)
 	finish(game.TOOLS[i]+"   ·   "+(SKILLS[i] if branch==0 else MODS[branch]))
 
 func send(preview=false):

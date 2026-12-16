@@ -9,12 +9,13 @@ static func capture(game):
 		"fov":game.camera.fov,"sensitivity":game.sensitivity,
 		"compact":game.hud.compact,"muted":game.sound.muted,
 		"music":game.sound.music,"effects":game.sound.effects,
-		"vsync":game.vsync_enabled
+		"vsync":game.vsync_enabled,"reduced":game.tool.reduced
 	}
 
 static func apply(game,data):
 	game.camera.fov = clampf(data.get("fov",75),65,95)
 	game.sensitivity = clampf(data.get("sensitivity",1.0),0.5,2.0)
+	game.tool.reduced = data.get("reduced",false)
 	game.hud.compact = data.get("compact",false)
 	game.sound.set_mix(data.get("music",100),data.get("effects",100))
 	if game.sound.muted!=data.get("muted",false): game.sound.toggle()

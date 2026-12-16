@@ -25,6 +25,7 @@ func caption(x,y,value,color="ffffff",px=19):
 	draw_string(font,Vector2(x,y),value,HORIZONTAL_ALIGNMENT_LEFT,-1,px,Color(color))
 
 func _draw():
+	feed.position.y = 182 if game.workshop.freight and not compact else 131
 	if game.hint.visible and not game.hint.text.is_empty():
 		var width = font.get_string_size(game.hint.text,HORIZONTAL_ALIGNMENT_LEFT,-1,18).x+44
 		draw_style_box(panel,Rect2(640-width/2,645,width,44))
@@ -46,7 +47,9 @@ func _draw():
 		var fill = Color("65e2b8" if game.stamina>20 else "ff845d")
 		draw_line(Vector2(43,68),Vector2(end,68),fill,10)
 		for x in [43,end]: draw_circle(Vector2(x,68),5,fill)
-	caption(42,102,"%s    ·    %.1fm" % [game.TOOLS[game.equipped],0.0 if game.lodge.inside else clampf(0.5-game.player.position.y,0,game.terrain.LIMIT)],"b4dfe8",18)
+	var tool_label = game.TOOLS[game.equipped]
+	if game.tool.rank>0: tool_label += " +%d" % game.tool.rank
+	caption(42,102,"%s    ·    %.1fm" % [tool_label,0.0 if game.lodge.inside else clampf(0.5-game.player.position.y,0,game.terrain.LIMIT)],"b4dfe8",18)
 	draw_style_box(panel,Rect2(975,20,282,100))
 	caption(994,50,"가방  %d / %d" % [game.bag.size(),game.capacity])
 	draw_circle(Vector2(1130,43),9,Color("eaa431"))
