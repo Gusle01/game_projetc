@@ -7,11 +7,10 @@ const LIMIT = 48
 const HEIGHT = 8
 var sections = {}
 var protected_cells = {}
-var mat = StandardMaterial3D.new()
+var mat = ShaderMaterial.new()
 
 func _ready():
-	mat.vertex_color_use_as_albedo = true
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.shader = preload("res://ground.gdshader")
 
 func solid(p: Vector3i) -> bool:
 	return p.y <= 0 and not holes.has(p)

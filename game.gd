@@ -19,7 +19,19 @@ var cash = 0
 var stamina = 100.0
 var maximum = 100
 var bread = 0
+const TOOLS = ["나무 삽","강철 삽","전동 드릴","태양 드릴"]
+const RADII = [1.17,1.35,1.65,1.94]
+const DELAYS = [0.49,0.36,0.24,0.18]
+const COSTS = [5,3,5,4]
 var drill = false
+var steel = false
+var equipped = 0
+var solved = false
+var rewarded = false
+var sensitivity = 1.0
+var resumed = false
+var started = false
+var dot = Label.new()
 var lift = false
 var checkpoint = null
 var deepest = null
@@ -29,7 +41,7 @@ var cooldown = 0.0
 var timer = 0.0
 var recall = 0.0
 const SaveData = preload("res://save_data.gd")
-var save_path = "user://yard_v3.save"
+var save_path = "user://yard_v4.save"
 var discovered = {}
 var expedition = preload("res://expedition.gd").new()
 var deposits = preload("res://deposits.gd").new()
@@ -101,7 +113,7 @@ func yard():
 		shops.append(p)
 		box(self,p+Vector3.UP*1.4,Vector3(3.6,2.8,2.6),"f6dfae",true)
 		box(self,p+Vector3(0,1.54,1.31),Vector3(2.9,1.5,0.1),"324057")
-		box(self,p+Vector3(0,0.85,1.5),Vector3(3.2,0.2,0.6),"995435")
+		box(self,p+Vector3(0,0.85,1.5),Vector3(3.2,0.2,0.6),"995435",true)
 		box(self,p+Vector3.UP*2.95,Vector3(3.95,0.45,3.7),COLORS[i])
 		for side in [-1,1]:
 			box(self,p+Vector3(side*1.65,1.35,1.32),Vector3(0.21,2.7,0.22),COLORS[i])
@@ -112,11 +124,12 @@ func yard():
 			box(self,p+Vector3(j*0.41,2.45,1.6),Vector3(0.41,0.25,1),COLORS[i] if j%2==0 else "fff2c4").rotate_x(0.21)
 		var signboard = Label3D.new()
 		signboard.text = SHOPS[i]
-		signboard.font_size = 80
+		signboard.font_size = 75
 		signboard.pixel_size = 0.0055
 		signboard.outline_size = 18
 		add_child(signboard)
-		signboard.position = p+Vector3(0,1.6,1.4)
+		signboard.position = p+Vector3(0,2.98,2.12)
+		keeper(p+Vector3(0,0,1.54),i)
 	for i in range(-6,7,2):
 		for side in [-1,1]:
 			box(self,Vector3(side*6.95,0.8,i),Vector3(0.2,0.8,0.2),"b47343")
@@ -133,6 +146,20 @@ func yard():
 	box(self,Vector3(0,2,11),Vector3(7,3,5),"ffd69d",true)
 	box(self,Vector3(0,4,11),Vector3(8,1,6),"b94a39")
 	box(self,Vector3(0,1.7,8.47),Vector3(1.5,2.4,0.1),"704e43")
+
+func keeper(p,i):
+	var skin = ["f3bc8a","c98562","f9c386","e2ac7e","ae704b"][i]
+	box(self,p+Vector3.UP*1.16,Vector3(0.62,0.55,0.36),COLORS[i])
+	box(self,p+Vector3.UP*1.65,Vector3(0.54,0.5,0.44),skin)
+	box(self,p+Vector3.UP*1.96,Vector3(0.63,0.17,0.54),COLORS[i])
+	box(self,p+Vector3(0,1.88,0.17),Vector3(0.73,0.05,0.57),"ffda89")
+	for side in [-1,1]:
+		box(self,p+Vector3(0.12*side,1.68,0.23),Vector3(0.052,0.074,0.02),"2a2230")
+		box(self,p+Vector3(0.4*side,1.08,0.12),Vector3(0.2,0.2,0.25),skin)
+	box(self,p+Vector3(0,1.54,0.23),Vector3(0.13,0.03,0.02),"8c493b")
+	if i==3:
+		for side in [-1,1]:
+			box(self,p+Vector3(0.12*side,1.68,0.25),Vector3(0.2,0.15,0.02),"486080")
 
 func label(node, pos, size):
 	add_child(node)
@@ -170,9 +197,7 @@ func _ready():
 	camera.add_child(tool)
 	tool.position = Vector3(0.47,-0.48,-0.68)
 	tool.rotation.z = 0.28
-	box(tool,Vector3.ZERO,Vector3(0.055,0.71,0.055),"b76c39")
-	box(tool,Vector3(0,0.36,0),Vector3(0.23,0.24,0.055),"849ca8")
-	box(tool,Vector3(0,0.49,0),Vector3(0.18,0.05,0.055),"dce9ed")
+	equip(0)
 	label(hud,Vector2(28,24),22)
 	label(hint,Vector2(0,605),21)
 	label(notice,Vector2(0,105),25)
@@ -180,19 +205,21 @@ func _ready():
 		l.size.x = 1280
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	notice.modulate = Color("ffdf88")
-	var dot = Label.new()
 	label(dot,Vector2(631,343),22)
 	dot.text = "+"
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	message("뒷마당에서 발밑을 파 보세요   ·   첫 목표  500원 모아 드릴 구매")
 
-	if not SaveData.restore(self):
+	resumed = SaveData.restore(self)
+	if not resumed:
 		deposits.generate(randi())
 	expedition.generate()
+	started = get_tree().current_scene != self
+	if not started: menu.show_page(-3)
 
 func _notification(what):
 	if what == NOTIFICATION_WM_CLOSE_REQUEST and is_node_ready():
-		SaveData.write(self)
+		if started: SaveData.write(self)
 		get_tree().paused = true
 		if not sound.muted: sound.toggle()
 		# Let the audio thread release active playbacks before tearing down the scene.
@@ -214,26 +241,31 @@ func message(s):
 func _input(event):
 	if menu.visible:
 		if event is InputEventKey and event.pressed and not event.echo:
-			if event.keycode in [KEY_ESCAPE,KEY_TAB,KEY_J]:
+			if event.keycode in [KEY_ESCAPE,KEY_TAB,KEY_J,KEY_Q]:
 				menu.dismiss()
-			elif event.keycode == KEY_E:
+			elif event.keycode in [KEY_E,KEY_ENTER]:
 				menu.confirm()
+			else: return
 			get_viewport().set_input_as_handled()
 		return
-	if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
+		menu.show_page(-4)
+		return
 	if DisplayServer.get_name() != "headless" and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		if event is InputEventMouseButton and event.pressed:
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 		return
 	if event is InputEventMouseMotion:
-		player.rotate_y(-event.relative.x*0.0025)
-		camera.rotation.x = clamp(camera.rotation.x-event.relative.y*0.0025,-1.56,1.45)
+		player.rotate_y(-event.relative.x*0.0025*sensitivity)
+		camera.rotation.x = clamp(camera.rotation.x-event.relative.y*0.0025*sensitivity,-1.56,1.45)
 	if event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
 			KEY_E:
 				if expedition.nearby()>=0: expedition.unlock()
+				elif expedition.at_clock(): menu.show_page(-6)
 				elif nearby()>=0: menu.show_page(nearby())
+			KEY_Q: menu.show_page(-5)
+			KEY_1,KEY_2,KEY_3,KEY_4: equip(event.keycode-KEY_1)
 			KEY_J: menu.show_page(-2)
 			KEY_TAB: menu.show_page(-1)
 			KEY_F: eat()
@@ -276,9 +308,46 @@ func pay(price):
 	cash -= price
 	return true
 
-func equip_drill():
+func equip(index):
+	if not [true,steel,drill,rewarded][index]:
+		message("아직 잠긴 장비입니다 · 철물점 또는 Q 의뢰 확인")
+		return
+	equipped = index
 	for child in tool.get_children(): child.queue_free()
-	box(tool,Vector3.ZERO,Vector3(0.25,0.28,0.48),"eca92d")
+	if index<2:
+		var edge = "63d8e3" if index==1 else "dce9ed"
+		box(tool,Vector3.ZERO,Vector3(0.055,0.71,0.055),"864829")
+		box(tool,Vector3(0,0.16,0),Vector3(0.08,0.18,0.08),"36495e")
+		box(tool,Vector3(0,0.36,0),Vector3(0.28,0.24,0.055),"40526a" if index==1 else "849ca8")
+		box(tool,Vector3(0,0.49,0),Vector3(0.25,0.045,0.055),edge)
+		for side in [-1,1]:
+			box(tool,Vector3(side*0.13,0.36,0.02),Vector3(0.025,0.23,0.06),edge)
+		return
+	equip_drill()
+
+func buy_steel():
+	if not steel and pay(220):
+		steel = true
+		equip(1)
+		sound.play("sale")
+		message("강철 삽 장착 · 체력 소모가 3으로 줄었어요")
+		SaveData.write(self)
+
+func claim():
+	if not solved or rewarded: return
+	rewarded = true
+	equip(3)
+	sound.play("sale")
+	message("의뢰 완료 · 태양 드릴을 받았습니다")
+	SaveData.write(self)
+
+func equip_drill():
+	if equipped==3:
+		for j in 4:
+			var ring = box(tool,Vector3(0,0,-0.06*j),Vector3(0.29,0.32,0.027),"ffd84b")
+			ring.material_override.emission_enabled = true
+			ring.material_override.emission = Color("ff862b")
+	box(tool,Vector3.ZERO,Vector3(0.25,0.28,0.48),"793c66" if equipped==3 else "eca92d")
 	box(tool,Vector3(0,0,-0.35),Vector3(0.15,0.15,0.3),"384858")
 	for j in 4:
 		box(tool,Vector3(0,0,-0.5-j*0.05),Vector3(0.16-j*0.03,0.16-j*0.03,0.06),"c4cfdd").rotate_z(j*0.4)
@@ -296,7 +365,7 @@ func trade(i):
 				message("가방을 20칸으로 늘렸어요")
 			elif not drill and pay(500):
 				drill = true
-				equip_drill()
+				equip(2)
 				message("전동 드릴 장착!  더 넓고 빠르게 채굴합니다")
 		2:
 			if pay(50):
@@ -343,7 +412,7 @@ func debris(hit):
 	chip.material = mat
 	particles.mesh = chip
 	particles.one_shot = true
-	particles.amount = 26 if drill else 15
+	particles.amount = 26 if equipped>=2 else 15
 	particles.lifetime = 0.43
 	particles.explosiveness = 1
 	particles.direction = Vector3.UP
@@ -365,14 +434,15 @@ func pickup():
 	message("%s 획득   ·   가방 %d / %d" % [LOOT[found[0]],bag.size(),capacity])
 
 func dig(hit):
-	var removed = terrain.excavate(hit,1.65 if drill else 1.17)
+	var removed = terrain.excavate(hit,RADII[equipped])
 	if removed.is_empty():
 		message("채굴 구역 끝입니다")
 		return
-	cooldown = (0.24 if drill else 0.49)*(2 if stamina<=0 else 1)
-	stamina = max(0,stamina-5)
+	cooldown = DELAYS[equipped]*(2 if stamina<=0 else 1)
+	stamina = max(0,stamina-COSTS[equipped])
 	swing = 0.24
-	sound.play("drill" if drill else "dig")
+	sound.play("drill" if equipped>=2 else "dig")
+	if hit.y < -5: sound.play("stone" if hit.y>-19 else "crystal")
 	debris(hit)
 	deposits.reveal(removed)
 	if bag.size()>=capacity and not (timer>0 and notice.text.begins_with("타임캡슐")):
@@ -412,9 +482,9 @@ func _physics_process(dt):
 	cooldown = max(0,cooldown-dt)
 	swing = max(0,swing-dt)
 	var stroke = sin(swing/0.24*PI)
-	tool.rotation.z = 0.28 + (sin(swing*110)*0.06 if drill else -stroke*0.23)
+	tool.rotation.z = 0.28 + (sin(swing*110)*0.06 if equipped>=2 else -stroke*0.23)
 	tool.position = Vector3(0.47,-0.48,-0.68) + Vector3(-0.17,0.04,-0.22)*stroke
-	tool.rotation.x = -0.65 - stroke*0.85 if not drill else 0.04*sin(swing*170)
+	tool.rotation.x = -0.65 - stroke*0.85 if equipped<2 else 0.04*sin(swing*170)
 	if DisplayServer.get_name() != "headless" and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		hint.text = "클릭하여 계속하기"
 		return
@@ -442,11 +512,12 @@ func _physics_process(dt):
 			dig(hit.position-hit.normal*0.35)
 	elif cooldown<=0: stamina = min(maximum,stamina+dt*1.5)
 	var i = nearby()
-	hud.text = "깊이 %.1fm     가방 %d/%d (%d원)     소지금 %d원\n체력 %d/%d     빵 %d개     %s" % [max(0,0.5-player.position.y),bag.size(),capacity,total(),cash,stamina,maximum,bread,"전동 드릴" if drill else "삽"]
-	hint.text = "WASD 이동   Space 점프   좌클릭 채굴   Tab 가방   J 도감   R 귀환   F 빵   M 소리   F5 저장   Esc 마우스"
+	hud.text = "깊이 %.1fm     가방 %d/%d (%d원)     소지금 %d원\n체력 %d/%d     빵 %d개     %s" % [max(0,0.5-player.position.y),bag.size(),capacity,total(),cash,stamina,maximum,bread,TOOLS[equipped]]
+	hint.text = "WASD 이동   좌클릭 채굴   1–4 장비   Tab 가방   J 도감   R 귀환   Q 의뢰   F 빵   Esc 설정"
 	if i>=0: hint.text = "[E]  "+SHOPS[i]+"   ·   "+offer(i)
 	var room = expedition.room()
 	if room>=0: hint.text = expedition.NAMES[room] + ("   ·   상자 개봉 완료   /   J 도감" if expedition.opened.has(room) else "   ·   금빛 상자를 찾으세요")
+	if expedition.at_clock(): hint.text = "[E]  멈춘 시계 조사하기"
 	if expedition.nearby()>=0: hint.text = "[E]  보물상자 열기"
 	if release_to_dig: hint.text = "동굴 발견   ·   채굴을 계속하려면 왼쪽 버튼을 놓고 다시 누르세요"
 	if recall>0: hint.text = "귀환 중   %d%%" % (recall*50)

@@ -6,6 +6,7 @@ const HUES = ["42ffdc","d68fff"]
 var game
 var opened = {}
 var visited = {}
+var hand = Node3D.new()
 var chests = []
 var floors = []
 var rng = RandomNumberGenerator.new()
@@ -73,7 +74,10 @@ func decorate(i,base):
 			mark.material_override.emission_enabled = true
 			mark.material_override.emission = Color("ffd065")
 		game.box(self,base+Vector3(0,2.38,-0.5),Vector3(0.06,0.76,0.08),"ffcc63")
-		game.box(self,base+Vector3(0.27,2,-0.5),Vector3(0.54,0.06,0.08),"ffcc63")
+		add_child(hand)
+		hand.position = base+Vector3(0,2,-0.5)
+		game.box(hand,Vector3(0.27,0,0),Vector3(0.54,0.06,0.08),"ffcc63")
+		if game.solved: light_at(base+Vector3.UP,"ffd051",4)
 
 func build_chest(i,base):
 	var root = Node3D.new()
@@ -133,3 +137,25 @@ func unlock():
 	game.message("%s 획득!   %s" % [game.LOOT[6+i],"‘시계는 3시에 멈췄다.’" if i==0 else "‘세 시에 문이 열린다.’"])
 	game.sound.play("sale")
 	game.SaveData.write(game)
+
+func at_clock():
+	return room()==1 and opened.has(1) and game.player.position.distance_to(chests[1].global_position)<3.4
+
+func solve(hour, minute):
+	if not at_clock() or game.solved: return
+	if not game.discovered.has(6) or not game.discovered.has(7):
+		game.message("26m 비취 동굴에서 황동 열쇠를 찾아보세요")
+		return
+	if hour!=3 or minute!=0:
+		game.message("톱니가 헛돕니다. Q 의뢰에서 단서를 확인하세요.")
+		return
+	game.solved = true
+	light_at(chests[1].global_position+Vector3.UP,"ffd051",4)
+	game.sound.play("sale")
+	game.message("시계가 움직입니다! 연구소에서 보상을 받으세요.")
+	game.SaveData.write(game)
+
+
+func _process(dt):
+	if game.solved and not game.menu.visible:
+		hand.rotate_z(-dt*0.55)

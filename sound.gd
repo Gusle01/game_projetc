@@ -28,6 +28,8 @@ func _ready():
 		clips[note] = tone(440*pow(2.0,(note-69)/12.0),1.6)
 	clips.dig = tone(120,0.18,true)
 	clips.drill = tone(205,0.15,true)
+	clips.stone = tone(396,0.12,true)
+	clips.crystal = tone(740,0.34)
 	clips.find = tone(988,0.26)
 	clips.sale = tone(1318,0.4)
 	for key in clips:
