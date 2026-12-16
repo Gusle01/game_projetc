@@ -6,6 +6,15 @@ Steam 출시를 목표로 하는 1인칭 채굴 탐험 게임. 지하 500m까지
 
 ## v0.16 화면과 조작 안내
 
+| 퀵슬롯 | 아이템 설명 |
+| --- | --- |
+| ![장비 단계와 남은 빵](docs/screenshots/quickslots.png) | ![구리의 용도와 판매 가능 수량](docs/screenshots/tooltip.png) |
+
+- 왼쪽 아래에서 장착한 장비, 강화 단계, 잠긴 장비와 빵 수량을 확인하세요. **1~4**로 장비를 바꾸고 **B**로 빵을 먹습니다. 집 안과 간결한 화면에서는 퀵슬롯이 숨겨집니다.
+- 가방, 매입소, 창고, 납품 목록, 장비 강화 재료와 도감의 발견물에 마우스를 잠시 올리면 획득 위치와 용도, 개당 기본 가격, 판매 가능 수량과 보관 수량이 표시됩니다.
+- 강화 후에는 [성공](docs/screenshots/forge-success.png), [유지](docs/screenshots/forge-steady.png), [한 단계 하락](docs/screenshots/forge-drop.png)을 기호와 글자로 구분합니다. 단계가 오르지 않으면 다음 성공률도 알려 줍니다.
+- **Esc → 효과 줄이기**를 켜면 메뉴 전환과 장비 선택, 강화 결과 애니메이션이 생략됩니다. 강화 결과와 비용은 그대로 확인할 수 있습니다.
+
 [이어 하기 화면](docs/screenshots/resume.png)에서 저장된 최고 깊이, 발견물 수, 소지금을 확인할 수 있습니다. **Enter**로 탐험을 시작하거나 이어 하세요.
 
 | [J · 발견 도감](docs/screenshots/journey.png) | [Q · 연구소와 마을 의뢰](docs/screenshots/quest.png) |
@@ -182,7 +191,7 @@ Godot 4.4.1 일반판에서 `project.godot`을 열고 F5를 누르세요. macOS�
 4. 철물점 드릴은 500원, 이후 가방 확장(+10칸)은 400원입니다. 빵집에서 50원에 산 빵은 **B** 또는 가방 화면에서 먹으면 체력이 60 회복됩니다. 연구소에서는 250원에 최대 체력을 20 올립니다.
 5. 승강기에서 300원을 내고 개통하면 마지막 지하 귀환 위치로 이동합니다. 급행을 600원에 추가하면 그동안 귀환했던 지점 중 가장 깊은 곳도 선택할 수 있습니다.
 6. **F1**로 조작법을 열고 닫습니다. **Esc**의 [환경 설정](docs/screenshots/settings.png)에서 시야각, 감도, 음악과 효과음의 음량, 수직 동기화를 조절합니다. M으로 전체 음소거를 전환합니다.
-7. 간결한 화면을 켜면 하단의 기본 조작 안내와 지하 깊이 막대를 숨깁니다. H는 목표 안내만 전환합니다. 탐험 중 다른 앱으로 전환하면 설정 화면이 열리고 낙하 중인 물건과 플레이가 멈춥니다. Esc로 계속하세요.
+7. 간결한 화면을 켜면 하단의 퀵슬롯, 기본 조작 안내와 지하 깊이 막대를 숨깁니다. H는 목표 안내만 전환합니다. 탐험 중 다른 앱으로 전환하면 설정 화면이 열리고 낙하 중인 물건과 플레이가 멈춥니다. Esc로 계속하세요.
 
 ## 대화와 줍기
 
@@ -301,6 +310,7 @@ godot --headless --script test_guide.gd --fixed-fps 60 --quit-after 100
 godot --headless --script test_home.gd --fixed-fps 60 --quit-after 150
 godot --headless --script test_interaction.gd --fixed-fps 60 --quit-after 150
 godot --headless --script test_pickup.gd --fixed-fps 60 --quit-after 1000
+godot --headless --script test_feedback.gd --fixed-fps 60 --quit-after 160
 godot --headless --script test_visual.gd --fixed-fps 60 --quit-after 100
 godot --headless --script test_clock.gd --fixed-fps 60 --quit-after 100
 godot --headless --script test_inventory.gd --fixed-fps 60 --quit-after 100

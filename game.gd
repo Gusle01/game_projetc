@@ -216,6 +216,11 @@ func _ready():
 	camera.add_child(tool)
 	equip(0)
 	add_child(hud)
+	menu.exit_shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	menu.exit_shade.color = menu.shade.color
+	menu.exit_shade.size = menu.shade.size
+	menu.exit_shade.hide()
+	add_child(menu.exit_shade)
 	label(hint,Vector2(0,654),18)
 	label(notice,Vector2(0,589),19)
 	for l in [hint,notice]:
@@ -579,6 +584,7 @@ func home():
 func _physics_process(dt):
 	if menu.visible or closing: return
 	hud.interaction = ""
+	hud.slots.update_state(self,dt)
 	hud.feed.tick(dt)
 	hud.discovery.tick(dt)
 	autosave += dt

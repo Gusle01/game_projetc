@@ -105,7 +105,9 @@ func toggle(on,key):
 		"mute":
 			if on!=game.sound.muted: game.sound.toggle()
 		"compact": game.hud.compact = on
-		"reduced": game.tool.reduced = on
+		"reduced":
+			game.tool.reduced = on
+			if on: game.menu.reset_motion()
 		"vsync": game.set_vsync(on)
 	refresh()
 

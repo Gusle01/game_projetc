@@ -11,11 +11,14 @@ var shop = -1
 var title_scene = preload("res://title_art.gd").new()
 var start = Button.new()
 var center = CenterContainer.new()
+var tip = preload("res://item_tip.gd").new()
 var dialogue = preload("res://dialogue.gd").new()
 var greeting = ""
 var alternate = false
 var shade = ColorRect.new()
 var backdrop = ShaderMaterial.new()
+var transition: Tween
+var exit_shade = ColorRect.new()
 var page = 0
 const PAGE_SIZE = 6
 const HELP = -13
@@ -167,6 +170,7 @@ func _ready():
 	close.flat = true
 	close.pressed.connect(dismiss)
 	panel.add_child(close)
+	add_child(tip)
 	hide()
 
 # Korean fallback fonts have different line heights on each platform.
@@ -181,7 +185,40 @@ func fit_menu():
 func _exit_tree():
 	if paused_here and not game.closing: get_tree().paused = false
 
+func reset_motion():
+	if transition: transition.kill()
+	exit_shade.hide()
+	center.modulate.a = 1
+	title_scene.modulate.a = 1
+	shade.modulate.a = 1
+	backdrop.set_shader_parameter("fade",1.0)
+
+func enter_motion(opening):
+	reset_motion()
+	if game.tool.reduced: return
+	var target = title_scene if shop==-3 else center
+	transition = create_tween().set_parallel().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	transition.tween_property(target,"modulate:a",1.0,0.15).from(0.22)
+	if opening and shop!=-3:
+		if shade.material:
+			transition.tween_property(backdrop,"shader_parameter/fade",1.0,0.15).from(0.15)
+		else: transition.tween_property(shade,"modulate:a",1.0,0.15).from(0.15)
+
+func leave_motion():
+	reset_motion()
+	if game.tool.reduced: return
+	# Unpause immediately and fade just the backdrop, without keeping any buttons live.
+	exit_shade.material = shade.material
+	exit_shade.modulate.a = 1
+	exit_shade.show()
+	transition = create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	if exit_shade.material:
+		transition.tween_property(backdrop,"shader_parameter/fade",0.0,0.13)
+	else: transition.tween_property(exit_shade,"modulate:a",0.0,0.13)
+	transition.tween_callback(exit_shade.hide)
+
 func show_page(index):
+	var opening = not visible
 	if not get_tree().paused:
 		paused_here = true
 		get_tree().paused = true
@@ -201,6 +238,7 @@ func show_page(index):
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	show()
 	refresh()
+	enter_motion(opening)
 
 func discard_one(kind=-1):
 	if kind<0: kind = cheapest()
@@ -250,6 +288,7 @@ func clear_options():
 		child.queue_free()
 
 func refresh():
+	tip.clear()
 	clear_options()
 	for button in [action,express]:
 		var offer = button.get_node_or_null("Offer")
@@ -613,7 +652,9 @@ func dismiss():
 	game.notice.show()
 	game.hint.show()
 	game.hud.show()
+	tip.clear()
 	hide()
+	leave_motion()
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	game.cooldown = max(game.cooldown,0.25)
 

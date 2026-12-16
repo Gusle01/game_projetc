@@ -15,6 +15,8 @@ var attempt_button
 var view = preload("res://gear_view.gd").new()
 var inspecting = false
 var sample = 0
+var ingredients = []
+var feedback = preload("res://forge_feedback.gd").new()
 
 func setup(m):
 	menu = m
@@ -22,6 +24,7 @@ func setup(m):
 	f = g.forge
 	custom_minimum_size = Vector2(1050,650)
 	add_child(view)
+	add_child(feedback)
 	hide()
 
 func open(i):
@@ -73,9 +76,12 @@ func cancel():
 	refresh()
 
 func refresh():
+	menu.tip.clear()
+	ingredients.clear()
+	feedback.clear()
 	attempt_button = null
 	for node in get_children():
-		if node==view: continue
+		if node==view or node==feedback: continue
 		remove_child(node)
 		node.queue_free()
 	if index<4:
@@ -136,7 +142,8 @@ func refresh():
 			var holder = Control.new()
 			add_child(holder)
 			holder.position = Vector2(337,199+row*40)
-			holder.size = Vector2(52,34)
+			holder.size = Vector2(425,34)
+			ingredients.append(holder)
 			holder.add_child(icon)
 			icon.set_kind(k)
 			row += 1
@@ -182,10 +189,12 @@ func track():
 func attempt():
 	if not f.reason(index).is_empty(): return
 	var before = f.level(index)
-	if confirming:
-		f.attempt(index)
+	var price = f.cost(index)
+	var committed = confirming and f.attempt(index)
 	confirming = not confirming
 	refresh()
+	if committed:
+		feedback.present(g,index,before,price)
 	if index<4 and f.level(index)>before and not g.tool.reduced:
 		view.flash = 1.0
 
@@ -247,6 +256,7 @@ func _draw():
 			if index!=g.equipped: parts = "부품을 바꾸려면 먼저 이 장비를 장착하세요."
 			elif not g.workshop.surface(): parts = "부품은 지상에서 구입할 수 있어요. 보유한 부품은 교체할 수 있어요."
 		words(332,447,parts,DIM,16)
+	if feedback.visible: return
 	if f.result!="":
 		rect(330,518,689,45,"0b2834")
 		words(348,547,f.result,RED if "하락" in f.result else (MINT if "성공" in f.result else GOLD),18)

@@ -91,7 +91,6 @@ func display(id):
 	icon.set_kind(kind)
 	item.text = "%s  × %d" % [g.LOOT[kind],n]
 	item.add_theme_color_override("font_color",Color(g.Catalog.TINTS[tier]))
-	item.tooltip_text = g.Catalog.LABELS[tier]+"   ·   개당 %d원   ·   판매 %d개   ·   보관 %d개" % [g.VALUES[kind],n-kept,kept]
 	item.mouse_filter = Control.MOUSE_FILTER_STOP
 	selling.text = "%d개" % (n-kept)
 	price.text = g.hud.money(g.VALUES[kind]*(n-kept)) if n>kept else "전량 보관"

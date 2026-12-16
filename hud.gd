@@ -9,6 +9,7 @@ var font = ThemeDB.fallback_font
 var panel = StyleBoxFlat.new()
 var keycap = StyleBoxFlat.new()
 
+var slots = preload("res://quick_slots.gd").new()
 var gear = preload("res://gear_symbol.gd").new()
 var track = box("3b5965",5)
 var energy = box("5be1b5",5)
@@ -18,6 +19,7 @@ var key_bg = box("355560",6)
 
 func _ready():
 	game = get_parent()
+	add_child(slots)
 	add_child(gear)
 	gear.position = Vector2(53,96)
 	gear.scale = Vector2.ONE*0.78
