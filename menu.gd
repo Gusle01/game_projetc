@@ -7,6 +7,8 @@ var options = VBoxContainer.new()
 var hour = 12
 var minute = 30
 var shop = -1
+var page = 0
+const PAGE_SIZE = 6
 var panel = VBoxContainer.new()
 var game
 var discard = Button.new()
@@ -50,10 +52,10 @@ func _ready():
 	panel.add_theme_constant_override("separation",6)
 	line(title,32,"fff5d6")
 	line(balance,19,"9fe6d9")
-	for color in game.deposits.COLORS:
+	for i in PAGE_SIZE:
 		var row = Label.new()
 		rows.append(row)
-		line(row,18,color)
+		line(row,18,"d9ebef")
 		row.add_theme_stylebox_override("normal",style("203b52"))
 	line(info,18,"ffffff")
 	panel.add_child(options)
@@ -74,6 +76,7 @@ func _ready():
 	hide()
 
 func show_page(index):
+	page = 0
 	shop = index
 	game.dot.hide()
 	game.tool.hide()
@@ -96,7 +99,7 @@ func discard_one():
 func cheapest():
 	var best = -1
 	for kind in game.bag:
-		if kind<6 and (best<0 or game.VALUES[kind]<game.VALUES[best]): best = kind
+		if kind not in game.Catalog.CHESTS and kind!=game.Catalog.SEALED and (best<0 or game.VALUES[kind]<game.VALUES[best]): best = kind
 	return best
 
 func choice(text,callback):
@@ -127,7 +130,9 @@ func refresh():
 	for child in options.get_children():
 		options.remove_child(child)
 		child.queue_free()
-	for row in rows: row.visible = shop in [-2,-1,0]
+	for row in rows:
+		row.hide()
+		row.add_theme_color_override("font_color",Color("def1f3"))
 	close.visible = shop!=-3
 	action.disabled = false
 	discard.hide()
@@ -139,10 +144,10 @@ func refresh():
 	title.add_theme_font_size_override("font_size",44 if shop==-3 else 32)
 	if shop==-3:
 		title.text = "지구 반대편까지"
-		balance.text = "발굴 일지    /    05     ·     마을의 하루"
+		balance.text = "발굴 일지    /    06     ·     지하 200m"
 		for i in 3:
 			rows[i].show()
-			rows[i].text = ["01     뒷마당에서 보물 찾기","02     채굴한 광물로 장비 강화","03     지하 42m의 수수께끼 풀기"][i]
+			rows[i].text = ["01     뒷마당에서 보물 찾기","02     채굴한 광물로 장비 강화","03     다섯 동굴을 거쳐 200m 도달"][i]
 		info.text = "WASD 이동     좌클릭 채굴     E 대화     Q 의뢰"
 		action.text = "이어서 탐험하기   [Enter]" if game.resumed else "탐험 시작   [Enter]"
 		choice("환경 설정",show_page.bind(-4))
@@ -169,6 +174,18 @@ func refresh():
 		info.text = "열쇠의 각인    ·    세 시 정각에 문이 열린다" if done[0] else "상자의 물건은 팔아도 조사 기록이 남습니다."
 		action.hide()
 		return
+	if shop==-7:
+		title.text = "탐험 사건    %d / 10" % game.progress.events.size()
+		balance.text = "최고 깊이   %.1fm     ·     유물 감정   %d회" % [game.progress.record,game.progress.appraisals]
+		for j in PAGE_SIZE:
+			var i = page*PAGE_SIZE+j
+			if i>=10: break
+			rows[j].show()
+			rows[j].text = "%dm    %s" % [game.progress.DEPTHS[i],game.progress.events.get(i,"미발견")]
+		choice("다음 쪽    %d / 2    →" % (page+1),turn_page.bind(2))
+		choice("발견 도감",show_page.bind(-2))
+		action.hide()
+		return
 	if shop==-6:
 		title.text = "멈춘 시계"
 		balance.text = "시침과 분침을 조절하세요"
@@ -191,11 +208,11 @@ func refresh():
 	action.visible = shop!=-2
 	express.visible = shop==4 and game.lift
 	if shop==-2:
-		title.text = "발견 도감    %d / %d" % [game.discovered.size(),rows.size()]
-		balance.text = "비취 동굴  ·  26m      멈춘 시계의 방  ·  42m"
-		for i in rows.size():
-			rows[i].text = "%s       %d원" % [game.LOOT[i],game.VALUES[i]] if game.discovered.has(i) else "???     "+["흙 속","흙 속","암석 사이","희귀 광맥","19m 아래","33m 아래","첫 동굴의 상자","시계의 방 상자"][i]
-		info.text = "탐험한 동굴 %d / 2     열린 상자 %d / 2" % [game.expedition.visited.size(),game.expedition.opened.size()]
+		title.text = "발견 도감    %d / %d" % [game.discovered.size(),game.LOOT.size()]
+		balance.text = "동굴 깊이    26  ·  42  ·  72  ·  126  ·  184m"
+		list_items(true)
+		choice("탐험 사건과 최고 깊이",show_page.bind(-7))
+		info.text = "동굴 %d / 5      상자 %d / 5      사건 %d / 10" % [game.expedition.visited.size(),game.expedition.opened.size(),game.progress.events.size()]
 		return
 	title.text = "탐험 가방"
 	if shop>=0:
@@ -209,7 +226,7 @@ func refresh():
 				rows[0].text = "태양 드릴로 더 깊이 가 보세요." if game.rewarded else "시계가 움직여요! 약속한 태양 드릴을 드릴게요."
 		if shop==1:
 			rows[1].show()
-			rows[1].text = "강철 삽   0.36초 / 회     ·     전동 드릴   0.24초 / 회"
+			rows[1].text = "기본 간격   ·   강철 삽 0.36초   /   전동 드릴 0.24초"
 		if shop==2:
 			rows[1].show()
 			rows[1].text = "소지한 빵 %d개     ·     체력 %d / %d" % [game.bread,game.stamina,game.maximum]
@@ -221,14 +238,21 @@ func refresh():
 			choice("의뢰 기록 보기",show_page.bind(-5))
 			if game.solved and not game.rewarded: choice("태양 드릴 받기",claim_reward)
 	balance.text = "소지금  %d원     /     가방  %d / %d" % [game.cash,game.bag.size(),game.capacity]
-	for i in rows.size():
-		if shop>0: break
-		var n = game.bag.count(i)
-		rows[i].text = "%s     × %d       %d원" % [game.LOOT[i],n,n*game.VALUES[i]]
+	if shop in [0,-1]: list_items(false)
+	if shop==0 and game.bag.has(game.Catalog.SEALED):
+		choice("유물 1개 감정   ·   80원   /   가방에 결과 보관",appraise)
+	if shop in [1,3]:
+		var start = 0 if shop==1 else 3
+		for i in range(start,start+3):
+			var p = game.progress
+			var level = p.levels[i]
+			var cost = "%d원" % (p.COST[i]*(level+1)) if level<p.MAX_LEVEL else "최대"
+			var b = choice("%s Lv.%d   ·   %s   ·   %s" % [p.LABELS[i],level,p.EFFECTS[i],cost],upgrade.bind(i))
+			b.disabled = level>=p.MAX_LEVEL
 	info.text = "체력 %d / %d     빵 %d개     합계 %d원" % [game.stamina,game.maximum,game.bread,game.total()]
 	express.visible = shop==4 and game.lift
 	express.text = "가장 깊은 귀환 지점으로 이동" if game.express else "급행 확장  ·  최심부 귀환 지점 보관  600원"
-	if shop==0: info.text = TALK[0]
+	if shop==0: info.text = "전부 판매하면 미감정 유물도 개당 100원에 팔립니다." if game.bag.has(game.Catalog.SEALED) else TALK[0]
 	action.text = game.offer(shop) if shop>=0 else "빵 먹기   ·   체력 +60"
 	action.disabled = (shop == 0 and game.bag.is_empty()) or (shop==-1 and (game.bread==0 or game.stamina>=game.maximum)) or (shop==1 and game.capacity>=20)
 
@@ -290,3 +314,40 @@ func dismiss():
 	hide()
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	game.cooldown = max(game.cooldown,0.25)
+
+func list_items(journal):
+	var ids = []
+	for kind in game.LOOT.size():
+		if journal or game.bag.has(kind): ids.append(kind)
+	var pages = maxi(1,ceili(ids.size()/float(PAGE_SIZE)))
+	page = mini(page,pages-1)
+	for j in PAGE_SIZE:
+		var offset = page*PAGE_SIZE+j
+		if offset>=ids.size(): break
+		var kind = ids[offset]
+		var row = rows[j]
+		row.show()
+		if journal and not game.discovered.has(kind):
+			row.text = "???     ·     "+game.Catalog.hint(kind)
+			continue
+		var tier = game.Catalog.TIERS[kind]
+		row.add_theme_color_override("font_color",Color(game.Catalog.TINTS[tier]))
+		var n = game.bag.count(kind) if not journal else 1
+		var count = " × %d" % n if not journal else ""
+		row.text = "%s     %s%s     %d원" % [game.Catalog.LABELS[tier],game.LOOT[kind],count,game.VALUES[kind]*n]
+	if pages>1:
+		choice("다음 쪽    %d / %d    →" % [page+1,pages],turn_page.bind(pages))
+
+func turn_page(pages):
+	page = (page+1)%pages
+	refresh()
+
+func upgrade(i):
+	game.progress.upgrade(i)
+	refresh()
+	info.text = game.notice.text
+
+func appraise():
+	game.progress.appraise()
+	refresh()
+	info.text = game.notice.text

@@ -3,8 +3,10 @@ extends Node3D
 const SPAWN = Vector3(0,0.55,4)
 const SHOPS = ["매입소", "철물점", "빵집", "연구소", "승강기"]
 const COLORS = ["e78735","347482","cc5255","7563aa","39445a"]
-const LOOT = ["구리", "옛 동전", "수정", "금괴","비취","자수정","황동 열쇠","태양 나침반"]
-const VALUES = [35, 65, 110, 300, 180, 260, 750, 1500]
+const Catalog = preload("res://catalog.gd")
+const LOOT = Catalog.NAMES
+const VALUES = Catalog.VALUES
+var progress = preload("res://progression.gd").new()
 var terrain = preload("res://terrain.gd").new()
 var player = CharacterBody3D.new()
 var camera = Camera3D.new()
@@ -44,7 +46,7 @@ var cooldown = 0.0
 var timer = 0.0
 var recall = 0.0
 const SaveData = preload("res://save_data.gd")
-var save_path = "user://yard_v5.save"
+var save_path = "user://yard_v6.save"
 var discovered = {}
 var expedition = preload("res://expedition.gd").new()
 var deposits = preload("res://deposits.gd").new()
@@ -213,6 +215,7 @@ func _ready():
 	resumed = SaveData.restore(self)
 	if not resumed:
 		deposits.generate(randi())
+	progress.setup(self)
 	expedition.generate()
 	village.update(day_time)
 	started = get_tree().current_scene != self
@@ -291,7 +294,7 @@ func offer(i):
 		0: return "전부 판매  +%d원" % total()
 		1:
 			if not drill: return "전동 드릴  500원"
-			return "모든 장비 구입 완료" if capacity>=20 else "배낭 확장  10 → 20칸   400원"
+			return "모든 장비 구입 완료" if capacity>=20 else "배낭 확장  +10칸   400원"
 		2: return "빵 구매  50원  ·  체력 +60"
 		3: return "최대 체력 +20  250원"
 		4: return "최근 귀환 지점으로 이동" if lift else "승강기 개통  300원"
@@ -341,7 +344,7 @@ func trade(i):
 			bag.clear()
 		1:
 			if drill and capacity<20 and pay(400):
-				capacity = 20
+				capacity += 10
 				message("가방을 20칸으로 늘렸어요")
 			elif not drill and pay(500):
 				drill = true
@@ -406,26 +409,29 @@ func debris(hit):
 	particles.restart()
 
 func pickup():
-	var found = deposits.gather(player.position,terrain.holes,bag,capacity)
+	var found = deposits.gather(player.position,terrain.holes,bag,capacity,1.65+progress.levels[5]*0.35)
 	if found.is_empty(): return
 	for kind in found: discovered[kind] = true
 	sound.play("find")
-	if timer>0 and notice.text.begins_with("타임캡슐"): return
-	message("%s 획득   ·   가방 %d / %d" % [LOOT[found[0]],bag.size(),capacity])
+	if timer>0 and (notice.text.begins_with("타임캡슐") or notice.text.begins_with("탐험 사건")): return
+	var best = found[0]
+	for kind in found:
+		if VALUES[kind]>VALUES[best]: best = kind
+	message("[%s] %s 획득   ·   가방 %d / %d" % [Catalog.LABELS[Catalog.TIERS[best]],LOOT[best],bag.size(),capacity])
 
 func dig(hit):
-	var removed = terrain.excavate(hit,RADII[equipped])
+	var removed = terrain.excavate(hit,RADII[equipped]+0.15*progress.levels[2])
 	if removed.is_empty():
-		message("채굴 구역 끝입니다")
+		message("200m 도달!  R로 귀환하세요" if hit.y<=-200 else "채굴 구역 끝입니다")
 		return
-	cooldown = DELAYS[equipped]*(2 if stamina<=0 else 1)
+	cooldown = progress.delay(-hit.y)*(2 if stamina<=0 else 1)
 	stamina = max(0,stamina-COSTS[equipped])
 	swing = 0.24
 	sound.play("drill" if equipped>=2 else "dig")
 	if hit.y < -5: sound.play("stone" if hit.y>-19 else "crystal")
 	debris(hit)
 	deposits.reveal(removed,true)
-	if bag.size()>=capacity and not (timer>0 and notice.text.begins_with("타임캡슐")):
+	if bag.size()>=capacity and not (timer>0 and (notice.text.begins_with("타임캡슐") or notice.text.begins_with("탐험 사건"))):
 		message("가방이 가득 찼어요   ·   남은 광물은 다시 주울 수 있어요")
 	if hit.y <= -8 and not relic:
 		relic = true
@@ -469,7 +475,7 @@ func _physics_process(dt):
 		hint.text = "클릭하여 계속하기"
 		return
 	var dir = Vector3(int(Input.is_key_pressed(KEY_D))-int(Input.is_key_pressed(KEY_A)),0,int(Input.is_key_pressed(KEY_S))-int(Input.is_key_pressed(KEY_W)))
-	var vel = player.basis*dir.normalized()*5
+	var vel = player.basis*dir.normalized()*5*(1+progress.levels[4]*0.08)
 	player.velocity.x = vel.x
 	player.velocity.z = vel.z
 	if player.is_on_floor() and Input.is_key_pressed(KEY_SPACE): player.velocity.y = 6.5
@@ -481,6 +487,7 @@ func _physics_process(dt):
 		player.position = SPAWN
 		home()
 	expedition.enter(expedition.room())
+	progress.cross(0.5-player.position.y)
 	recall = recall+dt if Input.is_key_pressed(KEY_R) else 0.0
 	if recall >= 2: home()
 	if not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT): release_to_dig = false

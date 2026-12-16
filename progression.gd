@@ -1,0 +1,98 @@
+extends RefCounted
+
+const LABELS = ["채굴력","채굴 속도","채굴 범위","행운","이동 속도","수집 거리"]
+const EFFECTS = ["단단한 층의 지연 감소","작업 속도 +12%","반경 +0.15m","고급 감정 확률 +5%p","이동 +8%","자동 획득 +0.35m"]
+const COST = [350,500,550,450,250,300]
+const MAX_LEVEL = 4
+var levels = [0,0,0,0,0,0]
+var appraisals = 0
+var events = {}
+var record = 0.0
+var order = []
+var game
+
+func setup(owner):
+	game = owner
+	var rng = RandomNumberGenerator.new()
+	rng.seed = game.deposits.world_seed ^ 627
+	order = range(10)
+	for i in range(9,0,-1):
+		var j = rng.randi_range(0,i)
+		var old = order[i]
+		order[i] = order[j]
+		order[j] = old
+
+func upgrade(i):
+	if levels[i]>=MAX_LEVEL or not game.pay(COST[i]*(1+levels[i])): return
+	levels[i] += 1
+	game.message("%s 강화 완료   ·   Lv.%d" % [LABELS[i],levels[i]])
+	game.sound.play("sale")
+	game.SaveData.write(game)
+
+func delay(depth):
+	var hard = clampf((depth-48.0)/152,0,1)
+	return game.DELAYS[game.equipped]*(1+hard*(1-levels[0]*0.25))/(1+0.12*levels[1])
+
+func appraise():
+	var slot = game.bag.find(game.Catalog.SEALED)
+	if slot<0 or not game.pay(80): return
+	var rng = RandomNumberGenerator.new()
+	rng.seed = game.deposits.world_seed ^ (appraisals+9201)
+	var roll = rng.randf()
+	var kind = 32 if roll < 0.05+0.02*levels[3] else (31 if roll < 0.35+0.05*levels[3] else 30)
+	appraisals += 1
+	game.bag[slot] = kind
+	game.discovered[kind] = true
+	game.message("감정 완료   ·   %s %s   %d원" % [game.Catalog.LABELS[game.Catalog.TIERS[kind]],game.LOOT[kind],game.VALUES[kind]])
+	game.sound.play("sale")
+	game.SaveData.write(game)
+
+const DEPTHS = [52,61,82,94,105,115,138,151,163,194]
+const REPORTS = [
+	"광부의 비상금 · 350원 발견","야간 작업 도시락 · 빵 3개",
+	"지하 온천 · 체력 회복과 최대 체력 +5","여행 상인의 선물 · 가방 2칸 확장",
+	"숨은 감정소 · 봉인된 유물 1개","정비 로봇 · 채굴 속도 강화",
+	"지하 우체국 · 미수령 수당 500원","두더지의 비축 식량 · 빵 2개와 체력 회복",
+	"반딧불이 길잡이 · 수집 거리 강화","잃어버린 부적 · 행운 강화"
+]
+
+func cross(depth):
+	var previous = record
+	record = maxf(record,minf(depth,200.0))
+	if previous<200 and record>=200:
+		game.message("200m 도달!   J에서 탐험 기록을 확인하세요")
+		game.sound.play("sale")
+		game.SaveData.write(game)
+	for i in DEPTHS.size():
+		if depth<DEPTHS[i]: break
+		if events.has(i): continue
+		var event = order[i]
+		var report = REPORTS[event]
+		match event:
+			0: game.cash += 350
+			1: game.bread += 3
+			2:
+				game.maximum += 5
+				game.stamina = game.maximum
+			3: game.capacity += 2
+			4:
+				if game.bag.size()==game.capacity:
+					game.capacity += 1
+					report += " · 보관칸 +1"
+				game.bag.append(game.Catalog.SEALED)
+				game.discovered[game.Catalog.SEALED] = true
+			5,8,9:
+				var stat = {5:1,8:5,9:3}[event]
+				if levels[stat]<MAX_LEVEL: levels[stat] += 1
+				else:
+					game.cash += 750
+					report = "이미 최대 단계 · 대신 750원 획득"
+			6: game.cash += 500
+			7:
+				game.bread += 2
+				game.stamina = game.maximum
+		events[i] = report
+		game.message("탐험 사건   ·   "+report)
+		game.sound.play("find")
+		game.SaveData.write(game)
+		break

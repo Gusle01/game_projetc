@@ -1,6 +1,6 @@
 extends Node3D
 
-const COLORS = ["e98956","ffbd52","68e2fa","ffdd52","63ffcc","df9bff","ffbf6c","ffe899"]
+const COLORS = preload("res://catalog.gd").COLORS
 var ores := {}
 var visible_ores := {}
 var collected := {}
@@ -21,6 +21,21 @@ func generate(seed_value: int):
 					if y < -18 and roll < 0.4:
 						ores[Vector3i(x,y,z)] = 5 if y <= -33 else 4
 
+	# Preserve the old RNG sequence and use sparser seams in the deeper layers.
+	for depth in range(49,201):
+		var base = 8 if depth<100 else (14 if depth<150 else 20)
+		for x in range(-6,7):
+			for z in range(-6,7):
+				if rng.randf()>0.055 and not (x==0 and z==4 and depth%4==0): continue
+				var roll = rng.randf()
+				var tier = 5 if roll<0.03 else (4 if roll<0.13 else (rng.randi_range(2,3) if roll<0.49 else rng.randi_range(0,1)))
+				ores[Vector3i(x,-depth,z)] = 29 if roll>0.87 else base+tier
+	# Keep at least one of each deep collectible outside the generated chambers.
+	for region in 3:
+		for n in 6:
+			ores[Vector3i(n-3,-86-46*region,-6)] = 8+6*region+n
+	ores[Vector3i(0,-52,4)] = 29
+
 func reveal(removed,flash=false):
 	for cell in removed:
 		for offset in [Vector3i.ZERO,Vector3i.DOWN,Vector3i.UP,Vector3i.RIGHT,Vector3i.LEFT,Vector3i.FORWARD,Vector3i.BACK]:
@@ -35,11 +50,11 @@ func reveal(removed,flash=false):
 			if offset == Vector3i.ZERO:
 				visible_ores[p].position = Vector3(p)
 
-func gather(feet: Vector3, holes: Dictionary, bag: Array, capacity: int):
+func gather(feet: Vector3, holes: Dictionary, bag: Array, capacity: int, reach=1.65):
 	var found = []
 	for p in visible_ores.keys():
 		if bag.size() >= capacity: break
-		if not holes.has(p) or Vector3(p).distance_to(feet+Vector3.UP*0.6)>1.65: continue
+		if not holes.has(p) or Vector3(p).distance_to(feet+Vector3.UP*0.6)>reach: continue
 		bag.append(ores[p])
 		found.append(ores[p])
 		collected[p] = true
@@ -71,6 +86,14 @@ func model(kind):
 			gem.height = 0.23
 			gem.top_radius = 0.18
 			obj.scale.z = 1.65
+	if kind>=8:
+		gem.radial_segments = 4+kind%5
+		gem.height = 0.22+0.08*(kind%4)
+		gem.top_radius = 0.21 if kind%2==0 else 0.035
+		if kind==29:
+			gem.radial_segments = 4
+			gem.top_radius = 0.23
+			gem.height = 0.35
 	obj.mesh = gem
 	obj.rotation = Vector3(0.55,0.4,0.3)
 	var mat = StandardMaterial3D.new()

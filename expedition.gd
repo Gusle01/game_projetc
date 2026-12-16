@@ -1,8 +1,8 @@
 extends Node3D
 
-const FLOORS = [-25,-41]
-const NAMES = ["비취 동굴","멈춘 시계의 방"]
-const HUES = ["42ffdc","d68fff"]
+const FLOORS = [-25,-41,-71,-125,-183]
+const NAMES = ["비취 동굴","멈춘 시계의 방","잊힌 폐광","빛나는 지하 정글","거인의 화석 지대"]
+const HUES = ["42ffdc","d68fff","ffa550","52ffc1","ffce96"]
 var game
 var opened = {}
 var visited = {}
@@ -50,7 +50,10 @@ func light_at(pos,hue,energy):
 
 func decorate(i,base):
 	var hue = HUES[i]
-	light_at(base+Vector3(0,2,1),"ffb05b",2.6)
+	light_at(base+Vector3(0,2,1),"ffb05b",2.6 if i<2 else 1.45)
+	if i>=2:
+		deep_room(i,base)
+		return
 	for side in [-1,1]:
 		for z in [-1,2]:
 			var foot = Vector3(3.4*side,base.y,z)
@@ -131,10 +134,11 @@ func unlock():
 		game.message("가방이 가득 찼어요 · Tab에서 물건을 비우거나 지상에서 판매하세요")
 		return
 	opened[i] = true
-	game.bag.append(6+i)
-	game.discovered[6+i] = true
+	var kind = game.Catalog.CHESTS[i]
+	game.bag.append(kind)
+	game.discovered[kind] = true
 	chests[i].create_tween().tween_property(chests[i],"rotation:x",-1.9,0.35)
-	game.message("%s 획득!   %s" % [game.LOOT[6+i],"‘시계는 3시에 멈췄다.’" if i==0 else "‘세 시에 문이 열린다.’"])
+	game.message("%s 획득!   %s" % [game.LOOT[kind],["‘시계는 3시에 멈췄다.’","‘세 시에 문이 열린다.’","다음 목적지 · 126m 정글","다음 목적지 · 184m 화석 지대","마지막 목표 · 200m"][i]])
 	game.sound.play("sale")
 	game.SaveData.write(game)
 
@@ -159,3 +163,51 @@ func solve(hour, minute):
 func _process(dt):
 	if game.solved and not game.menu.visible:
 		hand.rotate_z(-dt*0.55)
+
+func deep_room(i,base):
+	var ground = Vector3(0,base.y,0)
+	for side in [-1,1]:
+		light_at(ground+Vector3(3*side,1.65,0),HUES[i],1.1 if i==4 else 1.55)
+	match i:
+		2:
+			for z in [-2.7,0.0,2.5]:
+				game.box(self,ground+Vector3(0,3.15,z),Vector3(5.6,0.3,0.32),"884323")
+				for side in [-1,1]:
+					var post = ground+Vector3(2.48*side,0,z)
+					game.box(self,post+Vector3.UP*1.6,Vector3(0.31,3.2,0.34),"a66136")
+					game.box(self,post+Vector3(-side*0.43,2.65,0),Vector3(0.2,1.25,0.26),"ca8151").rotate_z(-side*0.78)
+					game.box(self,post+Vector3(-side*0.25,2,0.22),Vector3(0.22,0.33,0.2),"ffdd88")
+			for j in range(-4,6):
+				game.box(self,ground+Vector3(0,0.045,j*0.85),Vector3(1.85,0.08,0.22),"83492d")
+			for side in [-1,1]:
+				game.box(self,ground+Vector3(0.64*side,0.12,0.36),Vector3(0.1,0.1,8.3),"737580")
+		3:
+			for side in [-1,1]:
+				for j in range(-3,4):
+					var root = ground+Vector3(side*(2.7+0.6*cos(j)),0,j)
+					var h = 0.6+abs(sin(j*4+side))*1.3
+					game.box(self,root+Vector3.UP*h/2,Vector3(0.18,h,0.18),"69975c")
+					for k in 6:
+						var angle = k*TAU/6
+						var leaf = game.box(self,root+Vector3(cos(angle)*0.41,h,sin(angle)*0.41),Vector3(1.06,0.12,0.35),"4acc83" if k%2 else "269861")
+						leaf.rotation = Vector3(0,-angle,0.47)
+					var flower = game.deposits.model(15)
+					add_child(flower)
+					flower.position = root+Vector3.UP*(h+0.22)
+					flower.material_override.emission = Color("7bffbd")
+					game.box(self,root+Vector3(0,3.6,0),Vector3(0.08,1.5+h,0.08),"4e7f49")
+		4:
+			for z in range(-3,4):
+				var radius = 2.5-abs(z)*0.24
+				for k in 11:
+					var angle = (k+0.5)*PI/11
+					var center = ground+Vector3(radius*cos(angle),0.24+radius*sin(angle),z)
+					var rib = game.box(self,center,Vector3(0.21,radius*0.315,0.22),"f4dcad")
+					rib.rotation.z = angle
+				game.box(self,ground+Vector3(0,radius+0.26,z),Vector3(0.45,0.37,1.04),"ddbd91")
+			for side in [-1,1]:
+				for j in 5:
+					var tooth = game.deposits.model(21)
+					add_child(tooth)
+					tooth.position = ground+Vector3(side*3.4,0.45,j-2)
+					tooth.scale = Vector3.ONE*2.6

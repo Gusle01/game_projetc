@@ -3,7 +3,7 @@ extends StaticBody3D
 # Surface nets on a small integer grid. Store only excavated samples.
 const AXES = [Vector3i.RIGHT, Vector3i.UP, Vector3i.BACK]
 var holes := {}
-const LIMIT = 48
+const LIMIT = 200
 const HEIGHT = 8
 var sections = {}
 var protected_cells = {}
@@ -18,9 +18,10 @@ func solid(p: Vector3i) -> bool:
 func excavate(hit: Vector3, radius: float) -> Array[Vector3i]:
 	var center = Vector3i(hit.round())
 	var removed: Array[Vector3i] = []
-	for x in range(-2, 3):
-		for y in range(-2, 3):
-			for z in range(-2, 3):
+	var span = floori(radius+0.5)
+	for x in range(-span,span+1):
+		for y in range(-span,span+1):
+			for z in range(-span,span+1):
 				var p = center + Vector3i(x,y,z)
 				if abs(p.x)>6 or abs(p.z)>6 or p.y < -LIMIT or protected_cells.has(p) or not solid(p):
 					continue
@@ -100,6 +101,9 @@ func rebuild_section(index):
 			if a.y < -11: color = Color("34516a")
 			if a.y < -19: color = Color("20364c")
 			if a.y < -33: color = Color("352743")
+			if a.y < -48: color = Color("634738")
+			if a.y < -99: color = Color("205347")
+			if a.y < -149: color = Color("84523e")
 			st.set_color(color.lightened(abs(hash(a))%10*0.009))
 			st.set_normal(n)
 			for p in [a,b,c]: st.add_vertex(p)
