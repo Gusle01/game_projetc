@@ -118,4 +118,4 @@ func _draw():
 	word(99,310,"반대편까지",110,"ffc445")
 	star(402,124,30,"fff4c0")
 	star(445,169,14,"fff4c0")
-	draw_string(font,Vector2(48,681),"v0.12    /    지구 반대편까지",HORIZONTAL_ALIGNMENT_LEFT,-1,17,Color("ffdda3"))
+	draw_string(font,Vector2(48,681),"v0.13    /    지구 반대편까지",HORIZONTAL_ALIGNMENT_LEFT,-1,17,Color("ffdda3"))

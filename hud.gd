@@ -136,7 +136,7 @@ func depth_meter():
 	var depth = snappedf(clampf(0.5-game.player.position.y,0,game.terrain.LIMIT),0.1)
 	var last = 0
 	var next = game.terrain.LIMIT
-	for mark in [8,26,42,72,126,184,200,226,276,300]:
+	for mark in [8,26,42,72,126,184,200,226,276,300,336,402,472,500]:
 		if depth<mark:
 			next = mark
 			break

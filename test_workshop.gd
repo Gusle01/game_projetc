@@ -33,9 +33,15 @@ func run():
 	m.options.get_child(0).get_child(1).pressed.emit()
 	w.improve(2)
 	assert(g.cash==45800 and w.selected[0]==0)
-	m.options.get_child(1).pressed.emit()
+	assert(m.shop==m.BOOK)
+	g.forge.misses[0] = 1
+	g.bag = [0]
+	m.book.open(0)
+	m.book.attempt_button.pressed.emit()
+	assert(g.forge.ranks[0]==0)
+	m.book.attempt_button.pressed.emit()
 	assert(w.stamina_cost()==3)
-	m.options.get_child(2).pressed.emit()
+	w.improve(1)
 	assert(is_equal_approx(w.delay_factor(),0.88))
 	w.improve(2)
 	assert(is_equal_approx(w.radius_bonus(),0.2) and w.delay_factor()==1)
@@ -48,7 +54,9 @@ func run():
 	g.rewarded = true
 	for i in [1,2,3]:
 		g.equip(i)
-		w.improve(0)
+		g.forge.misses[i] = 1
+		g.bag = g.forge.recipe(i).keys()
+		assert(g.forge.attempt(i))
 		if i==1: assert(w.stamina_cost()==2)
 		if i==2: assert(is_equal_approx(w.delay_factor(),0.85))
 		if i==3: assert(is_equal_approx(w.radius_bonus(),0.25))

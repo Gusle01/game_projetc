@@ -166,6 +166,12 @@ func replica(id):
 	if not id in game.Catalog.CHESTS: return game.deposits.model(id)
 	var obj = Node3D.new()
 	match id:
+		47,48,49:
+			var hoop = TorusMesh.new()
+			hoop.inner_radius = 0.125
+			hoop.outer_radius = 0.18
+			game.deposits.detail(obj,hoop,Vector3.ZERO,"ffc94c").rotation.x = PI/2
+			Parts.ball(obj,Vector3.UP*0.17,Vector3.ONE*0.14,game.Catalog.COLORS[id])
 		39:
 			game.box(obj,Vector3.DOWN*0.16,Vector3(0.046,0.32,0.05),"f7c461")
 			game.box(obj,Vector3.ZERO,Vector3(0.31,0.05,0.06),"78efff")

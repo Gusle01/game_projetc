@@ -25,7 +25,7 @@ func run():
 	g.dig(Vector3(0,0,4))
 	assert(g.guide.hit_ore and g.guide.impact>0 and g.camera.rotation==view)
 	for tick in 15: await physics_frame
-	g.dig(Vector3(0,-310,0))
+	g.dig(Vector3(0,-g.terrain.LIMIT-10,0))
 	assert(g.guide.impact==0)
 	g.sound.muted = true
 	approach(g,5)
@@ -71,7 +71,7 @@ func run():
 	key(g,KEY_E)
 	assert(g.bag==[39,40])
 	g.progress.record = 300
-	assert(g.menu.journey.challenges().back()[2]==3)
+	assert(g.menu.journey.challenges()[6][2]==3)
 	g.free()
 	g = scene.instantiate()
 	g.save_path = path

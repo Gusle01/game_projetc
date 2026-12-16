@@ -23,6 +23,9 @@ func setup(owner):
 		order[j] = old
 
 func upgrade(i):
+	if i<3:
+		game.forge.attempt(i+4)
+		return
 	if levels[i]>=MAX_LEVEL or not game.pay(COST[i]*(1+levels[i])): return
 	levels[i] += 1
 	game.message("%s 강화 완료   ·   Lv.%d" % [LABELS[i],levels[i]])
@@ -60,9 +63,11 @@ func cross(depth):
 	var previous = record
 	record = maxf(record,minf(depth,game.terrain.LIMIT))
 	if previous<game.terrain.LIMIT and record>=game.terrain.LIMIT:
-		game.message("300m 도달!   J에서 탐험 배지를 확인하세요")
+		game.message("500m 도달!   J에서 탐험 배지를 확인하세요")
 		game.sound.play("sale")
 		game.SaveData.write(game)
+	elif previous<300 and record>=300:
+		game.message("300m 돌파!   336m에서 지하 호수를 찾아보세요")
 	elif previous<200 and record>=200:
 		game.message("200m 돌파!   226m에서 울리는 수정의 소리")
 		game.sound.play("sale")
@@ -87,7 +92,11 @@ func cross(depth):
 				game.discovered[game.Catalog.SEALED] = true
 			5,8,9:
 				var stat = {5:1,8:5,9:3}[event]
-				if levels[stat]<MAX_LEVEL: levels[stat] += 1
+				if levels[stat]<MAX_LEVEL:
+					levels[stat] += 1
+					if stat==1:
+						game.forge.misses[5] = 0
+						if game.forge.target==5 and levels[stat]==MAX_LEVEL: game.forge.target = -1
 				else:
 					game.cash += 750
 					report = "이미 최대 단계 · 대신 750원 획득"

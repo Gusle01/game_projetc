@@ -6,6 +6,7 @@ const COLORS = ["e78735","347482","cc5255","7563aa","39445a"]
 const Catalog = preload("res://catalog.gd")
 const LOOT = Catalog.NAMES
 const VALUES = Catalog.VALUES
+var forge = preload("res://forge.gd").new()
 var workshop = preload("res://workshop.gd").new()
 var lodge = preload("res://homestead.gd").new()
 var guide = preload("res://guide.gd").new()
@@ -177,6 +178,8 @@ func _ready():
 	deposits.process_mode = Node.PROCESS_MODE_PAUSABLE
 	get_tree().auto_accept_quit = false
 	orders.game = self
+	forge.game = self
+	forge.rng.randomize()
 	add_child(workshop)
 	workshop.game = self
 	add_child(terrain)
@@ -274,7 +277,7 @@ func _input(event):
 				menu.show_page(menu.HELP)
 			elif event.keycode==KEY_F1 and menu.shop==menu.HELP:
 				menu.dismiss()
-			elif event.keycode in [KEY_ESCAPE,KEY_TAB,KEY_J,KEY_Q] or (event.keycode==KEY_U and menu.shop==menu.WORKSHOP):
+			elif event.keycode in [KEY_ESCAPE,KEY_TAB,KEY_J,KEY_Q] or (event.keycode==KEY_U and menu.shop==menu.WORKSHOP) or (event.keycode==KEY_K and menu.shop==menu.BOOK):
 				menu.dismiss()
 			elif menu.shop==menu.DEEP and event.keycode in [KEY_1,KEY_2,KEY_3,KEY_R]:
 				expedition.deep.shortcut(event.keycode)
@@ -310,6 +313,7 @@ func _input(event):
 				if lodge.inside:
 					lodge.page = (lodge.page+1)%maxi(1,ceili(discovered.size()/6.0))
 					lodge.refresh_gallery()
+			KEY_K: menu.book.open(forge.target if forge.target>=0 else equipped)
 			KEY_U: menu.workbench.open(menu)
 			KEY_C: workshop.scan()
 			KEY_T: lodge.scan()
@@ -361,7 +365,7 @@ func offer(i):
 	return ""
 
 func reserve_limit(kind):
-	return capacity if held.has(kind) else lodge.required(kind)+orders.required(kind)
+	return capacity if held.has(kind) else lodge.required(kind)+orders.required(kind)+forge.required(kind)
 
 func reserved(kind):
 	return mini(bag.count(kind),reserve_limit(kind))
@@ -538,7 +542,7 @@ func dig_interval(depth):
 func dig(hit,normal=Vector3.UP):
 	var removed = terrain.excavate(hit,RADII[equipped]+0.15*progress.levels[2]+workshop.radius_bonus())
 	if removed.is_empty():
-		message("300m 도달!  R로 귀환하세요" if hit.y<=-terrain.LIMIT else "채굴 구역 끝입니다")
+		message("500m 도달!  R로 귀환하세요" if hit.y<=-terrain.LIMIT else "채굴 구역 끝입니다")
 		return
 	cooldown = dig_interval(-hit.y)*(2 if stamina<=0 else 1)
 	stamina = max(0,stamina-workshop.stamina_cost())
@@ -635,7 +639,7 @@ func _physics_process(dt):
 	hint.text = ""
 	if not hud.compact:
 		if player.position.y>=0:
-			hint.text = "WASD 이동     좌클릭 채굴     Tab 가방     U 공방     F1 조작법"
+			hint.text = "WASD 이동     좌클릭 채굴     Tab 가방     K 장비     U 공방     F1 조작법"
 		else:
 			hint.text = "좌클릭 채굴     F 줍기     Tab 가방     R 귀환     F1 조작법"
 			if lodge.made.has(0) or lodge.made.has(1):
@@ -647,7 +651,7 @@ func _physics_process(dt):
 	if room>=0: hint.text = expedition.NAMES[room] + ("   ·   상자 개봉 완료   /   J 도감" if expedition.opened.has(room) else "   ·   금빛 상자를 찾으세요")
 	if expedition.at_clock(): hint.text = "[E]  멈춘 시계 조사하기"
 	if expedition.nearby()>=0:
-		hint.text = "[E]  "+expedition.deep.prompt(room) if room>=5 else "[E]  보물상자 열기"
+		hint.text = "[E]  "+expedition.deep.prompt(room) if room in [5,6] else "[E]  보물상자 열기"
 	if guide.nearby()>=0: hint.text = "[E]  "+guide.NAMES[guide.nearby()]+"와 대화하기"
 	pickup_hint()
 	if pickup_target!=null and i<0 and room<0 and not hint.text.begins_with("[E]"): hint.text = ""

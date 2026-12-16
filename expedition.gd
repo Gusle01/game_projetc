@@ -1,8 +1,9 @@
 extends Node3D
 
-const FLOORS = [-25,-41,-71,-125,-183,-225,-275]
-const NAMES = ["비취 동굴","멈춘 시계의 방","잊힌 폐광","빛나는 지하 정글","거인의 화석 지대","울림 수정 동굴","지열 발전소"]
-const HUES = ["42ffdc","d68fff","ffa550","52ffc1","ffce96","57eeff","ff753a"]
+const FLOORS = [-25,-41,-71,-125,-183,-225,-275,-335,-401,-471]
+const NAMES = ["비취 동굴","멈춘 시계의 방","잊힌 폐광","빛나는 지하 정글","거인의 화석 지대","울림 수정 동굴","지열 발전소","달빛 지하 호수","붉은 용암 협곡","별의 고대 유적"]
+const HUES = ["42ffdc","d68fff","ffa550","52ffc1","ffce96","57eeff","ff753a","67edff","ff8852","fada70"]
+var abyss = preload("res://abyss.gd").new()
 var deep = preload("res://deep_chambers.gd").new()
 var game
 var opened = {}
@@ -14,6 +15,8 @@ var rng = RandomNumberGenerator.new()
 
 func generate():
 	game = get_parent()
+	add_child(abyss)
+	abyss.game = game
 	add_child(deep)
 	deep.game = game
 	rng.seed = game.deposits.world_seed ^ 0xCA7E
@@ -52,6 +55,9 @@ func light_at(pos,hue,energy):
 	lamp.position = pos
 
 func decorate(i,base):
+	if i>=7:
+		abyss.build(i,base)
+		return
 	if i>=5:
 		deep.build(i,base)
 		return
@@ -136,7 +142,7 @@ func enter(i):
 func unlock():
 	var i = nearby()
 	if i<0: return
-	if i>=5 and not deep.solved.has(i):
+	if i in [5,6] and not deep.solved.has(i):
 		game.menu.show_page(game.menu.DEEP)
 		return
 	if game.bag.size()>=game.capacity:
@@ -147,7 +153,7 @@ func unlock():
 	game.bag.append(kind)
 	game.discovered[kind] = true
 	chests[i].create_tween().tween_property(chests[i],"rotation:x",-1.9,0.35)
-	game.message("%s 획득!   %s" % [game.LOOT[kind],["‘시계는 3시에 멈췄다.’","‘세 시에 문이 열린다.’","다음 목적지 · 126m 정글","다음 목적지 · 184m 화석 지대","다음 목적지 · 226m 수정 동굴","다음 목적지 · 276m 발전소","마지막 목표 · 300m"][i]])
+	game.message("%s 획득!   %s" % [game.LOOT[kind],["‘시계는 3시에 멈췄다.’","‘세 시에 문이 열린다.’","다음 목적지 · 126m 정글","다음 목적지 · 184m 화석 지대","다음 목적지 · 226m 수정 동굴","다음 목적지 · 276m 발전소","다음 목적지 · 336m 지하 호수","강화 성공률 +5%p   ·   다음은 402m","강화 하락 방지   ·   다음은 472m","강화 성공률 +5%p   ·   최종 목표 500m"][i]])
 	game.sound.play("sale")
 	game.SaveData.write(game)
 

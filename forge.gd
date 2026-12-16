@@ -1,0 +1,116 @@
+extends RefCounted
+
+const CHANCES = [90,75,60,45,35]
+const SOURCES = ["시작 장비","철물점  ·  220원","철물점  ·  500원","Q  ·  멈춘 시계 의뢰 보상"]
+const MATERIALS = [
+	[0,1,2,4,5], [0,2,9,10,11], [2,9,16,34,41], [5,16,34,43,45],
+	[0,9,33,41], [1,10,36,43], [2,14,37,45]
+]
+const CHARM = 7
+var game
+var ranks = [0,0,0,0]
+var misses = [0,0,0,0,0,0,0]
+var charm = false
+var target = -1
+var result = ""
+var rng = RandomNumberGenerator.new()
+
+func state():
+	return {"ranks":ranks,"misses":misses,"charm":charm,"target":target}
+
+func restore(data):
+	for i in 4: ranks[i] = int(game.workshop.upgrades[i]!=0)
+	for key in state():
+		if data.has(key): set(key,data[key])
+
+func label(i):
+	if i==CHARM: return "행운의 브로치"
+	return game.TOOLS[i] if i<4 else game.progress.LABELS[i-4]
+
+func owned(i):
+	return i>=4 or [true,game.steel,game.drill,game.rewarded][i]
+
+func level(i):
+	if i==CHARM: return int(charm)
+	return ranks[i] if i<4 else game.progress.levels[i-4]
+
+func limit(i):
+	if i==CHARM: return 1
+	return 5 if i<4 else game.progress.MAX_LEVEL
+
+func cost(i):
+	if i==CHARM: return 1200
+	var base = game.workshop.BASE[i] if i<4 else game.progress.COST[i-4]
+	return base*(level(i)+1)
+
+func recipe(i):
+	if level(i)>=limit(i): return {}
+	if i==CHARM: return {5:2,3:1}
+	var kind = MATERIALS[i][level(i)]
+	return {kind:2 if level(i)>=2 else 1}
+
+func required(kind):
+	if target<0: return 0
+	return recipe(target).get(kind,0)
+
+func available(kind):
+	if game.held.has(kind): return 0
+	return maxi(0,game.bag.count(kind)-game.lodge.required(kind)-game.orders.required(kind))
+
+func reason(i):
+	if not owned(i): return "장비를 먼저 획득하세요"
+	if level(i)>=limit(i): return "완료"
+	if not game.workshop.surface(): return "지상에서 이용할 수 있어요"
+	for k in recipe(i):
+		if game.held.has(k): return "Tab에서 "+game.LOOT[k]+" 보관 해제"
+		if available(k)<recipe(i)[k]: return "재료 부족   ·   보관·제작·납품분 제외"
+	if game.cash<cost(i): return "%d원 부족" % (cost(i)-game.cash)
+	return ""
+
+func bonus():
+	return int(charm)*10+int(game.discovered.has(47))*5+int(game.discovered.has(49))*5
+
+func odds(i):
+	if i==CHARM: return [100,0,0]
+	if level(i)>=limit(i): return [0,100,0]
+	var up = mini(100,CHANCES[level(i)]+bonus()+misses[i]*10)
+	var down = mini(5,100-up) if level(i)==4 and not game.discovered.has(48) else 0
+	return [up,100-up-down,down]
+
+static func outcome(chances,roll):
+	if roll<chances[0]: return 1
+	return -1 if roll>=100-chances[2] else 0
+
+func track(i):
+	target = -1 if target==i or level(i)>=limit(i) else i
+	game.SaveData.write(game)
+
+func goal():
+	if target<0 or level(target)>=limit(target): return ""
+	var parts = []
+	var needs = recipe(target)
+	for k in needs: parts.append("%s %d/%d" % [game.LOOT[k],available(k),needs[k]])
+	return "%s   ·   %s   ·   %d원   [K]" % [label(target),"  ".join(parts),cost(target)]
+
+func attempt(i):
+	if not reason(i).is_empty(): return false
+	var price = cost(i)
+	var needs = recipe(i)
+	var change = outcome(odds(i),rng.randi_range(0,99))
+	game.cash -= price
+	for k in needs:
+		for n in needs[k]: game.bag.erase(k)
+	if i==CHARM:
+		charm = true
+		result = "브로치 제작 완료   ·   성공률 +10%p"
+	else:
+		if i<4:
+			ranks[i] += change
+			if ranks[i]>0: game.workshop.upgrades[i] |= 1
+		else: game.progress.levels[i-4] += change
+		misses[i] = 0 if change>0 else misses[i]+1
+		result = "%s   ·   %s +%d   /   −%d원" % [["한 단계 하락","단계 유지","강화 성공"][change+1],label(i),level(i),price]
+	if target==i and level(i)>=limit(i): target = -1
+	game.sound.play("sale" if change>0 else "thud")
+	game.SaveData.write(game)
+	return true

@@ -55,6 +55,16 @@ func generate(seed_value: int):
 		ores[Vector3i(n-1,-242,-6)] = 33+n
 		ores[Vector3i(n-1,-292,-6)] = 36+n
 
+	rng.seed = seed_value ^ 0x53AE
+	for depth in range(301,501):
+		var base = 41 if depth<370 else (43 if depth<440 else 45)
+		for x in range(-6,7):
+			for z in range(-6,7):
+				if rng.randf()<0.058 or (x==0 and z==4 and depth%4==0):
+					ores[Vector3i(x,-depth,z)] = base+int(rng.randf()<0.23)
+	for i in 6:
+		ores[Vector3i(i%2,-315-65*(i/2),-6)] = 41+i
+
 func reveal(removed,flash=false):
 	var richest = -1
 	for cell in removed:
@@ -200,7 +210,7 @@ func model(kind):
 			gem.height = 0.35
 	obj.mesh = gem
 	match kind:
-		8,9,10,11,14,16,24,25:
+		8,9,10,11,14,16,24,25,42:
 			var stone = SphereMesh.new()
 			stone.radial_segments = 7
 			stone.rings = 4
@@ -240,14 +250,14 @@ func model(kind):
 				strap.size = Vector3(0.048,0.365,0.42)
 				detail(obj,strap,Vector3.ZERO,"f6c641").rotate_y(i*PI/2)
 	match kind:
-		2,4,5,13,32,34,35,37,38:
+		2,4,5,13,32,34,35,37,38,41,44,46:
 			obj.mesh = crystal(kind)
 			if kind in [2,5,34,37]:
 				for side in [-1,1]:
 					var shard = detail(obj,obj.mesh,Vector3(side*0.16,-0.095,0.04),Color(COLORS[kind]).lightened(0.23))
 					shard.scale = Vector3.ONE*(0.52 if side<0 else 0.71)
 					shard.rotation.z = -side*0.49
-		0,8,9,10,11,33,36:
+		0,8,9,10,11,33,36,43,45:
 			for j in 4:
 				var fleck = BoxMesh.new()
 				fleck.size = Vector3(0.11,0.1,0.12)
@@ -293,7 +303,7 @@ func detail(parent,mesh,pos,color):
 	node.material_override = mat
 	return node
 
-const LUMINOUS = [2,4,5,13,15,19,25,32,34,35,37,38]
+const LUMINOUS = [2,4,5,13,15,19,25,32,34,35,37,38,41,42,44,46]
 var pool = []
 var light_timer = 0.0
 

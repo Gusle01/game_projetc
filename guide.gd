@@ -67,12 +67,14 @@ func toggle():
 func goal():
 	if not enabled: return ""
 	if game.lodge.inside: return "발굴 박물관   ·   E로 제작과 집 꾸미기"
+	if game.forge.target>=0: return game.forge.goal()
 	if game.orders.active>=0:
 		if game.orders.ready():
 			return "납품 준비 완료   ·   매입소에서 납품 의뢰 열기" if game.nearby()==0 else "납품 준비 완료   ·   R로 매입소에 귀환하세요"
 		if game.bag.size()>=game.capacity: return "가방 가득 참   ·   Tab 가방 정리 또는 R 귀환"
 		return "납품   /   "+game.orders.requirements(game.orders.active)+"   ·   Q 의뢰"
 	var room = game.expedition.room()
+	if room>=7 and not game.expedition.opened.has(room): return "금빛 상자에서 E   ·   강화 장신구 획득"
 	if room>=5 and not game.expedition.opened.has(room):
 		return game.expedition.deep.goal(room)
 	if game.lodge.tracked>=0:
@@ -102,9 +104,9 @@ func goal():
 	for i in 3:
 		if not completed.has(i):
 			return "%dm   ·   보물 발견 후 %s 만나기" % [1-game.expedition.FLOORS[i+2],NAMES[i]]
-	for i in [5,6]:
+	for i in range(5,10):
 		if not game.expedition.opened.has(i): return "%dm   ·   %s 탐사" % [1-game.expedition.FLOORS[i],game.expedition.NAMES[i]]
-	return "300m 도달하기" if game.progress.record<300 else "탐험 완료   ·   J로 도감 확인"
+	return "500m 도달하기" if game.progress.record<500 else "탐험 완료   ·   J로 도감 확인"
 
 func strike(ore=false):
 	hit_ore = ore

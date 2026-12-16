@@ -55,7 +55,7 @@ func display(id):
 	var automatic = "예약" if g.orders.required(kind)>0 else "재료"
 	hold.text = "보관 해제" if locked else ("%s %d개" % [automatic,kept] if kept>0 else "보관")
 	hold.disabled = not locked and kept==n
-	hold.tooltip_text = "품목 보관 해제 · 제작과 납품에 필요한 수량은 유지됩니다" if locked else "이 품목을 모두 판매에서 제외합니다"
+	hold.tooltip_text = "품목 보관 해제 · 제작·납품·강화에 필요한 수량은 유지됩니다" if locked else "이 품목을 모두 판매에서 제외합니다"
 	hold.add_theme_color_override("font_color",Color("ffdb87") if kept>0 else Color.WHITE)
 	drop.visible = menu.shop==-1
 	drop.disabled = kind in g.Catalog.CHESTS or kind==g.Catalog.SEALED or n==kept

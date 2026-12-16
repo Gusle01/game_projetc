@@ -20,6 +20,9 @@ const PAGE_SIZE = 6
 const HELP = -13
 const ORDERS = -14
 const DEEP = -15
+const BOOK = -17
+var book = preload("res://equipment_book.gd").new()
+var card = PanelContainer.new()
 const WORKSHOP = -16
 var workbench = preload("res://workshop_panel.gd").new()
 var previous_page = -5
@@ -82,7 +85,7 @@ func _ready():
 	shade.color = Color("09172999")
 	shade.size = Vector2(1280,720)
 	add_child(shade)
-	var card = PanelContainer.new()
+
 
 	center.size = shade.size
 	add_child(center)
@@ -96,6 +99,8 @@ func _ready():
 	var layout = HBoxContainer.new()
 	layout.add_theme_constant_override("separation",24)
 	center.add_child(layout)
+	layout.add_child(book)
+	book.setup(self)
 	layout.add_child(journey)
 	journey.setup(self)
 	journey.hide()
@@ -211,6 +216,8 @@ func clear_options():
 
 func refresh():
 	clear_options()
+	card.visible = shop!=BOOK
+	book.visible = shop==BOOK
 	for icon in icons: icon.set_kind(-1)
 	for row in rows:
 		row.hide()
@@ -239,6 +246,10 @@ func refresh():
 	if shop==-3:
 		start.text = "이어서 탐험하기    [Enter]" if game.resumed else "탐험 시작    [Enter]"
 		return
+	if shop==BOOK:
+		action.hide()
+		book.refresh()
+		return
 	if shop==WORKSHOP:
 		workbench.draw()
 		return
@@ -263,7 +274,7 @@ func refresh():
 		for i in controls.size():
 			rows[i].show()
 			rows[i].text = controls[i]
-		info.text = "U  공방과 창고   ·   C  루미 탐사   ·   F5  저장   ·   Esc  설정"
+		info.text = "K 장비 도감   ·   U 공방   ·   C 루미   ·   F5 저장   ·   Esc 설정"
 		action.hide()
 		close.text = "설정으로   [Esc]" if help_from_settings else "탐험으로   [F1 / Esc]"
 		return
@@ -347,7 +358,8 @@ func refresh():
 		balance.text = "아이템을 판매해도 발견 기록은 남아요"
 		list_items(true)
 		choice("탐험 사건과 최고 깊이",show_page.bind(-7))
-		info.text = "동굴 %d / 7      상자 %d / 7      사건 %d / 10" % [game.expedition.visited.size(),game.expedition.opened.size(),game.progress.events.size()]
+		choice("장비 도감과 강화   [K]",book.open.bind(game.equipped))
+		info.text = "동굴 %d / 10      상자 %d / 10      사건 %d / 10" % [game.expedition.visited.size(),game.expedition.opened.size(),game.progress.events.size()]
 		return
 	title.text = "탐험 가방"
 	if shop>=0:
@@ -385,9 +397,11 @@ func refresh():
 			choice("유물 1개 감정   ·   80원",appraise,actions).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	if shop==0 and not game.workshop.cargo.is_empty():
 		choice("창고 물건 확인   ·   %d개   /   %d원" % [game.workshop.cargo.size(),game.workshop.quote()],workbench.open.bind(self,2))
-	if shop in [1,3]:
-		var start = 0 if shop==1 else 3
-		for i in range(start,start+3):
+	if shop==1:
+		choice("장비 도감과 강화   [K]",book.open.bind(game.equipped))
+		choice("공용 강화   ·   채굴력 / 속도 / 범위",book.open.bind(4))
+	if shop==3:
+		for i in range(3,6):
 			var p = game.progress
 			var level = p.levels[i]
 			var cost = "%d원" % (p.COST[i]*(level+1)) if level<p.MAX_LEVEL else "최대"
@@ -548,7 +562,7 @@ func house_page():
 			choice("마을 상점 확장",show_page.bind(-12))
 			choice("공방과 창고   [U]",workbench.open.bind(self))
 			choice("마당으로 나가기",leave_house)
-			info.text = "발견물 %d / 41종   ·   G로 전시 교체" % game.discovered.size()
+			info.text = "발견물 %d / 50종   ·   G로 전시 교체" % game.discovered.size()
 		-10:
 			title.text = "제작대"
 			info.text = "재료는 가방에서 소모돼요. 탐지기는 T로 전환하세요."

@@ -28,7 +28,7 @@ func switch_view():
 	refresh()
 
 func refresh():
-	toggle.text = "동굴별 탐험 현황" if badges else "탐험 배지   %d / 7" % earned()
+	toggle.text = "동굴별 탐험 현황" if badges else "탐험 배지   %d / 8" % earned()
 	queue_redraw()
 
 func text_at(x,y,words,color=IVORY,px=18):
@@ -48,7 +48,8 @@ func challenges():
 		["마을의 장인","집에서 장비 제작",game.lodge.made.size(),3],
 		["박물관장","발견물 도감 등록",mini(33,game.discovered.size()),33],
 		["최심부 탐험가","최고 깊이 (m)",mini(200,floori(game.progress.record)),200],
-		["심층 개척자","심층 상자 2개와 300m",int(game.expedition.opened.has(5))+int(game.expedition.opened.has(6))+int(game.progress.record>=300),3]
+		["심층 개척자","심층 상자 2개와 300m",int(game.expedition.opened.has(5))+int(game.expedition.opened.has(6))+int(game.progress.record>=300),3],
+		["별의 계승자","장신구 3개와 500m",int(game.progress.record>=500)+int(game.discovered.has(47))+int(game.discovered.has(48))+int(game.discovered.has(49)),4]
 	]
 
 func earned():
@@ -70,6 +71,7 @@ func _draw():
 func room_status(i):
 	var e = game.expedition
 	if not e.visited.has(i): return "미탐사"
+	if i>=7: return "장신구 적용 중" if e.opened.has(i) else "장신구 상자 열기"
 	if i>=5: return "유물 회수 완료" if e.opened.has(i) else e.deep.prompt(i)
 	if not e.opened.has(i): return "금빛 상자 찾기"
 	if i==0: return "황동 열쇠 발견"
@@ -84,14 +86,14 @@ func draw_route():
 	text_at(27,44,"지하 탐험 경로",IVORY,26)
 	text_at(27,75,"최고 %.1fm   ·   비밀 상자 %d / 12" % [game.progress.record,game.lodge.opened.size()],MUTED,17)
 	draw_line(Vector2(48,108),Vector2(48,471),Color("38616b"),4)
-	for i in 8:
-		var y = 105+i*51
-		var end = i==7
-		var visited = game.progress.record>=300 if end else e.visited.has(i)
+	for i in 11:
+		var y = 105+i*36
+		var end = i==10
+		var visited = game.progress.record>=500 if end else e.visited.has(i)
 		var done = visited
 		var title = "최심부"
-		var depth = 300
-		var note = "탐험 완료" if visited else "300m에 도달하세요"
+		var depth = 500
+		var note = "탐험 완료" if visited else "500m 도달"
 		var tint = GOLD
 		if not end:
 			title = e.NAMES[i]
@@ -104,13 +106,13 @@ func draw_route():
 		if done:
 			draw_polyline(PackedVector2Array([Vector2(42,y+5),Vector2(47,y+10),Vector2(55,y)]),MINT,3,true)
 		elif visited: draw_circle(Vector2(48,y+5),5,tint)
-		text_at(77,y,"%dm" % depth,tint if visited else MUTED)
-		text_at(151,y,title,IVORY if visited else MUTED,19)
-		text_at(151,y+24,note,MINT if done else (GOLD if visited else MUTED),16)
+		text_at(73,y+10,"%dm" % depth,tint if visited else MUTED)
+		text_at(140,y+10,title,IVORY if visited else MUTED,15)
+		text_at(264,y+10,note,MINT if done else (GOLD if visited else MUTED),13)
 
 func draw_badges():
 	text_at(27,44,"탐험 배지",IVORY,26)
-	text_at(27,75,"달성한 목표   %d / 7" % earned(),MUTED,17)
+	text_at(27,75,"달성한 목표   %d / 8" % earned(),MUTED,17)
 	var y = 120
 	for task in challenges():
 		var done = task[2]>=task[3]
@@ -125,4 +127,4 @@ func draw_badges():
 		text_at(91,y,task[0],tint if done else IVORY,19)
 		text_at(91,y+24,task[1],MUTED,16)
 		draw_string(font,Vector2(260,y+10),"%d / %d" % [task[2],task[3]],HORIZONTAL_ALIGNMENT_RIGHT,107,17,MINT if done else MUTED)
-		y += 58
+		y += 50

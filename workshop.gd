@@ -106,11 +106,11 @@ func scan():
 
 func delay_factor():
 	var i = game.equipped
-	return (0.85 if i==2 and upgrades[i] else 1.0)*(0.88 if selected[i]==1 else 1.0)
+	return (1.0-0.04*maxi(0,game.forge.ranks[i]-1))*(0.85 if i==2 and upgrades[i] else 1.0)*(0.88 if selected[i]==1 else 1.0)
 
 func radius_bonus():
 	var i = game.equipped
-	return (0.25 if i==3 and upgrades[i] else 0.0)+(0.2 if selected[i]==2 else 0.0)
+	return 0.05*maxi(0,game.forge.ranks[i]-1)+(0.25 if i==3 and upgrades[i] else 0.0)+(0.2 if selected[i]==2 else 0.0)
 
 func stamina_cost():
 	var i = game.equipped
@@ -141,9 +141,7 @@ func buy(id):
 
 func improve(branch):
 	var i = game.equipped
-	if branch==0:
-		if upgrades[i] or not surface() or not game.pay(BASE[i]): return
-	elif branch in [1,2] and upgrades[i]:
+	if branch in [1,2] and upgrades[i]:
 		if not (upgrades[i] & (1<<branch)):
 			if not surface() or not game.pay(BASE[i]*2): return
 		selected[i] = branch
