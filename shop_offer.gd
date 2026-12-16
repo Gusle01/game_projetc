@@ -38,6 +38,12 @@ func attach(button,g,label,description,cost,id=-1,shortcut=false,blocked=""):
 		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(icon)
 
+func summary(button,g,label,description,value,note):
+	attach(button,g,label,description,0)
+	price = value
+	status = note
+	button.tooltip_text = "  ".join([title,detail,price,status])
+
 func _draw():
 	var font = get_theme_font("font")
 	var left = 59 if symbol>=0 else 19

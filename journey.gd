@@ -12,11 +12,11 @@ var toggle = Button.new()
 
 func setup(menu):
 	game = menu.game
-	custom_minimum_size = Vector2(400,580)
+	custom_minimum_size = Vector2(458,580)
 	size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	add_child(toggle)
 	toggle.position = Vector2(25,510)
-	toggle.size = Vector2(350,46)
+	toggle.size = Vector2(408,46)
 	toggle.add_theme_font_size_override("font_size",18)
 	toggle.add_theme_stylebox_override("normal",menu.style("255860"))
 	toggle.add_theme_stylebox_override("hover",menu.style("377a7a"))
@@ -84,7 +84,9 @@ func room_status(i):
 func draw_route():
 	var e = game.expedition
 	text_at(27,44,"지하 탐험 경로",IVORY,26)
-	text_at(27,75,"최고 %.1fm   ·   비밀 상자 %d / 12" % [game.progress.record,game.lodge.opened.size()],MUTED,17)
+	text_at(27,75,"최고 깊이 %.1fm   ·   비밀 상자 %d / 12" % [game.progress.record,game.lodge.opened.size()],MUTED,17)
+	draw_line(Vector2(304,36),Vector2(432,36),Color("38616b"),6)
+	draw_line(Vector2(304,36),Vector2(304+128*clampf(game.progress.record/500.0,0,1),36),MINT,6)
 	draw_line(Vector2(48,108),Vector2(48,471),Color("38616b"),4)
 	for i in 11:
 		var y = 105+i*36
@@ -107,8 +109,8 @@ func draw_route():
 			draw_polyline(PackedVector2Array([Vector2(42,y+5),Vector2(47,y+10),Vector2(55,y)]),MINT,3,true)
 		elif visited: draw_circle(Vector2(48,y+5),5,tint)
 		text_at(73,y+10,"%dm" % depth,tint if visited else MUTED)
-		text_at(140,y+10,title,IVORY if visited else MUTED,15)
-		text_at(264,y+10,note,MINT if done else (GOLD if visited else MUTED),13)
+		text_at(139,y+10,title,IVORY if visited else MUTED,16)
+		draw_string(font,Vector2(262,y+10),note,HORIZONTAL_ALIGNMENT_RIGHT,172,15,MINT if done else (GOLD if visited else MUTED))
 
 func draw_badges():
 	text_at(27,44,"탐험 배지",IVORY,26)
@@ -126,5 +128,7 @@ func draw_badges():
 		draw_colored_polygon(points,tint)
 		text_at(91,y,task[0],tint if done else IVORY,19)
 		text_at(91,y+24,task[1],MUTED,16)
-		draw_string(font,Vector2(260,y+10),"%d / %d" % [task[2],task[3]],HORIZONTAL_ALIGNMENT_RIGHT,107,17,MINT if done else MUTED)
+		draw_string(font,Vector2(320,y+2),"%d / %d" % [task[2],task[3]],HORIZONTAL_ALIGNMENT_RIGHT,107,17,MINT if done else MUTED)
+		draw_line(Vector2(315,y+17),Vector2(427,y+17),Color("345663"),6)
+		if task[2]>0: draw_line(Vector2(315,y+17),Vector2(315+112.0*task[2]/task[3],y+17),MINT if done else GOLD,6)
 		y += 50

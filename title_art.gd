@@ -43,6 +43,43 @@ func word(x,y,txt,px,tint):
 	draw_string_outline(font,pos,txt,HORIZONTAL_ALIGNMENT_LEFT,-1,px,5,Color(tint))
 	draw_string(font,pos,txt,HORIZONTAL_ALIGNMENT_LEFT,-1,px,Color(tint))
 
+var resume = false
+var best = 0.0
+var wallet = ""
+var finds = 0
+var total = 0
+
+func present(game):
+	resume = game.resumed
+	best = game.progress.record
+	wallet = game.hud.money(game.cash)
+	finds = game.discovered.size()
+	total = game.LOOT.size()
+	queue_redraw()
+
+func tile(area,color,radius):
+	var bg = StyleBoxFlat.new()
+	bg.bg_color = Color(color)
+	bg.set_corner_radius_all(radius)
+	draw_style_box(bg,area)
+
+func caption(x,y,value,tint,px):
+	draw_string(font,Vector2(x,y),value,HORIZONTAL_ALIGNMENT_LEFT,-1,px,Color(tint))
+
+func draw_start():
+	tile(Rect2(83,356,510,282),"13212aba",26)
+	tile(Rect2(83,348,510,282),"102d38",26)
+	draw_circle(Vector2(122,385),14,Color("184e52"))
+	draw_circle(Vector2(122,385),6,Color("77ebc6"))
+	caption(148,393,"저장된 탐험" if resume else "첫 탐험","87f0d4",21)
+	if resume:
+		draw_string(font,Vector2(262,392),"최고 깊이  %.1f m" % best,HORIZONTAL_ALIGNMENT_RIGHT,299,20,Color("ffdc84"))
+		caption(111,428,"발견물  %d / %d" % [finds,total],"e6f3ed",18)
+		draw_string(font,Vector2(286,428),"소지금  "+wallet,HORIZONTAL_ALIGNMENT_RIGHT,275,18,Color("e6f3ed"))
+	else:
+		caption(111,428,"마당에서 시작해 지하 500m까지 탐험해 보세요.","fff4d3",19)
+		for i in 3: star(490+i*28,385,8+i%2*4,"ffda7a")
+
 func _draw():
 	var rng = RandomNumberGenerator.new()
 	rng.seed = 907
@@ -118,4 +155,5 @@ func _draw():
 	word(99,310,"반대편까지",110,"ffc445")
 	star(402,124,30,"fff4c0")
 	star(445,169,14,"fff4c0")
-	draw_string(font,Vector2(48,681),"v0.16    /    지구 반대편까지",HORIZONTAL_ALIGNMENT_LEFT,-1,17,Color("ffdda3"))
+	draw_start()
+	caption(104,682,"v0.16","ffdda3",17)

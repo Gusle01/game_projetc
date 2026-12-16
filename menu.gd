@@ -37,6 +37,9 @@ var plan = preload("res://crafting_plan.gd").new()
 var inventory = []
 var columns = preload("res://inventory_row.gd").new()
 var page_count = 1
+var filter_bar = HBoxContainer.new()
+var journal_filter = 0
+var list_space = Control.new()
 var express = Button.new()
 var action = Button.new()
 var rows = []
@@ -69,16 +72,18 @@ func _ready():
 	for i in 3:
 		var b = start if i==0 else Button.new()
 		title_scene.add_child(b)
-		b.position = Vector2(104,371+i*79)
-		b.size = Vector2(419,64)
+		b.position = [Vector2(105,452),Vector2(105,535),Vector2(346,535)][i]
+		b.size = Vector2(466,66) if i==0 else Vector2(225,65)
+		b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		b.text = ["탐험 시작","환경 설정","게임 종료"][i]
 		b.add_theme_font_size_override("font_size",24 if i==0 else 21)
 		b.add_theme_color_override("font_color",Color("1a3035") if i==0 else Color("fff5cd"))
 		b.add_theme_color_override("font_hover_color",Color("18303b"))
+		b.add_theme_color_override("font_pressed_color",Color("18303b"))
 		for state in ["normal","hover","pressed"]:
-			var bg = style(("ffc054" if i==0 else "1b3b43") if state=="normal" else "fff0ae",18)
+			var bg = style(("ffc054" if i==0 else "24505e") if state=="normal" else "fff0ae",18)
 			bg.set_border_width_all(3)
-			bg.border_color = Color("132730")
+			bg.border_color = Color("142934" if i==0 else "356371")
 			bg.shadow_color = Color("192333")
 			bg.shadow_size = 1
 			bg.shadow_offset = Vector2(0,5)
@@ -120,10 +125,17 @@ func _ready():
 	panel.add_theme_constant_override("separation",6)
 	line(title,32,"fff5d6")
 	line(balance,19,"9fe6d9")
+	panel.add_child(workbench.overview)
+	panel.add_child(filter_bar)
+	filter_bar.add_theme_constant_override("separation",8)
+	for i in 3:
+		var filter = choice("",filter_journal.bind(i),filter_bar)
+		filter.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		filter.add_theme_font_size_override("font_size",17)
 	panel.add_child(columns)
 	columns.setup(self,true)
 	for i in PAGE_SIZE:
-		var row = Label.new()
+		var row = preload("res://record_row.gd").new()
 		rows.append(row)
 		var icon = preload("res://loot_icon.gd").new()
 		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -135,6 +147,7 @@ func _ready():
 		panel.add_child(stack)
 		stack.setup(self)
 		inventory.append(stack)
+	panel.add_child(list_space)
 	panel.add_child(settings)
 	settings.setup(game)
 	line(info,18,"ffffff")
@@ -174,6 +187,7 @@ func show_page(index):
 		get_tree().paused = true
 	game.recall = 0
 	page = 0
+	if index==-2 and shop!=-7: journal_filter = 0
 	help_from_settings = index==HELP and visible and shop==-4
 	if index==ORDERS: previous_page = shop
 	shop = index
@@ -248,17 +262,23 @@ func refresh():
 		button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	page_count = 1
 	columns.hide()
+	list_space.hide()
+	filter_bar.visible = shop==-2
+	workbench.overview.visible = shop==WORKSHOP and workbench.tab==0
 	card.custom_minimum_size.x = 728 if shop==-1 else (640 if shop>=0 else 570)
-	panel.add_theme_constant_override("separation",4 if shop==0 else 6)
-	options.add_theme_constant_override("separation",6 if shop==0 else 10)
+	if shop in [-2,-7,-5,ORDERS]: card.custom_minimum_size.x = 690
+	if shop==WORKSHOP: card.custom_minimum_size.x = 760
+	panel.add_theme_constant_override("separation",4 if shop in [0,-2] else 6)
+	options.add_theme_constant_override("separation",6 if shop in [0,-2,WORKSHOP] else 10)
 	card.visible = shop!=BOOK
 	book.visible = shop==BOOK
 	for icon in icons: icon.set_kind(-1)
 	for row in rows:
 		row.hide()
+		row.reset()
 		row.add_theme_color_override("font_color",Color("def1f3"))
 	dialogue.visible = shop>=0 or shop in [-8,ORDERS]
-	shade.material = backdrop if dialogue.visible or shop in [-1,-4,BOOK] else null
+	shade.material = backdrop if dialogue.visible or shop in [-1,-2,-4,-5,-7,BOOK,WORKSHOP] else null
 	alternate = false
 	close.text = "대화 마치기   [Esc]" if dialogue.visible else "돌아가기   [Esc]"
 	close.visible = shop!=-3
@@ -279,6 +299,7 @@ func refresh():
 	center.visible = shop!=-3
 	shade.visible = shop!=-3
 	if shop==-3:
+		title_scene.present(game)
 		start.text = "이어서 탐험하기    [Enter]" if game.resumed else "탐험 시작    [Enter]"
 		return
 	if shop==BOOK:
@@ -334,15 +355,26 @@ func refresh():
 		close.hide()
 		return
 	if shop==-5:
-		choice(order_label(),show_page.bind(ORDERS))
-		title.text = "연구소 의뢰   /   멈춘 시계"
-		balance.text = "진 박사    ·    보상  태양 드릴"
-		var steps = ["26m 비취 동굴에서 황동 열쇠 찾기","42m 시계의 방에서 태양 나침반 찾기","시계 앞에서 E로 시간 맞추기","마을 연구소에서 보상 받기"]
+		title.text = "멈춘 시계"
+		var steps = ["26m 비취 동굴에서 황동 열쇠 찾기","42m 시계의 방에서 태양 나침반 찾기","42m 멈춘 시계 앞에서 E로 시간 맞추기","마을 연구소에서 진 박사에게 보상 받기"]
 		var done = [game.discovered.has(6),game.discovered.has(7),game.solved,game.rewarded]
+		var current = done.find(false)
+		balance.text = "연구소 의뢰   %d / 4     ·     보상   태양 드릴" % done.count(true)
 		for i in 4:
-			rows[i].show()
-			rows[i].text = ("완료    " if done[i] else "진행    ")+steps[i]
-		info.text = "열쇠의 각인    ·    세 시 정각에 문이 열린다" if done[0] else "상자의 물건은 팔아도 조사 기록이 남습니다."
+			var state = "완료" if done[i] else ("다음 목표" if current==i else "남은 목표")
+			var color = "78e5c0" if done[i] else ("ffda83" if i==current else "b3cbd0")
+			rows[i].present(steps[i],"",state,color,str(i+1),"quest")
+		if game.rewarded: info.text = "태양 드릴 획득 완료   ·   4번 키로 장착하세요."
+		elif game.solved: info.text = "연구소에서 ‘태양 드릴 받기’를 누르세요."
+		elif done[0]: info.text = "황동 열쇠의 각인    ·    세 시 정각에 문이 열린다"
+		else: info.text = "동굴의 금빛 상자를 여세요. 보물을 팔아도 기록은 남아요."
+		var o = game.orders
+		var task = choice("",show_page.bind(ORDERS))
+		var title_line = "마을 납품 의뢰" if o.active<0 else o.JOBS[o.active][0]
+		var description = "주문 두 건 중 하나를 선택하세요." if o.active<0 else o.requirements(o.active)
+		var reward = "의뢰 보기  →" if o.active<0 else game.hud.money(o.price(o.active))
+		var progress = "완료 %d건" % o.completed if o.active<0 else ("납품 준비 완료" if o.ready() else "재료 수집 중")
+		Offer.new().summary(task,game,title_line,description,reward,progress)
 		action.hide()
 		return
 	if shop==-8:
@@ -373,6 +405,7 @@ func refresh():
 			if i>=10: break
 			rows[j].show()
 			rows[j].text = "%dm    %s" % [game.progress.DEPTHS[i],game.progress.events.get(i,"미발견")]
+		reserve_rows(PAGE_SIZE)
 		pager(2)
 		choice("발견 도감",show_page.bind(-2))
 		action.hide()
@@ -395,11 +428,21 @@ func refresh():
 		return
 	action.visible = shop!=-2
 	if shop==-2:
-		title.text = "발견 도감    %d / %d" % [game.discovered.size(),game.LOOT.size()]
-		balance.text = "아이템을 판매해도 발견 기록은 남아요"
+		title.text = "발견 도감"
+		var found = game.discovered.size()
+		var total = game.LOOT.size()
+		balance.text = "수집률 %d%%    ·    발견 기록은 판매 후에도 남아요" % roundi(100.0*found/total)
+		for i in 3:
+			var filter = filter_bar.get_child(i)
+			filter.text = ["전체","발견","미발견"][i]+"   "+str([total,found,total-found][i])
+			filter.add_theme_stylebox_override("normal",style("197463" if i==journal_filter else "244955"))
+			filter.add_theme_color_override("font_color",Color("ffe293" if i==journal_filter else "dfedef"))
 		list_items(true)
-		choice("탐험 사건과 최고 깊이",show_page.bind(-7))
-		choice("장비 도감과 강화   [K]",book.open.bind(game.equipped))
+		var links = HBoxContainer.new()
+		links.add_theme_constant_override("separation",8)
+		options.add_child(links)
+		choice("탐험 사건과 기록",show_page.bind(-7),links).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		choice("장비 도감과 강화",book.open.bind(game.equipped),links).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		info.text = "동굴 %d / 10      상자 %d / 10      사건 %d / 10" % [game.expedition.visited.size(),game.expedition.opened.size(),game.progress.events.size()]
 		return
 	title.text = "탐험 가방"
@@ -574,10 +617,23 @@ func dismiss():
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	game.cooldown = max(game.cooldown,0.25)
 
+func filter_journal(index):
+	journal_filter = index
+	page = 0
+	refresh()
+
 func list_items(journal):
 	var ids = []
 	for kind in game.LOOT.size():
-		if journal or game.bag.has(kind): ids.append(kind)
+		if journal:
+			if journal_filter==1 and not game.discovered.has(kind): continue
+			if journal_filter==2 and game.discovered.has(kind): continue
+			ids.append(kind)
+		elif game.bag.has(kind): ids.append(kind)
+	if journal and ids.is_empty():
+		rows[0].show()
+		rows[0].custom_minimum_size.y = 48
+		rows[0].text = "모든 발견물을 수집했어요!" if journal_filter==2 else "광물을 조준하고 F로 주우면 도감에 등록됩니다."
 	var pages = maxi(1,ceili(ids.size()/float(PAGE_SIZE)))
 	page = mini(page,pages-1)
 	for j in PAGE_SIZE:
@@ -592,13 +648,23 @@ func list_items(journal):
 		var row = rows[j]
 		row.show()
 		if not game.discovered.has(kind):
-			row.text = "???     ·     "+game.Catalog.hint(kind)
+			row.present("미발견",game.Catalog.hint(kind),"#%02d" % (kind+1),"a8c2c8","?")
 			continue
 		icons[j].set_kind(kind)
 		var tier = game.Catalog.TIERS[kind]
-		row.add_theme_color_override("font_color",Color(game.Catalog.TINTS[tier]))
-		row.text = "%s     %s     %d원" % [game.Catalog.LABELS[tier],game.LOOT[kind],game.VALUES[kind]]
-	if pages>1: pager(pages)
+		row.present(game.LOOT[kind],game.Catalog.hint(kind),game.Catalog.LABELS[tier]+"   "+game.hud.money(game.VALUES[kind]),game.Catalog.TINTS[tier])
+	if journal: reserve_rows(PAGE_SIZE)
+	if journal or pages>1: pager(pages)
+
+# Keep page buttons in place when the final page contains fewer entries.
+func reserve_rows(count):
+	var shown = 0
+	for row in rows:
+		if row.visible: shown += 1
+	if shown==0 or shown>=count: return
+	var gap = panel.get_theme_constant("separation")
+	list_space.custom_minimum_size.y = (count-shown)*(rows[0].get_combined_minimum_size().y+gap)-gap
+	list_space.show()
 
 func pager(pages):
 	page_count = pages
@@ -607,7 +673,8 @@ func pager(pages):
 	options.add_child(nav)
 	for direction in [-1,1]:
 		var b = choice("←   이전" if direction<0 else "다음   →",turn_page.bind(pages,direction),nav)
-		b.tooltip_text = "키보드 ← → 로도 페이지를 넘길 수 있어요."
+		b.disabled = pages==1
+		b.tooltip_text = "키보드 ← → 로도 페이지를 넘길 수 있어요." if pages>1 else ""
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		if direction<0:
 			var count = Label.new()
@@ -689,16 +756,17 @@ func order_board():
 	action.hide()
 	close.text = ("매입소로" if previous_page==0 else "연구소 의뢰로")+"   [Esc]"
 	title.text = "마을 납품 의뢰"
-	balance.text = "납품 %d건 완료   ·   소지금 %d원" % [o.completed,game.cash]
+	balance.text = "납품 %d건 완료   ·   소지금 %s" % [o.completed,game.hud.money(game.cash)]
 	dialogue.present(0,PEOPLE[0],"마을에서 주문이 왔어요. 한 건씩 골라서 가져다주세요!")
 	dialogue.more.hide()
 	dialogue.custom_minimum_size.y = 395
 	if o.active<0:
 		info.text = "수락하면 필요한 수량을 판매에서 제외합니다."
 		for id in o.offers():
-			var rate = o.premium(id)
-			var text = "%s   ·   +%d%%\n%s     /     %d원     수락" % [o.JOBS[id][0],rate,o.requirements(id),o.price(id)]
-			choice(text,accept_order.bind(id))
+			var offer = Offer.new()
+			var b = choice("",accept_order.bind(id))
+			offer.summary(b,game,o.JOBS[id][0],o.requirements(id),game.hud.money(o.price(id))+"   ·   수락","시세 대비 +%d%%" % o.premium(id))
+			b.tooltip_text = o.JOBS[id][2]
 		return
 	var id = o.active
 	dialogue.say(o.JOBS[id][2])
@@ -711,12 +779,13 @@ func order_board():
 		var detail = "품목 보관 중" if game.held.has(k) else game.Catalog.hint(k)
 		if not game.held.has(k) and game.lodge.required(k)>0:
 			detail = "제작용 %d개 제외" % mini(game.bag.count(k),game.lodge.required(k))
-		rows[index].text = "%s   %d / %d     ·     %s" % [game.LOOT[k],count,o.required(k),detail]
-		rows[index].add_theme_color_override("font_color",Color("84edbe" if count==o.required(k) else "ffda84"))
+		var target = o.required(k)
+		rows[index].present(game.LOOT[k],detail,"%d / %d    %s" % [count,target,"준비 완료" if count==target else "%d개 부족" % (target-count)],"84edbe" if count==target else "ffda84")
 		index += 1
 	info.text = "제작용과 직접 보관한 품목은 납품에 쓰지 않아요."
 	var at_store = game.nearby()==0 and not game.lodge.inside
 	var label = "납품하기" if at_store else "매입소에서 납품"
+	if o.ready() and not at_store: info.text = "모두 모았어요. 매입소 앞에서 납품하세요."
 	var delivery = choice("%s   +%d원" % [label,o.price(id)],complete_order)
 	delivery.disabled = not at_store or not o.ready()
 	delivery.add_theme_stylebox_override("normal",style("197463"))
@@ -745,7 +814,7 @@ func complete_order():
 		rows[index].show()
 		icons[index].set_kind(k)
 		var n = o.JOBS[id][1][k]
-		rows[index].text = "%s   × %d     ·     %d원" % [game.LOOT[k],n,game.VALUES[k]*n]
+		rows[index].present(game.LOOT[k],"%d개 납품" % n,game.hud.money(game.VALUES[k]*n),"84edbe")
 		index += 1
 	info.text = "납품 보너스 %d%% 포함   ·   +%d원" % [o.premium(id),o.price(id)]
 	choice("다음 의뢰 보기",refresh)
