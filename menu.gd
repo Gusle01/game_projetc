@@ -34,6 +34,8 @@ var journey = preload("res://journey.gd").new()
 var settings = preload("res://settings_panel.gd").new()
 var plan = preload("res://crafting_plan.gd").new()
 var inventory = []
+var columns = preload("res://inventory_row.gd").new()
+var page_count = 1
 var express = Button.new()
 var action = Button.new()
 var rows = []
@@ -87,7 +89,7 @@ func _ready():
 	add_child(shade)
 
 
-	center.size = shade.size
+	center.minimum_size_changed.connect(fit_menu)
 	add_child(center)
 	card.custom_minimum_size = Vector2(570,0)
 	var frame = style("112f39",22)
@@ -117,6 +119,8 @@ func _ready():
 	panel.add_theme_constant_override("separation",6)
 	line(title,32,"fff5d6")
 	line(balance,19,"9fe6d9")
+	panel.add_child(columns)
+	columns.setup(self,true)
 	for i in PAGE_SIZE:
 		var row = Label.new()
 		rows.append(row)
@@ -137,6 +141,7 @@ func _ready():
 	options.add_theme_constant_override("separation",10)
 	panel.add_child(action)
 	action.add_theme_font_size_override("font_size",21)
+	action.add_theme_color_override("font_disabled_color",Color("c3d1d8"))
 	for state in ["normal","hover","pressed","disabled"]:
 		action.add_theme_stylebox_override(state,style({"normal":"197463","hover":"319b86","pressed":"236256","disabled":"36495a"}[state]))
 	action.pressed.connect(confirm)
@@ -147,6 +152,15 @@ func _ready():
 	close.pressed.connect(dismiss)
 	panel.add_child(close)
 	hide()
+
+# Korean fallback fonts have different line heights on each platform.
+func fit_menu():
+	var extent = center.get_combined_minimum_size()
+	if extent.x<=0 or extent.y<=0: return
+	var factor = minf(1.0,minf(1240.0/extent.x,696.0/extent.y))
+	center.size = extent
+	center.scale = Vector2.ONE*factor
+	center.position = ((shade.size-extent*factor)*0.5).round()
 
 func _exit_tree():
 	if paused_here and not game.closing: get_tree().paused = false
@@ -191,9 +205,13 @@ func choice(text,callback,parent=null):
 	var b = Button.new()
 	(parent if parent!=null else options).add_child(b)
 	b.text = text
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	b.add_theme_font_size_override("font_size",19)
 	b.add_theme_stylebox_override("normal",style("245361"))
 	b.add_theme_stylebox_override("hover",style("347885"))
+	b.add_theme_stylebox_override("pressed",style("19665a"))
+	b.add_theme_stylebox_override("disabled",style("243e49"))
+	b.add_theme_color_override("font_disabled_color",Color("adbec5"))
 	b.pressed.connect(callback)
 	return b
 
@@ -216,6 +234,11 @@ func clear_options():
 
 func refresh():
 	clear_options()
+	page_count = 1
+	columns.hide()
+	card.custom_minimum_size.x = 728 if shop==-1 else (640 if shop==0 else 570)
+	panel.add_theme_constant_override("separation",4 if shop==0 else 6)
+	options.add_theme_constant_override("separation",6 if shop==0 else 10)
 	card.visible = shop!=BOOK
 	book.visible = shop==BOOK
 	for icon in icons: icon.set_kind(-1)
@@ -223,7 +246,7 @@ func refresh():
 		row.hide()
 		row.add_theme_color_override("font_color",Color("def1f3"))
 	dialogue.visible = shop>=0 or shop in [-8,ORDERS]
-	shade.material = backdrop if dialogue.visible else null
+	shade.material = backdrop if dialogue.visible or shop==-1 else null
 	alternate = false
 	close.text = "대화 마치기   [Esc]" if dialogue.visible else "돌아가기   [Esc]"
 	close.visible = shop!=-3
@@ -285,7 +308,7 @@ func refresh():
 		title.text = "환경 설정"
 		balance.text = "변경 사항은 바로 적용됩니다"
 		settings.refresh()
-		info.text = "간결한 화면에서는 기본 조작 안내와 깊이 막대를 숨겨요."
+		info.text = "간결한 화면에서는 상태창을 줄이고 기본 조작 안내를 숨겨요."
 		choice("조작법 보기   [F1]",show_page.bind(HELP))
 		if game.started: choice("저장 후 종료",exit_game)
 		action.text = "적용하고 돌아가기"
@@ -386,10 +409,12 @@ func refresh():
 	balance.text = "소지금  %d원     /     가방  %d / %d" % [game.cash,game.bag.size(),game.capacity]
 	if shop in [0,-1]:
 		list_items(false)
-		balance.text += "     /     보관 %d개" % game.reserved_count()
+		var reserved = game.reserved_count()
+		balance.text = "소지금  %s     ·     가방  %d / %d     ·     판매 %d개     ·     보관 %d개" % [game.hud.money(game.cash),game.bag.size(),game.capacity,game.bag.size()-reserved,reserved]
+		if not game.bag.is_empty(): columns.display(-1)
 		if game.bag.is_empty():
 			rows[0].show()
-			rows[0].text = "가방이 비었어요   ·   파낸 광물을 조준하고 F"
+			rows[0].text = "가방이 비었어요. 파낸 광물을 조준하고 F를 누르세요."
 	if shop==0:
 		var actions = HBoxContainer.new()
 		actions.add_theme_constant_override("separation",8)
@@ -420,7 +445,14 @@ func refresh():
 			info.text = "미감정 유물은 개당 100원에 팔립니다."
 	if shop==0 and not game.workshop.cargo.is_empty() and not game.bag.has(game.Catalog.SEALED):
 		info.text = "가방과 창고는 따로 판매해요."
+	if shop==-1:
+		info.text = "체력 %d / %d     ·     빵 %d개     ·     판매 예정  %s" % [game.stamina,game.maximum,game.bread,game.hud.money(game.total())]
+	if shop in [-1,0] and game.lodge.expanded.has(0) and game.total()>0:
+		info.text += "   (매입 보너스 10% 포함)" if shop==-1 else "   ·   총액에 보너스 10% 포함"
 	action.text = "[E]   "+game.offer(shop) if shop>=0 else "빵 먹기   ·   체력 +60"
+	if shop==-1:
+		if game.stamina>=game.maximum: action.text = "체력이 가득 찼어요"
+		elif game.bread==0: action.text = "먹을 빵이 없어요   ·   빵집에서 구매"
 	action.disabled = (shop == 0 and game.total()==0) or (shop==-1 and (game.bread==0 or game.stamina>=game.maximum)) or (shop==1 and (game.capacity>=20 or (not game.drill and game.cash<500)))
 
 func confirm():
@@ -503,7 +535,9 @@ func list_items(journal):
 	page = mini(page,pages-1)
 	for j in PAGE_SIZE:
 		var offset = page*PAGE_SIZE+j
-		if offset>=ids.size(): break
+		if offset>=ids.size():
+			if not journal and pages>1: inventory[j].display(-1)
+			continue
 		var kind = ids[offset]
 		if not journal:
 			inventory[j].display(kind)
@@ -520,11 +554,13 @@ func list_items(journal):
 	if pages>1: pager(pages)
 
 func pager(pages):
+	page_count = pages
 	var nav = HBoxContainer.new()
 	nav.add_theme_constant_override("separation",12)
 	options.add_child(nav)
 	for direction in [-1,1]:
 		var b = choice("←   이전" if direction<0 else "다음   →",turn_page.bind(pages,direction),nav)
+		b.tooltip_text = "키보드 ← → 로도 페이지를 넘길 수 있어요."
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		if direction<0:
 			var count = Label.new()

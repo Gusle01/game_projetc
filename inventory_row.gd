@@ -4,42 +4,85 @@ var menu
 var kind = -1
 var icon = preload("res://loot_icon.gd").new()
 var item = Label.new()
+var selling = Label.new()
 var price = Label.new()
-var hold = Button.new()
-var drop = Button.new()
+var hold: Button
+var drop: Button
+var heading = false
+var stripe = StyleBoxFlat.new()
 
-func setup(owner):
+func column(node,width):
+	add_child(node)
+	node.custom_minimum_size.x = width
+	if node is Label:
+		node.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		node.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		node.add_theme_font_size_override("font_size",16 if heading else 18)
+		node.add_theme_color_override("font_color",Color("9bc9cd" if heading else "e4f6f5"))
+
+func setup(owner,header=false):
 	menu = owner
-	add_theme_constant_override("separation",6)
-	custom_minimum_size.y = 46
+	heading = header
+	add_theme_constant_override("separation",10)
+	custom_minimum_size.y = 24 if heading else 46
+	stripe.set_corner_radius_all(10)
+	stripe.bg_color = Color("22424b")
 	var slot = Control.new()
-	slot.custom_minimum_size.x = 48
+	column(slot,44)
 	slot.add_child(icon)
 	icon.position.x = -8
-	add_child(slot)
-	for label in [item,price]:
-		add_child(label)
-		label.add_theme_font_size_override("font_size",18)
+	column(item,173)
+	item.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	item.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	item.custom_minimum_size.x = 183
-	price.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	price.custom_minimum_size.x = 97
+	column(selling,70)
+	column(price,104)
+	if heading:
+		item.text = "품목  ×  보유량"
+		selling.text = "판매 수량"
+		price.text = "기본 금액"
+		var reserved = Label.new()
+		column(reserved,106)
+		reserved.text = "판매 제외"
+		var discard = Label.new()
+		column(discard,96)
+		discard.text = "내려놓기"
+		return
+	hold = Button.new()
+	drop = Button.new()
 	for button in [hold,drop]:
-		add_child(button)
-		button.custom_minimum_size.x = 94
+		column(button,106 if button==hold else 96)
 		button.add_theme_font_size_override("font_size",16)
 		for state in ["normal","hover","pressed","disabled"]:
-			var bg = menu.style({"normal":"23505a","hover":"347885","pressed":"19665a","disabled":"18373f"}[state],9)
-			bg.content_margin_left = 6
-			bg.content_margin_right = 6
+			var bg = menu.style({"normal":"2b5460","hover":"397784","pressed":"19665a","disabled":"19343d"}[state],9)
+			bg.content_margin_left = 4
+			bg.content_margin_right = 4
+			bg.content_margin_top = 6
+			bg.content_margin_bottom = 6
 			button.add_theme_stylebox_override(state,bg)
+		button.add_theme_color_override("font_disabled_color",Color("9ab4b8"))
 		button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	hold.pressed.connect(toggle_hold)
 	drop.pressed.connect(drop_one)
 
+func _draw():
+	if heading: return
+	if kind<0:
+		draw_line(Vector2(10,size.y-1),Vector2(size.x-10,size.y-1),Color("34505a"),1)
+	else:
+		draw_style_box(stripe,Rect2(0,0,hold.position.x-8,size.y))
+
 func display(id):
 	show()
 	kind = id
+	queue_redraw()
+	if heading:
+		get_child(-1).visible = menu.shop==-1
+		return
+	for node in get_children(): node.visible = id>=0
+	if id<0:
+		custom_minimum_size.y = menu.inventory[0].get_combined_minimum_size().y
+		return
+	custom_minimum_size.y = 46
 	var g = menu.game
 	var n = g.bag.count(kind)
 	var kept = g.reserved(kind)
@@ -50,12 +93,16 @@ func display(id):
 	item.add_theme_color_override("font_color",Color(g.Catalog.TINTS[tier]))
 	item.tooltip_text = g.Catalog.LABELS[tier]+"   ·   개당 %d원   ·   판매 %d개   ·   보관 %d개" % [g.VALUES[kind],n-kept,kept]
 	item.mouse_filter = Control.MOUSE_FILTER_STOP
-	price.text = "%d원" % (g.VALUES[kind]*(n-kept)) if n>kept else "전량 보관"
-	price.add_theme_color_override("font_color",Color("ffdb87") if kept>0 else Color("d4e7ed"))
+	selling.text = "%d개" % (n-kept)
+	price.text = g.hud.money(g.VALUES[kind]*(n-kept)) if n>kept else "전량 보관"
+	var color = Color("ffdc90" if n==kept else "8fe9ce")
+	price.add_theme_color_override("font_color",color)
+	selling.add_theme_color_override("font_color",color)
+	stripe.bg_color = Color("353f3c" if n==kept else "1c404a")
 	var automatic = "예약" if g.orders.required(kind)>0 else "재료"
-	hold.text = "보관 해제" if locked else ("%s %d개" % [automatic,kept] if kept>0 else "보관")
+	hold.text = "보관 해제" if locked else ("%s %d개" % [automatic,kept] if kept>0 else "전부 보관")
 	hold.disabled = not locked and kept==n
-	hold.tooltip_text = "품목 보관 해제 · 제작·납품·강화에 필요한 수량은 유지됩니다" if locked else "이 품목을 모두 판매에서 제외합니다"
+	hold.tooltip_text = "수동 보관을 해제해도 제작·납품·강화에 필요한 수량은 남아요." if locked else ("목표에 필요한 수량을 자동으로 보관 중이에요." if hold.disabled else "이 품목을 모두 판매에서 제외합니다.")
 	hold.add_theme_color_override("font_color",Color("ffdb87") if kept>0 else Color.WHITE)
 	drop.visible = menu.shop==-1
 	drop.disabled = kind in g.Catalog.CHESTS or kind==g.Catalog.SEALED or n==kept

@@ -216,8 +216,9 @@ func _ready():
 	equip(0)
 	add_child(hud)
 	label(hint,Vector2(0,654),18)
-	label(notice,Vector2(0,137),23)
+	label(notice,Vector2(0,589),19)
 	for l in [hint,notice]:
+		l.add_theme_constant_override("outline_size",1)
 		l.size.x = 1280
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	notice.modulate = Color("ffdf88")
@@ -280,6 +281,8 @@ func _input(event):
 				menu.show_page(menu.HELP)
 			elif event.keycode==KEY_F1 and menu.shop==menu.HELP:
 				menu.dismiss()
+			elif menu.page_count>1 and event.keycode in [KEY_LEFT,KEY_RIGHT]:
+				menu.turn_page(menu.page_count,1 if event.keycode==KEY_RIGHT else -1)
 			elif menu.shop==menu.BOOK and menu.book.inspecting and event.keycode in [KEY_ESCAPE,KEY_LEFT,KEY_RIGHT]:
 				if event.keycode==KEY_ESCAPE: menu.book.inspect(false)
 				else: menu.book.preview(clampi(menu.book.sample+(1 if event.keycode==KEY_RIGHT else -1),0,5))
@@ -581,6 +584,7 @@ func home():
 
 func _physics_process(dt):
 	if menu.visible or closing: return
+	hud.interaction = ""
 	hud.feed.tick(dt)
 	hud.discovery.tick(dt)
 	autosave += dt
@@ -615,7 +619,7 @@ func _physics_process(dt):
 	player.velocity.y -= 18*dt
 	player.move_and_slide()
 	if lodge.inside:
-		hint.text = "E  집 관리와 제작     G  전시 교체     R  마당으로"
+		hint.text = ""
 		pickup_hint()
 		hud.queue_redraw()
 		return
@@ -644,23 +648,24 @@ func _physics_process(dt):
 	var i = nearby()
 	hud.queue_redraw()
 	hint.text = ""
-	if not hud.compact:
-		if player.position.y>=0:
-			hint.text = "WASD 이동   좌클릭 채굴   Tab 가방   K 장비   U 공방   F1 도움말"
-		else:
-			hint.text = "좌클릭 채굴     F 줍기     Tab 가방     R 귀환     F1 조작법"
-			if lodge.made.has(0) or lodge.made.has(1):
-				hint.text = "F 줍기     T 탐지기     Tab 가방     R 귀환     F1 조작법"
-	if player.position.distance_to(lodge.DOOR)<2.4: hint.text = "[E] 내 집  ·  박물관과 제작대"
-	if i>=0: hint.text = "[E]  "+menu.PEOPLE[i]+"와 대화하기   ·   "+SHOPS[i]
-	if workshop.at_crane(): hint.text = "[E]  광물 운송소   ·   창고 관리"
 	var room = expedition.room()
-	if room>=0: hint.text = expedition.NAMES[room] + ("   ·   상자 개봉 완료   /   J 도감" if expedition.opened.has(room) else "   ·   금빛 상자를 찾으세요")
-	if expedition.at_clock(): hint.text = "[E]  멈춘 시계 조사하기"
-	if expedition.nearby()>=0:
-		hint.text = "[E]  "+expedition.deep.prompt(room) if room in [5,6] else "[E]  보물상자 열기"
-	if guide.nearby()>=0: hint.text = "[E]  "+guide.NAMES[guide.nearby()]+"와 대화하기"
+	var resident = guide.nearby()
+	# Use the same priority as E so the prompt always describes the selected action.
+	if player.position.distance_to(lodge.DOOR)<2.4:
+		hud.interaction = "내 집  ·  박물관과 제작대"
+	elif resident>=0:
+		hud.interaction = guide.NAMES[resident]+"와 대화하기"
+	elif expedition.nearby()>=0:
+		hud.interaction = expedition.deep.prompt(room) if room in [5,6] else "보물상자 열기"
+	elif expedition.at_clock():
+		hud.interaction = "멈춘 시계 조사하기"
+	elif workshop.at_crane():
+		hud.interaction = "광물 운송소   ·   창고 관리"
+	elif i>=0:
+		hud.interaction = menu.PEOPLE[i]+"와 대화하기   ·   "+SHOPS[i]
+	elif room>=0:
+		hint.text = expedition.NAMES[room] + ("   ·   상자 개봉 완료   /   J 도감" if expedition.opened.has(room) else "   ·   금빛 상자를 찾으세요")
 	pickup_hint()
-	if pickup_target!=null and i<0 and room<0 and not hint.text.begins_with("[E]"): hint.text = ""
-	if release_to_dig: hint.text = "동굴 발견   ·   채굴을 계속하려면 왼쪽 버튼을 놓고 다시 누르세요"
-	if recall>0: hint.text = "귀환 중   %d%%" % (recall*50)
+	if release_to_dig or recall>0:
+		hud.interaction = ""
+		hint.text = "귀환 중   %d%%" % (recall*50) if recall>0 else "동굴 발견   ·   채굴을 계속하려면 왼쪽 버튼을 놓고 다시 누르세요"
