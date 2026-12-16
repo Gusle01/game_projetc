@@ -14,7 +14,9 @@ func run():
 	game.menu.confirm()
 	assert(game.started and not game.menu.visible)
 	game.menu.show_page(-4)
-	for key in ["fov","mouse","mute"]: game.menu.change(key)
+	game.menu.settings.sliders.fov[0].value = 85
+	game.menu.settings.sliders.sensitivity[0].value = 1.25
+	game.menu.settings.switches.mute.button_pressed = true
 	game.menu.dismiss()
 	game.cash = 220
 	game.menu.show_page(1)

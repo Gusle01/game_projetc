@@ -12,6 +12,7 @@ var game
 var inside = false
 var decor = {}
 var made = {}
+var tracked = -1
 var expanded = {}
 var adopted = false
 var following = false
@@ -66,7 +67,7 @@ func available(cell):
 	return game.terrain.solid(cell) and not buried.has(cell) and not game.terrain.protected_cells.has(cell)
 
 func state():
-	return {"inside":inside,"decor":decor,"made":made,"expanded":expanded,"adopted":adopted,
+	return {"tracked":tracked,"inside":inside,"decor":decor,"made":made,"expanded":expanded,"adopted":adopted,
 		"following":following,"opened":opened,"page":page,"buried":buried}
 
 func restore(data):
@@ -233,15 +234,30 @@ func furnish(i):
 	furniture[i].visible = decor[i]
 	finish(DECOR[i]+(" 배치 완료" if decor[i] else " 보관 완료"))
 
+func required(kind):
+	return 0 if tracked<0 else RECIPES[tracked].get(kind,0)
+
+func materials(i):
+	var parts = []
+	for k in RECIPES[i]:
+		var need = RECIPES[i][k]
+		parts.append("%s %d/%d" % [game.LOOT[k],mini(game.bag.count(k),need),need])
+	return "   ·   ".join(parts)
+
+func ready_to_craft(i):
+	for k in RECIPES[i]:
+		if game.bag.count(k)<RECIPES[i][k]: return false
+	return true
+
 func craft(i):
 	if made.has(i): return
-	for kind in RECIPES[i]:
-		if game.bag.count(kind)<RECIPES[i][kind]:
-			game.message("가방에 재료가 부족해요")
-			return
+	if not ready_to_craft(i):
+		game.message("가방에 재료가 부족해요")
+		return
 	for kind in RECIPES[i]:
 		for n in RECIPES[i][kind]: game.bag.erase(kind)
 	made[i] = true
+	if tracked==i: tracked = -1
 	finish(GOODS[i]+" 제작 완료")
 
 func expand(i):

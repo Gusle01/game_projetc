@@ -1,12 +1,15 @@
 extends Control
 
 var game
+var feed = preload("res://loot_feed.gd").new()
+var compact = false
 var font = ThemeDB.fallback_font
 var panel = StyleBoxFlat.new()
 var keycap = StyleBoxFlat.new()
 
 func _ready():
 	game = get_parent()
+	add_child(feed)
 	keycap.bg_color = Color("ffce69")
 	keycap.set_corner_radius_all(6)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -56,7 +59,13 @@ func _draw():
 	caption(994,102,"판매가  %d원" % game.total(),"b4dfe8",17)
 	var minutes = int(game.day_time*1440)%1440
 	caption(1177,102,"%02d:%02d" % [minutes/60,minutes%60],"fff0ca",17)
+	if not compact and not game.lodge.inside and game.player.position.y<0 and game.expedition.room()<0:
+		depth_meter()
 	draw_reticle()
+	if game.recall>0:
+		var progress = clampf(game.recall/2,0,1)
+		draw_arc(Vector2(640,360),30,0,TAU,64,Color("102b36cc"),7,true)
+		draw_arc(Vector2(640,360),30,-PI/2,TAU*progress-PI/2,64,Color("74ffdb"),5,true)
 	if game.lodge.scan_left>0:
 		var target = game.lodge.marker
 		var screen = game.camera.unproject_position(target)
@@ -108,3 +117,22 @@ func draw_reticle():
 		draw_style_box(keycap,Rect2(x,top+9,cap_width,28))
 		draw_string(font,Vector2(x,top+29),key,HORIZONTAL_ALIGNMENT_CENTER,cap_width,17,ink)
 	caption(x+cap_width+7,top+30,verb,"ffffff",18)
+
+func depth_meter():
+	var depth = snappedf(clampf(0.5-game.player.position.y,0,game.terrain.LIMIT),0.1)
+	var last = 0
+	var next = game.terrain.LIMIT
+	for mark in [8,26,42,72,126,184,200]:
+		if depth<mark:
+			next = mark
+			break
+		last = mark
+	var fraction = 1.0 if last==next else (depth-last)/(next-last)
+	draw_style_box(panel,Rect2(22,131,284,69))
+	var label = "다음 지점   %dm" % next
+	if depth>=game.terrain.LIMIT: label = "최심부 도착"
+	caption(41,160,label,"ffda88",17)
+	draw_string(font,Vector2(170,160),"최고 %.1fm" % game.progress.record,HORIZONTAL_ALIGNMENT_RIGHT,116,15,Color("b4dfe8"))
+	draw_line(Vector2(44,180),Vector2(284,180),Color("375a60"),5)
+	draw_line(Vector2(44,180),Vector2(44+240*fraction,180),Color("ffcb60"),5)
+	draw_circle(Vector2(44+240*fraction,180),5,Color("ffdf8d"))

@@ -2,6 +2,9 @@ extends Node
 
 const RATE = 22050
 var muted = false
+var music = 100
+var effects = 100
+var base_db = {}
 var players = {}
 var clips = {}
 var beat = 0
@@ -40,7 +43,8 @@ func _ready():
 	for key in clips:
 		var player = AudioStreamPlayer.new()
 		player.stream = clips[key]
-		player.volume_db = -22 if key is int or key in ["bird","drop","cricket"] else -10
+		base_db[key] = -22 if key is int or key in ["bird","drop","cricket"] else -10
+		player.volume_db = base_db[key]
 		add_child(player)
 		players[key] = player
 	var clock = Timer.new()
@@ -49,6 +53,15 @@ func _ready():
 	add_child(clock)
 	clock.start()
 
+func set_mix(music_level,effects_level):
+	music = clampi(roundi(music_level),0,100)
+	effects = clampi(roundi(effects_level),0,100)
+	for key in players: update_level(key)
+
+func update_level(key):
+	var percent = music if key is int else effects
+	players[key].volume_db = base_db[key]+linear_to_db(percent/100.0) if percent>0 else -80.0
+
 func next_beat():
 	const PATTERN = [48,60,67,64,72,0,67,0,57,64,69,72,67,0,64,0,53,60,64,69,67,0,60,0,55,62,67,69,62,0,0,0]
 	var note = PATTERN[beat]
@@ -56,7 +69,7 @@ func next_beat():
 	beat = (beat+1)%PATTERN.size()
 
 func play(key):
-	if not muted and DisplayServer.get_name() != "headless":
+	if not muted and (music if key is int else effects)>0 and DisplayServer.get_name() != "headless":
 		players[key].play()
 
 func toggle():
@@ -107,5 +120,6 @@ func impact(tool_index,y):
 	var surface = "thud" if y>-5 else ("stone" if y>-19 else ("crystal" if y>-48 else "gravel"))
 	for key in [body,surface]:
 		players[key].pitch_scale = randf_range(0.91,1.09)
-		players[key].volume_db = -11 if key==body else -15
+		base_db[key] = -11 if key==body else -15
+		update_level(key)
 		play(key)

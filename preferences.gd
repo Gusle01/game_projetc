@@ -1,0 +1,39 @@
+extends RefCounted
+
+# Title-screen changes must not start an expedition or touch its saved position.
+const PATH = "user://yard_preferences.cfg"
+const DEFAULT_SAVE = "user://yard_v8.save"
+
+static func capture(game):
+	return {
+		"fov":game.camera.fov,"sensitivity":game.sensitivity,
+		"compact":game.hud.compact,"muted":game.sound.muted,
+		"music":game.sound.music,"effects":game.sound.effects,
+		"vsync":game.vsync_enabled
+	}
+
+static func apply(game,data):
+	game.camera.fov = clampf(data.get("fov",75),65,95)
+	game.sensitivity = clampf(data.get("sensitivity",1.0),0.5,2.0)
+	game.hud.compact = data.get("compact",false)
+	game.sound.set_mix(data.get("music",100),data.get("effects",100))
+	if game.sound.muted!=data.get("muted",false): game.sound.toggle()
+	if data.has("vsync"): game.set_vsync(data.vsync)
+
+static func save_local(game,path=PATH):
+	if game.save_path!=DEFAULT_SAVE: return true
+	var config = ConfigFile.new()
+	var data = capture(game)
+	for key in data:
+		config.set_value("settings",key,data[key])
+	return config.save(path)==OK
+
+static func load_local(game,path=PATH):
+	if game.save_path!=DEFAULT_SAVE or not FileAccess.file_exists(path): return
+	var config = ConfigFile.new()
+	if config.load(path)!=OK or not config.has_section("settings"): return
+	var data = capture(game)
+	for key in data:
+		var value = config.get_value("settings",key,data[key])
+		if typeof(value)==typeof(data[key]): data[key] = value
+	apply(game,data)

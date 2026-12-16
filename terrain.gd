@@ -6,7 +6,10 @@ var holes := {}
 const LIMIT = 200
 const HEIGHT = 8
 var sections = {}
-var buckets = {}
+# Edges are keyed by twice their midpoint, so each transition has one integer key.
+var boundaries = {}
+var sums = {}
+var points = {}
 var protected_cells = {}
 var mat = ShaderMaterial.new()
 const TRIS = [[0,1,2],[0,2,3]]
@@ -19,6 +22,7 @@ func solid(p: Vector3i) -> bool:
 	return p.y <= 0 and not holes.has(p)
 
 func excavate(hit: Vector3, radius: float) -> Array[Vector3i]:
+	if boundaries.is_empty(): rebuild()
 	var center = Vector3i(hit.round())
 	var removed: Array[Vector3i] = []
 	var span = floori(radius+0.5)
@@ -30,10 +34,10 @@ func excavate(hit: Vector3, radius: float) -> Array[Vector3i]:
 					continue
 				if Vector3(p).distance_to(hit) <= radius:
 					holes[p] = true
-					index_air(p)
 					removed.append(p)
 	var dirty = {}
 	for p in removed:
+		update_edges(p)
 		for y in range(p.y-2,p.y+3):
 			dirty[section(y)] = true
 	for index in dirty: rebuild_section(index)
@@ -42,45 +46,55 @@ func excavate(hit: Vector3, radius: float) -> Array[Vector3i]:
 func section(y):
 	return maxi(0,floori(-y / float(HEIGHT)))
 
-func index_air(p):
-	var index = section(p.y)
-	if not buckets.has(index): buckets[index] = []
-	buckets[index].append(p)
-
 func rebuild():
-	buckets = {0:[]}
-	for p in holes: index_air(p)
-	for index in buckets: rebuild_section(index)
+	boundaries.clear()
+	sums.clear()
+	points.clear()
+	for x in range(-8,9):
+		for z in range(-8,9):
+			update_edges(Vector3i(x,1,z))
+	for p in holes: update_edges(p)
+	var dirty = sections.duplicate()
+	dirty.merge(boundaries)
+	for index in dirty: rebuild_section(index)
+
+# Only the six edges touching a newly empty sample can change. The four
+# surrounding cells share a vertex average even across section boundaries.
+func update_edges(a: Vector3i):
+	var index = section(a.y)
+	if not boundaries.has(index): boundaries[index] = {}
+	for i in 3:
+		for sign_dir in SIGNS:
+			var b: Vector3i = a+AXES[i]*sign_dir
+			var key = a+b
+			if not solid(b):
+				var other = boundaries.get(section(b.y))
+				if other!=null and other.has(key):
+					update_points(key,other[key],-1)
+					other.erase(key)
+				continue
+			var base = a if sign_dir==1 else b
+			var u: Vector3i = AXES[(i+1)%3]
+			var v: Vector3i = AXES[(i+2)%3]
+			var quad = [base,base-u,base-u-v,base-v]
+			if sign_dir<0: quad.reverse()
+			boundaries[index][key] = quad
+			update_points(key,quad,1)
+
+func update_points(key: Vector3i,quad,delta: int):
+	var mid = Vector3(key)*0.5
+	var contribution = Vector4(mid.x,mid.y,mid.z,1)*delta
+	for cell in quad:
+		var sum: Vector4 = sums.get(cell,Vector4.ZERO)+contribution
+		if sum.w==0:
+			sums.erase(cell)
+			points.erase(cell)
+		else:
+			sums[cell] = sum
+			points[cell] = Vector3(sum.x,sum.y,sum.z)/sum.w
 
 func rebuild_section(index):
-	# Faces belong to the air sample. Include neighboring edges for shared vertices.
-	var air = []
-	for neighbor in range(index-1,index+2):
-		for p in buckets.get(neighbor,[]):
-			if -p.y >= index*HEIGHT-2 and -p.y <= index*HEIGHT+HEIGHT+1:
-				air.append(p)
-	if index == 0:
-		for x in range(-8,9):
-			for z in range(-8,9):
-				air.append(Vector3i(x,1,z))
-	var cells = {}
-	var faces = []
-	for a in air:
-		for i in 3:
-			for sign_dir in SIGNS:
-				var b = a + AXES[i]*sign_dir
-				if not solid(b): continue
-				var base = a if sign_dir == 1 else b
-				var u = AXES[(i+1)%3]
-				var v = AXES[(i+2)%3]
-				var quad = [base,base-u,base-u-v,base-v]
-				if sign_dir < 0: quad.reverse()
-				if section(a.y) == index: faces.append(quad)
-				var mid = (Vector3(a)+Vector3(b))*0.5
-				var contribution = Vector4(mid.x,mid.y,mid.z,1)
-				for c in quad:
-					var sum: Vector4 = cells.get(c,Vector4.ZERO)
-					cells[c] = sum + contribution
+	var faces = boundaries.get(index,{}).values()
 	if not sections.has(index):
 		if faces.is_empty(): return
 		var mesh = MeshInstance3D.new()
@@ -95,10 +109,6 @@ func rebuild_section(index):
 		surface.mesh = null
 		collider.shape = null
 		return
-	var points = {}
-	for c in cells:
-		var s: Vector4 = cells[c]
-		points[c] = Vector3(s.x,s.y,s.z)/s.w
 	var vertices = PackedVector3Array()
 	var normals = PackedVector3Array()
 	var colors = PackedColorArray()
@@ -113,14 +123,7 @@ func rebuild_section(index):
 			var b: Vector3 = points[face[tri[1]]]
 			var c: Vector3 = points[face[tri[2]]]
 			var n = (c-a).cross(b-a).normalized()
-			var color = Color("a66843") if a.y > -5 else Color("695772")
-			if a.y > 0.4 and n.y > 0.85: color = Color("87bc57")
-			if a.y < -11: color = Color("34516a")
-			if a.y < -19: color = Color("20364c")
-			if a.y < -33: color = Color("352743")
-			if a.y < -48: color = Color("634738")
-			if a.y < -99: color = Color("205347")
-			if a.y < -149: color = Color("84523e")
+			var color: Color = strata(a.y,n.y)
 			color = color.lightened(abs(hash(a))%10*0.009)
 			vertices[idx] = a
 			vertices[idx+1] = b
@@ -141,3 +144,14 @@ func rebuild_section(index):
 	shape.set_faces(vertices)
 	shape.backface_collision = true
 	collider.shape = shape
+
+func strata(y: float,ny: float) -> Color:
+	if y>0.4 and ny>0.85: return Color(0x87bc57ff)
+	if y > -5: return Color(0xa66843ff)
+	if y >= -11: return Color(0x695772ff)
+	if y >= -19: return Color(0x34516aff)
+	if y >= -33: return Color(0x20364cff)
+	if y >= -48: return Color(0x352743ff)
+	if y >= -99: return Color(0x634738ff)
+	if y >= -149: return Color(0x205347ff)
+	return Color(0x84523eff)

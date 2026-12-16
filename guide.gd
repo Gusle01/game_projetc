@@ -66,10 +66,21 @@ func toggle():
 func goal():
 	if not enabled: return ""
 	if game.lodge.inside: return "발굴 박물관   ·   E로 제작과 집 꾸미기"
+	if game.orders.active>=0:
+		if game.orders.ready():
+			return "납품 준비 완료   ·   매입소에서 납품 의뢰 열기" if game.nearby()==0 else "납품 준비 완료   ·   R로 매입소에 귀환하세요"
+		if game.bag.size()>=game.capacity: return "가방 가득 참   ·   Tab 가방 정리 또는 R 귀환"
+		return "납품   /   "+game.orders.requirements(game.orders.active)+"   ·   Q 의뢰"
+	if game.lodge.tracked>=0:
+		var index = game.lodge.tracked
+		if game.lodge.ready_to_craft(index):
+			return "%s 재료 준비 완료   ·   집 제작대에서 만들기" % game.lodge.GOODS[index]
+		if game.bag.size()>=game.capacity: return "가방 가득 참   ·   R 귀환 또는 Tab 가방 정리"
+		return game.lodge.GOODS[index]+"   /   "+game.lodge.materials(index)
 	if game.discovered.size()>=3 and not game.lodge.adopted and (game.steel or game.drill):
 		return "상점 맞은편 집에서 두더지 토리 만나기"
 	if not sold and not game.drill and not game.steel:
-		if game.nearby()==0 and not game.bag.is_empty(): return "E로 매입소를 열고 전부 판매하세요"
+		if game.nearby()==0 and not game.bag.is_empty(): return "E로 매입소를 열고 판매하세요" if game.total()>0 else "매입소에서 보관을 해제하면 판매할 수 있어요"
 		if game.bag.is_empty() and game.pickup_target!=null: return ""
 		if game.bag.is_empty() and game.player.position.y<0 and game.nearest_item()!=null: return "파낸 광물을 조준하고 F로 주우세요"
 		if game.bag.is_empty(): return "발밑을 보고 왼쪽 버튼을 눌러 땅을 파세요"

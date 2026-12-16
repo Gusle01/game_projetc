@@ -4,18 +4,18 @@ static func write(game):
 	var path = game.save_path
 	if path.is_empty(): return
 	var data = {
-		"version": 8, "lodge": game.lodge.state(), "sold": game.guide.sold, "guide": game.guide.enabled,
+		"version": 8, "orders": game.orders.state(), "held": game.held, "lodge": game.lodge.state(), "sold": game.guide.sold, "guide": game.guide.enabled,
 		"encounters": game.guide.completed, "levels": game.progress.levels, "events": game.progress.events,
 		"appraisals": game.progress.appraisals, "record": game.progress.record,
 		"day_time": game.day_time, "steel": game.steel, "equipped": game.equipped,
 		"solved": game.solved, "rewarded": game.rewarded,
-		"fov": game.camera.fov, "sensitivity": game.sensitivity, "muted": game.sound.muted,
 		"opened": game.expedition.opened, "visited": game.expedition.visited,
 		"discovered": game.discovered, "seed": game.deposits.world_seed,
 		"drops": game.deposits.snapshot(), "collected": game.deposits.collected, "holes": game.terrain.holes,
 		"position": game.player.position, "yaw": game.player.rotation.y,
 		"pitch": game.camera.rotation.x
 	}
+	data.merge(game.Preferences.capture(game))
 	for key in ["cash","bag","bread","maximum","stamina","drill","capacity","lift","express","deepest","checkpoint","relic"]:
 		data[key] = game.get(key)
 	var file = FileAccess.open(path+".tmp",FileAccess.WRITE)
@@ -58,6 +58,8 @@ static func restore(game):
 	game.progress.events = data.get("events",{})
 	game.progress.appraisals = data.get("appraisals",0)
 	game.lodge.restore(data.get("lodge",{}))
+	game.held = data.get("held",{})
+	game.orders.restore(data.get("orders",{}))
 	game.terrain.holes = data.holes
 	game.expedition.visited = data.get("visited",{})
 	game.expedition.opened = data.get("opened",{})
@@ -76,9 +78,7 @@ static func restore(game):
 	game.steel = data.get("steel",false)
 	game.solved = data.get("solved",false)
 	game.rewarded = data.get("rewarded",false)
-	game.camera.fov = data.get("fov",75)
-	game.sensitivity = data.get("sensitivity",1.0)
-	if data.get("muted",false): game.sound.toggle()
+	game.Preferences.apply(game,data)
 	game.equip(data.get("equipped",2 if game.drill else 0))
 	game.message("이전 탐험을 이어갑니다")
 	return true

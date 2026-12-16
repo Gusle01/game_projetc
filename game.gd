@@ -22,6 +22,8 @@ var hud = preload("res://hud.gd").new()
 var hint = Label.new()
 var notice = Label.new()
 var bag = []
+var held = {}
+var orders = preload("res://orders.gd").new()
 var cash = 0
 var stamina = 100.0
 var maximum = 100
@@ -47,7 +49,12 @@ var cooldown = 0.0
 var timer = 0.0
 var recall = 0.0
 const SaveData = preload("res://save_data.gd")
-var save_path = "user://yard_v8.save"
+const Preferences = preload("res://preferences.gd")
+var save_path = Preferences.DEFAULT_SAVE
+var vsync_enabled = true
+var recall_latched = false
+var closing = false
+var block_mouse = false
 var discovered = {}
 var expedition = preload("res://expedition.gd").new()
 var deposits = preload("res://deposits.gd").new()
@@ -164,7 +171,11 @@ func label(node, pos, size):
 	node.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 func _ready():
+	# Menu input and portraits stay responsive while SceneTree pauses physics.
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	deposits.process_mode = Node.PROCESS_MODE_PAUSABLE
 	get_tree().auto_accept_quit = false
+	orders.game = self
 	add_child(terrain)
 	add_child(deposits)
 	add_child(expedition)
@@ -203,7 +214,10 @@ func _ready():
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	message("첫 목표   ·   발굴한 물건으로 내 장비 마련하기")
 
+	if DisplayServer.get_name()!="headless":
+		vsync_enabled = DisplayServer.window_get_vsync_mode()!=DisplayServer.VSYNC_DISABLED
 	resumed = SaveData.restore(self)
+	Preferences.load_local(self)
 	if not resumed:
 		deposits.generate(randi())
 	progress.setup(self)
@@ -215,8 +229,19 @@ func _ready():
 	started = get_tree().current_scene != self
 	if not started: menu.show_page(-3)
 
+func set_vsync(enabled):
+	vsync_enabled = enabled
+	if DisplayServer.get_name()!="headless":
+		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if enabled else DisplayServer.VSYNC_DISABLED)
+		vsync_enabled = DisplayServer.window_get_vsync_mode()!=DisplayServer.VSYNC_DISABLED
+
 func _notification(what):
-	if what == NOTIFICATION_WM_CLOSE_REQUEST and is_node_ready():
+	if what==NOTIFICATION_APPLICATION_FOCUS_OUT and is_node_ready() and started and not closing and not menu.visible:
+		menu.show_page(-4)
+		return
+	if what == NOTIFICATION_WM_CLOSE_REQUEST and is_node_ready() and not closing:
+		closing = true
+		if menu.visible and (menu.shop==-4 or menu.help_from_settings): Preferences.save_local(self)
 		if started: SaveData.write(self)
 		get_tree().paused = true
 		if not sound.muted: sound.toggle()
@@ -237,9 +262,14 @@ func message(s):
 	timer = 3.5
 
 func _input(event):
+	if closing: return
 	if menu.visible:
 		if event is InputEventKey and event.pressed and not event.echo:
-			if event.keycode in [KEY_ESCAPE,KEY_TAB,KEY_J,KEY_Q]:
+			if event.keycode==KEY_F1 and menu.shop==-4:
+				menu.show_page(menu.HELP)
+			elif event.keycode==KEY_F1 and menu.shop==menu.HELP:
+				menu.dismiss()
+			elif event.keycode in [KEY_ESCAPE,KEY_TAB,KEY_J,KEY_Q]:
 				menu.dismiss()
 			elif event.keycode==KEY_ENTER and get_viewport().gui_get_focus_owner() is Button:
 				return
@@ -253,6 +283,7 @@ func _input(event):
 		return
 	if DisplayServer.get_name() != "headless" and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		if event is InputEventMouseButton and event.pressed:
+			block_mouse = true
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 		return
 	if event is InputEventMouseMotion:
@@ -276,15 +307,20 @@ func _input(event):
 				if lodge.expanded.has(4) and not lodge.inside and player.position.y>=0:
 					express_lift()
 			KEY_R:
-				if lodge.inside: lodge.leave()
+				if lodge.inside:
+					recall_latched = true
+					lodge.leave()
 			KEY_H: guide.toggle()
+			KEY_F1: menu.show_page(menu.HELP)
 			KEY_Q: menu.show_page(-5)
 			KEY_1,KEY_2,KEY_3,KEY_4: equip(event.keycode-KEY_1)
 			KEY_J: menu.show_page(-2)
 			KEY_TAB: menu.show_page(-1)
 			KEY_F: pickup()
 			KEY_B: eat()
-			KEY_M: message("소리 켜짐" if sound.toggle() else "소리 꺼짐")
+			KEY_M:
+				message("소리 켜짐" if sound.toggle() else "소리 꺼짐")
+				if not Preferences.save_local(self): message("소리 설정을 저장하지 못했어요")
 			KEY_F5:
 				if not save_path.is_empty():
 					message("탐험 저장 완료")
@@ -302,7 +338,10 @@ func nearby():
 
 func offer(i):
 	match i:
-		0: return "전부 판매  +%d원" % total()
+		0:
+			var amount = total()
+			if amount==0: return "판매할 물건이 없습니다"
+			return ("보관분 제외 판매" if reserved_count()>0 else "전부 판매")+"  +%d원" % amount
 		1:
 			if not drill: return "전동 드릴  500원"
 			return "모든 장비 구입 완료" if capacity>=20 else "배낭 확장  +10칸   400원"
@@ -311,9 +350,29 @@ func offer(i):
 		4: return "최근 귀환 지점으로 이동" if lift else "승강기 개통  300원"
 	return ""
 
-func total():
+func reserve_limit(kind):
+	return capacity if held.has(kind) else lodge.required(kind)+orders.required(kind)
+
+func reserved(kind):
+	return mini(bag.count(kind),reserve_limit(kind))
+
+func reserved_count():
+	var unique = {}
+	for k in bag: unique[k] = true
+	var count = 0
+	for k in unique: count += reserved(k)
+	return count
+
+# Price and settlement share one partition, including rounding of the shop bonus.
+func total(kept=null):
 	var sum = 0
-	for index in bag: sum += VALUES[index]
+	var used = {}
+	for kind in bag:
+		if used.get(kind,0)<reserve_limit(kind):
+			used[kind] = used.get(kind,0)+1
+			if kept!=null: kept.append(kind)
+		else:
+			sum += VALUES[kind]
 	return sum+floori(sum/10.0) if lodge.expanded.has(0) else sum
 
 func pay(price):
@@ -350,10 +409,15 @@ func trade(i):
 	var before = cash
 	match i:
 		0:
-			message("판매 완료   +%d원" % total())
-			if not bag.is_empty(): guide.sold = true
-			cash += total()
-			bag.clear()
+			var kept = []
+			var amount = total(kept)
+			if amount==0:
+				message("판매할 물건이 없습니다")
+				return
+			guide.sold = true
+			cash += amount
+			bag = kept
+			message("판매 완료   +%d원" % amount + ("   ·   %d개 보관" % kept.size() if not kept.is_empty() else ""))
 		1:
 			if drill and capacity<20 and pay(400):
 				capacity += 10
@@ -444,11 +508,12 @@ func pickup():
 		return
 	var kind = deposits.take(key)
 	bag.append(kind)
+	hud.feed.push(kind,not discovered.has(kind))
 	discovered[kind] = true
 	pickup_target = null
 	sound.play("find")
-	if timer>0 and (notice.text.begins_with("타임캡슐") or notice.text.begins_with("탐험 사건") or notice.text.begins_with("비밀 상자")): return
-	message("[%s] %s 획득   ·   가방 %d / %d" % [Catalog.LABELS[Catalog.TIERS[kind]],LOOT[kind],bag.size(),capacity])
+	if bag.size()==capacity and timer<=0:
+		message("가방이 가득 찼어요   ·   Tab 가방   /   R 귀환")
 
 func pickup_hint():
 	var reach = pickup_range()
@@ -492,7 +557,8 @@ func home():
 	SaveData.write(self)
 
 func _physics_process(dt):
-	if menu.visible: return
+	if menu.visible or closing: return
+	hud.feed.tick(dt)
 	autosave += dt
 	if autosave >= 10:
 		autosave = 0
@@ -534,10 +600,15 @@ func _physics_process(dt):
 		home()
 	expedition.enter(expedition.room())
 	progress.cross(0.5-player.position.y)
-	recall = recall+dt if Input.is_key_pressed(KEY_R) else 0.0
-	if recall >= 2: home()
-	if not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT): release_to_dig = false
-	if cooldown<=0 and not release_to_dig and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+	if not Input.is_key_pressed(KEY_R): recall_latched = false
+	recall = recall+dt if Input.is_key_pressed(KEY_R) and not recall_latched else 0.0
+	if recall >= 2:
+		recall_latched = true
+		home()
+	if not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+		release_to_dig = false
+		block_mouse = false
+	if cooldown<=0 and not block_mouse and not release_to_dig and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
 		var origin = camera.global_position
 		var query = PhysicsRayQueryParameters3D.create(origin,origin-camera.global_basis.z*4,1,[player.get_rid()])
 		var hit = get_world_3d().direct_space_state.intersect_ray(query)
@@ -546,9 +617,14 @@ func _physics_process(dt):
 	elif cooldown<=0: stamina = min(maximum,stamina+dt*1.5)
 	var i = nearby()
 	hud.queue_redraw()
-	hint.text = "WASD 이동   좌클릭 채굴   1–4 장비   Tab 가방   J 도감   R 귀환   Q 의뢰   B 빵   H 안내   Esc 설정"
-	if player.position.y>=0 and lodge.made.is_empty(): hint.text = "WASD 이동   좌클릭 채굴   B 빵   상점 맞은편 집에서 E   Tab 가방   R 귀환   Q 의뢰   Esc 설정"
-	if lodge.made.has(0) or lodge.made.has(1): hint.text = "좌클릭 채굴    T 탐지기    Tab 가방    J 도감    R 귀환    Q 의뢰    B 빵    Esc 설정"
+	hint.text = ""
+	if not hud.compact:
+		if player.position.y>=0:
+			hint.text = "WASD 이동     좌클릭 채굴     Tab 가방     F1 조작법     Esc 설정"
+		else:
+			hint.text = "좌클릭 채굴     F 줍기     Tab 가방     R 귀환     F1 조작법"
+			if lodge.made.has(0) or lodge.made.has(1):
+				hint.text = "F 줍기     T 탐지기     Tab 가방     R 귀환     F1 조작법"
 	if player.position.distance_to(lodge.DOOR)<2.4: hint.text = "[E] 내 집  ·  박물관과 제작대"
 	if i>=0: hint.text = "[E]  "+menu.PEOPLE[i]+"와 대화하기   ·   "+SHOPS[i]
 	var room = expedition.room()
