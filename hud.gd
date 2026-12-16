@@ -1,6 +1,7 @@
 extends Control
 
 var game
+var discovery = preload("res://discovery_card.gd").new()
 var feed = preload("res://loot_feed.gd").new()
 var compact = false
 var font = ThemeDB.fallback_font
@@ -10,6 +11,7 @@ var keycap = StyleBoxFlat.new()
 func _ready():
 	game = get_parent()
 	add_child(feed)
+	add_child(discovery)
 	keycap.bg_color = Color("ffce69")
 	keycap.set_corner_radius_all(6)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -30,7 +32,10 @@ func _draw():
 		var width = font.get_string_size(game.hint.text,HORIZONTAL_ALIGNMENT_LEFT,-1,18).x+44
 		draw_style_box(panel,Rect2(640-width/2,645,width,44))
 	var goal = game.guide.goal()
-	if not goal.is_empty():
+	discovery.position.y = 330 if game.guide.learning() and game.guide.destination()>=0 else 214
+	if game.guide.learning() and not compact:
+		draw_lesson(goal)
+	elif not goal.is_empty():
 		var w = font.get_string_size(goal,HORIZONTAL_ALIGNMENT_LEFT,-1,18).x+56
 		draw_style_box(panel,Rect2(640-w/2,24,w,46))
 		draw_circle(Vector2(658-w/2,47),5,Color("ffc75b"))
@@ -83,6 +88,7 @@ func _draw():
 			screen = center+Vector2(local.x,-local.y).normalized()*780
 			if screen==center: screen.y = 595
 		screen = screen.clamp(Vector2(85,170),Vector2(1195,561))
+		if discovery.visible and screen.x<385 and abs(screen.y+40-discovery.position.y-44)<76: screen.y = discovery.position.y+110
 		if game.lodge.radar=="광맥" and screen.distance_to(center)<68:
 			screen.y = center.y-84
 		if game.pickup_target!=null and Rect2(405,330,470,220).has_point(screen): return
@@ -90,6 +96,34 @@ func _draw():
 		draw_circle(screen,5,Color("fff5b7"))
 		draw_style_box(panel,Rect2(screen.x-72,screen.y+22,144,38))
 		caption(screen.x-53,screen.y+48,"%s  %.1fm" % [game.lodge.radar,target.distance_to(game.player.position)],"ffdf7d",17)
+
+func draw_lesson(goal):
+	var step = game.guide.lesson()
+	draw_style_box(panel,Rect2(356,20,568,94))
+	for i in 4:
+		var x = 381+i*132
+		var active = i==step
+		var tint = Color("ffce69" if active else ("6ae4ba" if i<step else "9ebcc2"))
+		draw_circle(Vector2(x+9,46),10,tint)
+		draw_string(font,Vector2(x-1,51),str(i+1),HORIZONTAL_ALIGNMENT_CENTER,20,14,Color("12313a"))
+		caption(x+27,52,["채굴","줍기","첫 판매","첫 장비"][i],tint,17)
+		if i<3: draw_line(Vector2(x+96,46),Vector2(x+120,46),Color("52777b"),2)
+	draw_string(font,Vector2(366,92),goal,HORIZONTAL_ALIGNMENT_CENTER,548,18,Color("fff6db"))
+	var shop = game.guide.destination()
+	if shop<0 or game.nearby()==shop: return
+	var target = game.shops[shop]+Vector3(0,2,2.6)
+	var local = game.camera.to_local(target)
+	var pos = game.camera.unproject_position(target) if local.z< -0.01 else Vector2(1200 if local.x>=0 else 80,250)
+	var direction = -1 if pos.x<90 else (1 if pos.x>1190 else 0)
+	pos = pos.clamp(Vector2(90,195),Vector2(1190,560))
+	if pos.x<385 and discovery.visible: pos.y = minf(pos.y,277)
+	if pos.x>895 and not feed.entries.is_empty(): pos.y = maxf(pos.y,398)
+	if abs(pos.x-640)<205 and (game.pickup_target!=null or abs(pos.y-360)<65): return
+	draw_style_box(panel,Rect2(pos.x-74,pos.y-19,148,38))
+	draw_string(font,Vector2(pos.x-70,pos.y+6),"%s   %.1fm" % [game.SHOPS[shop],game.player.position.distance_to(target)],HORIZONTAL_ALIGNMENT_CENTER,140,17,Color("ffdd87"))
+	var tip = pos+Vector2(74*direction,0) if direction else pos+Vector2.DOWN*19
+	var out = Vector2.RIGHT*direction if direction else Vector2.DOWN
+	draw_colored_polygon(PackedVector2Array([tip+out.orthogonal()*8,tip-out.orthogonal()*8,tip+out*9]),Color("ffcf68"))
 
 func draw_reticle():
 	var center = Vector2(640,360)

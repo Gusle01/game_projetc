@@ -151,10 +151,9 @@ func unlock():
 	opened[i] = true
 	var kind = game.Catalog.CHESTS[i]
 	game.bag.append(kind)
-	game.discovered[kind] = true
+	game.discover(kind,"sale")
 	chests[i].create_tween().tween_property(chests[i],"rotation:x",-1.9,0.35)
 	game.message("%s 획득!   %s" % [game.LOOT[kind],["‘시계는 3시에 멈췄다.’","‘세 시에 문이 열린다.’","다음 목적지 · 126m 정글","다음 목적지 · 184m 화석 지대","다음 목적지 · 226m 수정 동굴","다음 목적지 · 276m 발전소","다음 목적지 · 336m 지하 호수","강화 성공률 +5%p   ·   다음은 402m","강화 하락 방지   ·   다음은 472m","강화 성공률 +5%p   ·   최종 목표 500m"][i]])
-	game.sound.play("sale")
 	game.SaveData.write(game)
 
 func at_clock():

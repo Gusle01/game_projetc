@@ -64,6 +64,39 @@ func toggle():
 	game.message("목표 안내 켜짐" if enabled else "목표 안내 꺼짐")
 	game.SaveData.write(game)
 
+func learning():
+	return enabled and not (game.steel or game.drill or game.rewarded or game.lodge.inside) and game.forge.target<0 and game.lodge.tracked<0 and game.orders.active<0 and game.expedition.room()<0
+
+func lesson():
+	if sold: return 3
+	if not game.bag.is_empty(): return 2
+	if game.pickup_target!=null or (not game.deposits.loose.is_empty() and game.nearest_item()!=null): return 1
+	return 0
+
+func destination():
+	if game.player.position.y<0: return -1
+	if game.cash>=220 and sold: return 1
+	if not game.bag.is_empty() and game.total()>0: return 0
+	return -1
+
+func first_steps():
+	var shop = game.nearby()
+	var value = game.total()
+	if not game.bag.is_empty() and value==0: return "Tab에서 보관을 해제하면 판매할 수 있어요"
+	if sold and game.cash>=220:
+		if shop==1 and game.cash<500: return "E로 철물점을 열고 강철 삽 220원 버튼을 누르세요"
+		return "철물점에서 E   ·   강철 삽 220원 또는 드릴 500원" if game.player.position.y>=0 else "R을 2초 눌러 귀환한 뒤 철물점으로 가세요"
+	if not game.bag.is_empty():
+		if shop==0: return "매입소에서 E로 대화하고 한 번 더 눌러 판매하세요"
+		if game.player.position.y>=0: return "금화 간판의 매입소로 가거나 R을 2초 눌러 귀환하세요"
+		if value+game.cash>=220 or game.bag.size()>=game.capacity: return "R을 2초 눌러 매입소로 귀환하세요"
+		return "강철 삽까지 %d원   ·   더 줍거나 R을 2초 눌러 귀환" % (220-game.cash-value)
+	if game.pickup_target!=null: return "조준한 광물을 F로 주우세요" if game.pickup_in_reach else "광물에 조금 더 가까이 가세요"
+	if not game.deposits.loose.is_empty() and game.nearest_item()!=null: return "떨어진 광물을 조준하고 F로 주우세요"
+	if sold: return "발밑을 파서 강철 삽 구입비 %d원 더 모으세요" % (220-game.cash)
+	if abs(game.player.position.x)>6 or abs(game.player.position.z)>6: return "울타리 안 잔디 마당으로 가세요"
+	return "발밑을 보고 왼쪽 버튼으로 땅을 파세요"
+
 func goal():
 	if not enabled: return ""
 	if game.lodge.inside: return "발굴 박물관   ·   E로 제작과 집 꾸미기"
@@ -85,16 +118,7 @@ func goal():
 		return game.lodge.GOODS[index]+"   /   "+game.lodge.materials(index)
 	if game.discovered.size()>=3 and not game.lodge.adopted and (game.steel or game.drill):
 		return "상점 맞은편 집에서 두더지 토리 만나기"
-	if not sold and not game.drill and not game.steel:
-		if game.nearby()==0 and not game.bag.is_empty(): return "E로 매입소를 열고 판매하세요" if game.total()>0 else "매입소에서 보관을 해제하면 판매할 수 있어요"
-		if game.bag.is_empty() and game.pickup_target!=null: return ""
-		if game.bag.is_empty() and game.player.position.y<0 and game.nearest_item()!=null: return "파낸 광물을 조준하고 F로 주우세요"
-		if game.bag.is_empty(): return "발밑을 보고 왼쪽 버튼을 눌러 땅을 파세요"
-		if game.bag.size()>=game.capacity or game.total()>=500: return "R을 2초 눌러 판매하러 돌아가세요"
-		return "첫 가방 채우기   %d / %d   ·   Tab으로 확인" % [game.bag.size(),game.capacity]
-	if not game.drill and not game.steel:
-		if game.cash>=220: return "철물점에서 E   ·   강철 삽 220원 또는 드릴 500원"
-		return "다시 채굴해서 강철 삽 구입비 %d원 모으기" % (220-game.cash)
+	if learning(): return first_steps()
 	var region = game.expedition.room()-2
 	if region>=0 and region<actors.size() and not completed.has(region):
 		if not game.discovered.has(26+region): return "금빛 상자를 열고 "+NAMES[region]+" 만나기"

@@ -6,7 +6,9 @@ var speech = Label.new()
 var more = Button.new()
 var portrait = SubViewport.new()
 var actor
+var game
 var current = -1
+const ACCENTS = ["ffc764","73dfce","ff9f93","d4b0ff","96caff","ffbc72","93e995","ffc580"]
 
 func _ready():
 	custom_minimum_size = Vector2(380,458)
@@ -54,16 +56,28 @@ func _ready():
 func present(id,who,words):
 	show()
 	speaker.text = who
-	speech.text = format_line(words)
 	more.visible = id<5
 	more.text = "다른 이야기 듣기"
 	custom_minimum_size.y = 458 if more.visible else 395
-	if current==id: return
-	current = id
-	if actor: actor.queue_free()
-	actor = preload("res://character.gd").new()
-	portrait.add_child(actor)
-	actor.build(id)
+	if current!=id:
+		current = id
+		if actor: actor.queue_free()
+		actor = preload("res://character.gd").new()
+		portrait.add_child(actor)
+		actor.build(id)
+		speaker.add_theme_stylebox_override("normal",box(ACCENTS[id],20))
+		queue_redraw()
+	say(words)
+
+func say(words):
+	speech.text = format_line(words)
+	actor.quiet = game.tool.reduced
+	actor.speaking = 0 if actor.quiet else minf(2.8,words.length()*0.06)
+	if actor.quiet:
+		actor.head.rotation = Vector3.ZERO
+		actor.mouth.scale.y = 0.038
+		actor.arms[1].rotation.z = 0.18
+		for eye in actor.eyes: eye.scale.y = 1.0
 
 func format_line(words):
 	# Keep Korean particles attached to the word before them.
@@ -89,7 +103,7 @@ func box(tint,radius):
 func _draw():
 	var bg = box("102f39",26)
 	bg.set_border_width_all(2)
-	bg.border_color = Color("65bbac")
+	bg.border_color = Color(ACCENTS[current]) if current>=0 else Color("65bbac")
 	draw_style_box(bg,Rect2(Vector2.ZERO,size))
 	draw_circle(Vector2(190,123),103,Color("21545a"))
 	draw_circle(Vector2(190,123),85,Color("32736c"))

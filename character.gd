@@ -8,6 +8,9 @@ var eyes = []
 var arms = []
 var age = 0.0
 var phase = 0.0
+var mouth
+var speaking = 0.0
+var quiet = false
 
 static func ball(parent,pos,dims,col):
 	var mesh = SphereMesh.new()
@@ -37,7 +40,7 @@ func build(i):
 	ball(head,Vector3.ZERO,Vector3(0.71,0.66,0.65),skin)
 	ball(head,Vector3(0,0.1,-0.09),Vector3(0.76,0.63,0.61),hair)
 	ball(head,Vector3(0,-0.048,0.323),Vector3(0.09,0.066,0.056),"c47750")
-	ball(head,Vector3(0,-0.131,0.30),Vector3(0.109,0.038,0.029),"7c3740")
+	mouth = ball(head,Vector3(0,-0.131,0.30),Vector3(0.109,0.038,0.029),"7c3740")
 	for side in [-1,1]:
 		ball(self,Vector3(side*0.16,0.39,0),Vector3(0.275,0.73,0.31),"284052")
 		ball(self,Vector3(side*0.17,0.12,0.06),Vector3(0.32,0.25,0.46),"4e3733")
@@ -82,7 +85,12 @@ func _process(dt):
 	if not is_visible_in_tree() or not get_viewport().get_camera_3d(): return
 	var offset = get_viewport().get_camera_3d().global_position-global_position
 	if offset.length_squared()>324: return
+	if quiet: return
 	age += dt
+	speaking = maxf(0,speaking-dt)
+	var talking = minf(1,speaking*5)
+	mouth.scale.y = 0.038+talking*0.044*abs(sin(age*(13+phase*0.5)))
+	head.rotation.x = talking*0.09*sin(age*5+phase)
 	var t = age+phase
 	head.position.y = 1.48+0.013*sin(t*2.4)
 	head.rotation.y = clampf(to_local(global_position+offset).x*0.15,-0.48,0.48)

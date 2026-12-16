@@ -1,7 +1,7 @@
 extends CanvasLayer
 
 const PEOPLE = ["로이","단비","소미","진 박사","루카"]
-const TALK = ["보관할 물건을 골라 주세요. 나머지는 제가 살게요.","강철 삽으로 체력을 아끼거나 드릴로 빠르게 파 보세요.","깊이 내려가기 전엔 빵을 챙겨요. B로 먹을 수 있어요.","지하에서 멈춘 시계를 봤다는군요. 조사해 주시겠어요?","지하에서 R로 돌아오면 출발 지점이 기록돼요."]
+const TownLines = preload("res://town_lines.gd")
 var close = Button.new()
 var options = VBoxContainer.new()
 var hour = 12
@@ -107,6 +107,7 @@ func _ready():
 	layout.add_child(plan)
 	plan.setup(self)
 	plan.hide()
+	dialogue.game = game
 	layout.add_child(dialogue)
 	dialogue.hide()
 	dialogue.more.pressed.connect(talk)
@@ -203,10 +204,9 @@ func change(key):
 	refresh()
 
 func talk():
-	var lines = ["상자 속 물건도 팔아도 돼요. 진 박사가 기록을 보관해요.","1부터 4까지 숫자 키로 가진 장비를 바꿔 보세요.","지하에서 2초간 R을 누르면 무료로 회복할 수 있어요.","26m 상자에서 시간을, 42m 상자에서 방향을 확인해요.","급행은 지금까지 귀환한 가장 깊은 지점으로 갑니다."]
-	if shop==0 and not game.guide.sold: lines[0] = "첫 판매 후 오른쪽 철물점에 들러 보세요."
+	if shop<0: return
 	alternate = not alternate
-	dialogue.speech.text = dialogue.format_line(lines[shop] if alternate else greeting)
+	dialogue.say(TownLines.aside(game,shop) if alternate else greeting)
 	dialogue.more.text = "처음 이야기로" if alternate else "다른 이야기 듣기"
 
 func clear_options():
@@ -364,9 +364,7 @@ func refresh():
 	title.text = "탐험 가방"
 	if shop>=0:
 		title.text = game.SHOPS[shop]
-		greeting = TALK[shop]
-		if shop==3 and game.solved:
-			greeting = "태양 드릴로 더 깊이 가 보세요." if game.rewarded else "시계가 움직여요! 약속한 태양 드릴을 드릴게요."
+		greeting = TownLines.greeting(game,shop)
 		dialogue.present(shop,PEOPLE[shop],greeting)
 		if shop==1:
 			rows[1].show()
@@ -377,7 +375,11 @@ func refresh():
 		if shop==4:
 			rows[1].show()
 			rows[1].text = "최근 귀환   %.1fm" % (0.5-game.checkpoint.y) if game.checkpoint!=null else "아직 기록된 지하 지점이 없어요"
-		if shop==1 and not game.steel: choice("강철 삽   ·   220원     /     체력 소모 3",steel)
+		if shop==1 and not game.steel:
+			var shovel = choice("강철 삽   ·   220원     /     체력 소모 3",steel)
+			shovel.disabled = game.cash<220
+			if not game.drill and game.cash>=220:
+				shovel.add_theme_stylebox_override("normal",style("197463"))
 		if shop==3:
 			choice("의뢰 기록 보기",show_page.bind(-5))
 			if game.solved and not game.rewarded: choice("태양 드릴 받기",claim_reward)
@@ -419,7 +421,7 @@ func refresh():
 	if shop==0 and not game.workshop.cargo.is_empty() and not game.bag.has(game.Catalog.SEALED):
 		info.text = "가방과 창고는 따로 판매해요."
 	action.text = "[E]   "+game.offer(shop) if shop>=0 else "빵 먹기   ·   체력 +60"
-	action.disabled = (shop == 0 and game.total()==0) or (shop==-1 and (game.bread==0 or game.stamina>=game.maximum)) or (shop==1 and game.capacity>=20)
+	action.disabled = (shop == 0 and game.total()==0) or (shop==-1 and (game.bread==0 or game.stamina>=game.maximum)) or (shop==1 and (game.capacity>=20 or (not game.drill and game.cash<500)))
 
 func confirm():
 	if not action.visible or action.disabled: return
@@ -616,7 +618,7 @@ func order_board():
 			choice(text,accept_order.bind(id))
 		return
 	var id = o.active
-	dialogue.speech.text = dialogue.format_line(o.JOBS[id][2])
+	dialogue.say(o.JOBS[id][2])
 	title.text = o.JOBS[id][0]
 	var index = 0
 	for k in o.JOBS[id][1]:

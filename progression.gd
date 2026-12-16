@@ -45,9 +45,8 @@ func appraise():
 	var kind = 32 if roll < 0.05+0.02*levels[3] else (31 if roll < 0.35+0.05*levels[3] else 30)
 	appraisals += 1
 	game.bag[slot] = kind
-	game.discovered[kind] = true
+	game.discover(kind,"sale")
 	game.message("감정 완료   ·   %s %s   %d원" % [game.Catalog.LABELS[game.Catalog.TIERS[kind]],game.LOOT[kind],game.VALUES[kind]])
-	game.sound.play("sale")
 	game.SaveData.write(game)
 
 const DEPTHS = [52,61,82,94,105,115,138,151,163,194]

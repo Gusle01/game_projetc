@@ -53,6 +53,9 @@ func build(environment, sunlight):
 		game.box(self,p+Vector3(0,3.91,0),Vector3(4,0.17,0.26),"713e34")
 		roof(i,p)
 	meadow()
+	var life = preload("res://village_life.gd").new()
+	add_child(life)
+	life.build(self)
 	for side in [-1,1]:
 		game.box(self,Vector3(0,4.2,11+side*1.48),Vector3(8,0.28,3.66),"ae4633").rotate_x(side*0.42)
 		game.box(self,Vector3(side*3.34,2,8.42),Vector3(0.31,3.2,0.34),"7e4934")

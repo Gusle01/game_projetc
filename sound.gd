@@ -8,6 +8,22 @@ var base_db = {}
 var players = {}
 var clips = {}
 var beat = 0
+var region = 0
+var clock = Timer.new()
+# A shared pulse index keeps the phrase moving across layer changes.
+const MUSIC = [
+	[48,60,67,64,72,0,67,0,57,64,69,72,67,0,64,0,53,60,64,69,67,0,60,0,55,62,67,69,62,0,0,0],
+	[57,0,64,0,60,0,0,0,53,60,0,64,0,0,62,0],
+	[48,0,60,0,0,55,0,0,48,0,0,62,0,60,0,0],
+	[53,60,0,69,0,67,64,0,57,0,64,72,69,0,0,0],
+	[55,0,62,0,0,57,0,0,53,60,0,0,55,0,0,0],
+	[60,0,67,0,72,0,0,64,0,69,0,0,67,0,0,0],
+	[48,0,55,48,0,0,60,0,53,0,60,0,48,0,0,0],
+	[53,0,60,64,0,0,72,0,57,0,64,0,69,0,67,0]
+]
+const TEMPO = [0.50,0.62,0.54,0.43,0.71,0.58,0.41,0.63]
+const PITCH = [1.0,0.89,0.75,1.0,0.75,1.12,0.67,0.94]
+const AMBIENT = ["bird","drop","metal","cricket","wind","ripple","ember","bells"]
 
 func tone(hz, duration, rough=false):
 	var sample = AudioStreamWAV.new()
@@ -64,15 +80,17 @@ func _ready():
 	clips.forged = chime([523,659,784,1047])
 	clips.steady = chime([440,440])
 	clips.lower = chime([392,330,262])
-	for key in ["bird","drop","cricket"]: clips[key] = call_sample(key)
+	clips.rare = chime([659,988])
+	clips.hero = chime([587,740,880])
+	clips.legend = chime([523,659,784,1047,1319])
+	for key in AMBIENT: clips[key] = call_sample(key)
 	for key in clips:
 		var player = AudioStreamPlayer.new()
 		player.stream = clips[key]
-		base_db[key] = -22 if key is int or key in ["bird","drop","cricket"] else -10
+		base_db[key] = -22 if key is int or key in AMBIENT else -10
 		player.volume_db = base_db[key]
 		add_child(player)
 		players[key] = player
-	var clock = Timer.new()
 	clock.wait_time = 0.5
 	clock.timeout.connect(next_beat)
 	add_child(clock)
@@ -87,11 +105,22 @@ func update_level(key):
 	var percent = music if key is int else effects
 	players[key].volume_db = base_db[key]+linear_to_db(percent/100.0) if percent>0 else -80.0
 
+func layer(depth):
+	var zone = 0
+	for boundary in [2,49,100,150,201,370,440]:
+		if depth<boundary: break
+		zone += 1
+	if depth>=251 and depth<301: return 6
+	return zone
+
 func next_beat():
-	const PATTERN = [48,60,67,64,72,0,67,0,57,64,69,72,67,0,64,0,53,60,64,69,67,0,60,0,55,62,67,69,62,0,0,0]
-	var note = PATTERN[beat]
-	if note: play(note)
-	beat = (beat+1)%PATTERN.size()
+	var pattern = MUSIC[region]
+	var note = pattern[beat%pattern.size()]
+	if note:
+		players[note].pitch_scale = PITCH[region]
+		play(note)
+	clock.wait_time = TEMPO[region]
+	beat = (beat+1)%32
 
 func play(key):
 	if not muted and (music if key is int else effects)>0 and DisplayServer.get_name() != "headless":
@@ -122,6 +151,23 @@ func call_sample(kind):
 			"cricket":
 				hz = 3450+105*sin(68*t)
 				env = pow(max(0,sin(t*TAU*17)),2)*sin(PI*t)
+			"metal":
+				hz = 280+15*cos(t*35)
+				env = exp(-t*6)*min(1,t*160)
+			"wind":
+				hz = 138+22*sin(t*6)+11*cos(t*3)
+				env = 0.38*sin(t*PI)
+			"ripple":
+				var u = fmod(t,0.2)
+				hz = 410+180*sin(t*11)+900*u
+				env = sin(PI*t)*exp(-u*17)*min(1,u*240)
+			"ember":
+				hz = 78+sin(t*45)*22+cos(t*91)*24
+				env = sin(t*PI)*(0.6+0.22*sin(t*27))
+			"bells":
+				hz = 784 if t<0.35 else 988
+				var u = t if t<0.35 else t-0.35
+				env = min(1,u*130)*exp(-u*7)
 			"drop":
 				var u = fmod(t,0.25)
 				hz = 470+470*(1-exp(-u*40))
@@ -133,10 +179,11 @@ func call_sample(kind):
 
 var next_call = 2.0
 func ambience(dt,depth,daylight):
+	region = layer(depth)
 	next_call -= dt
 	if next_call>0 or muted: return
 	next_call = randf_range(3.2,7.1)
-	var key = "drop" if depth>2 else ("bird" if daylight>0.5 else "cricket")
+	var key = "cricket" if region==0 and daylight<=0.5 else AMBIENT[region]
 	players[key].pitch_scale = randf_range(0.87,1.1)
 	play(key)
 

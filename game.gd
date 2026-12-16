@@ -219,7 +219,6 @@ func _ready():
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	notice.modulate = Color("ffdf88")
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	message("첫 목표   ·   발굴한 물건으로 내 장비 마련하기")
 
 	if DisplayServer.get_name()!="headless":
 		vsync_enabled = DisplayServer.window_get_vsync_mode()!=DisplayServer.VSYNC_DISABLED
@@ -523,6 +522,15 @@ func pickup_range():
 func nearest_item():
 	return deposits.closest(player.position,pickup_range())
 
+func discover(kind,standard="find"):
+	var first = not discovered.has(kind)
+	discovered[kind] = true
+	var tier = Catalog.TIERS[kind]
+	if first and tier>0:
+		hud.discovery.present(kind,tool.reduced)
+		sound.play(["","rare","hero","legend"][tier])
+	else: sound.play(standard)
+
 func pickup():
 	pickup_hint()
 	if pickup_target!=null and not pickup_in_reach:
@@ -537,10 +545,10 @@ func pickup():
 		return
 	var kind = deposits.take(key)
 	bag.append(kind)
-	hud.feed.push(kind,not discovered.has(kind))
-	discovered[kind] = true
+	if discovered.has(kind) or Catalog.TIERS[kind]==0 or hud.discovery.outranks(kind):
+		hud.feed.push(kind,not discovered.has(kind))
+	discover(kind)
 	pickup_target = null
-	sound.play("find")
 	if bag.size()==capacity and workshop.automatic: workshop.send()
 	if bag.size()==capacity and timer<=0:
 		message("가방이 가득 찼어요   ·   Tab 가방   /   R 귀환")
@@ -593,6 +601,7 @@ func home():
 func _physics_process(dt):
 	if menu.visible or closing: return
 	hud.feed.tick(dt)
+	hud.discovery.tick(dt)
 	autosave += dt
 	if autosave >= 10:
 		autosave = 0
