@@ -1,7 +1,7 @@
 extends CanvasLayer
 
 const PEOPLE = ["로이","단비","소미","진 박사","루카"]
-const TALK = ["발굴한 물건을 모두 살게요. 도감 기록은 남아요.","강철 삽으로 체력을 아끼거나 드릴로 빠르게 파 보세요.","깊이 내려가기 전엔 빵을 챙겨요. F로 먹을 수 있어요.","지하에서 멈춘 시계를 봤다는군요. 조사해 주시겠어요?","지하에서 R로 돌아오면 출발 지점이 기록돼요."]
+const TALK = ["발굴한 물건을 모두 살게요. 도감 기록은 남아요.","강철 삽으로 체력을 아끼거나 드릴로 빠르게 파 보세요.","깊이 내려가기 전엔 빵을 챙겨요. B로 먹을 수 있어요.","지하에서 멈춘 시계를 봤다는군요. 조사해 주시겠어요?","지하에서 R로 돌아오면 출발 지점이 기록돼요."]
 var close = Button.new()
 var options = VBoxContainer.new()
 var hour = 12
@@ -126,10 +126,10 @@ func discard_one():
 	var kind = cheapest()
 	if kind<0: return
 	game.bag.erase(kind)
-	game.pickup_timer = 3.0
+	game.deposits.drop(kind,game.player.position+Vector3.UP*0.88)
 	game.SaveData.write(game)
 	refresh()
-	info.text = "%s 1개를 버렸습니다" % game.LOOT[kind]
+	info.text = "%s 1개를 내려놓았습니다" % game.LOOT[kind]
 
 func cheapest():
 	var best = -1
@@ -256,7 +256,7 @@ func refresh():
 		return
 	var kind = cheapest()
 	discard.visible = shop==-1 and kind>=0
-	if discard.visible: discard.text = "%s 1개 버리기  (-%d원)" % [game.LOOT[kind],game.VALUES[kind]]
+	if discard.visible: discard.text = "%s 1개 내려놓기  ·  F로 다시 줍기" % game.LOOT[kind]
 	action.visible = shop!=-2
 	express.visible = shop==4 and game.lift
 	if shop==-2:
@@ -430,7 +430,7 @@ func house_page():
 				var parts = []
 				for k in h.RECIPES[i]:
 					parts.append("%s %d/%d" % [game.LOOT[k],game.bag.count(k),h.RECIPES[i][k]])
-				var detail = ["금속 9m","비밀 상자 18m","자동 수집 +0.7m"][i]
+				var detail = ["금속 9m","비밀 상자 18m","줍기 거리 +0.7m"][i]
 				var text = "완성" if h.made.has(i) else "  ".join(parts)
 				choice("%s (%s)   ·   %s" % [h.GOODS[i],detail,text],house_do.bind(h.craft.bind(i))).disabled = h.made.has(i)
 		-11:

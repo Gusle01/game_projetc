@@ -23,11 +23,10 @@ func run():
 		root.add_child(d)
 		d.generate(seed_id)
 		var bag = []
-		var holes = {}
 		for n in samples.size():
-			for cell in samples[n]: holes[cell] = true
 			d.reveal(samples[n])
-			d.gather(Vector3(0,-n-0.5,4),holes,bag,10)
+			var key = d.closest(Vector3(0,-n-0.5,4),1.65)
+			if key!=null: bag.append(d.take(key))
 			if bag.size()==10: break
 		assert(bag.size()==10)
 		var price = 0

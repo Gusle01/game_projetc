@@ -3,7 +3,9 @@ extends Node3D
 const COLORS = preload("res://catalog.gd").COLORS
 var ores := {}
 var visible_ores := {}
-var bands := {}
+# A mined piece retains its source cell even after falling. Inventory drops use integer IDs.
+var loose := {}
+var next_id = 1
 var collected := {}
 var world_seed: int
 
@@ -42,34 +44,76 @@ func reveal(removed,flash=false):
 		for offset in [Vector3i.ZERO,Vector3i.DOWN,Vector3i.UP,Vector3i.RIGHT,Vector3i.LEFT,Vector3i.FORWARD,Vector3i.BACK]:
 			var p = cell + offset
 			if not ores.has(p) or collected.has(p): continue
-			if not visible_ores.has(p):
+			if loose.has(p): continue
+			if offset == Vector3i.ZERO:
+				var obj = visible_ores.get(p)
+				if obj:
+					remove_child(obj)
+					visible_ores.erase(p)
+				else:
+					obj = model(ores[p])
+				release(p,ores[p],obj,Vector3(p))
+				if flash: sparkle(Vector3(p))
+			elif not visible_ores.has(p):
 				var obj = model(ores[p])
 				add_child(obj)
 				visible_ores[p] = obj
-				var band = floori(p.y/8.0)
-				if not bands.has(band): bands[band] = {}
-				bands[band][p] = true
 				obj.position = Vector3(p) - Vector3(offset)*0.37
 				if flash: sparkle(obj.position - Vector3(offset)*0.17)
-			if offset == Vector3i.ZERO:
-				visible_ores[p].position = Vector3(p)
+	# Rebuilding a chunk can remove the resting surface of a sleeping body.
+	if not removed.is_empty():
+		for body in loose.values():
+			if body.sleeping and body.position.distance_squared_to(Vector3(removed[0]))<49:
+				body.sleeping = false
 
-func gather(feet: Vector3, holes: Dictionary, bag: Array, capacity: int, reach=1.65):
-	var found = []
-	if bag.size()>=capacity: return found
-	var candidates = []
-	for band in range(floori((feet.y+0.6-reach)/8),floori((feet.y+0.6+reach)/8)+1):
-		candidates.append_array(bands.get(band,{}).keys())
-	for p in candidates:
-		if bag.size() >= capacity: break
-		if not holes.has(p) or Vector3(p).distance_to(feet+Vector3.UP*0.6)>reach: continue
-		bag.append(ores[p])
-		found.append(ores[p])
-		collected[p] = true
-		visible_ores[p].queue_free()
-		visible_ores.erase(p)
-		bands[floori(p.y/8.0)].erase(p)
-	return found
+func release(key,kind,obj,pos):
+	var body = preload("res://dropped_item.gd").new()
+	body.setup(kind,obj,pos)
+	loose[key] = body
+	add_child(body)
+	return body
+
+func drop(kind,pos):
+	var body = release(next_id,kind,model(kind),pos)
+	next_id += 1
+	return body
+
+func snapshot():
+	var result = {}
+	for key in loose: result[key] = loose[key].state()
+	return result
+
+func restore_drops(saved):
+	for key in saved:
+		var data = saved[key]
+		if key is int: next_id = maxi(next_id,key+1)
+		elif not ores.has(key) or collected.has(key): continue
+		var body = release(key,data[0],model(data[0]),data[1].origin)
+		body.restore(data)
+
+func location(cell):
+	return loose[cell].position if loose.has(cell) else Vector3(cell)
+
+func closest(feet,reach):
+	var origin = feet+Vector3.UP*0.6
+	var best = reach*reach
+	var target = null
+	for key in loose:
+		var pos = loose[key].position
+		var distance = pos.distance_squared_to(origin)
+		if distance>best: continue
+		var ray = PhysicsRayQueryParameters3D.create(origin,pos,1)
+		if not get_world_3d().direct_space_state.intersect_ray(ray).is_empty(): continue
+		best = distance
+		target = key
+	return target
+
+func take(key):
+	var body = loose[key]
+	if key is Vector3i: collected[key] = true
+	loose.erase(key)
+	body.queue_free()
+	return body.kind
 
 func model(kind):
 	var obj = MeshInstance3D.new()
@@ -211,18 +255,13 @@ func _process(dt):
 
 # Reuse two lights regardless of the number of uncovered crystals.
 func illuminate(eye):
-	var band = floori(eye.y/8)
 	var nearest = []
-	for b in range(band-1,band+2):
-		for p in bands.get(b,{}):
-			if ores[p] not in LUMINOUS: continue
-			var d = eye.distance_squared_to(visible_ores[p].position)
-			if d>25: continue
-			if nearest.is_empty() or d<nearest[0][0]:
-				nearest.push_front([d,p])
-			elif nearest.size()<2 or d<nearest[1][0]:
-				nearest.insert(1,[d,p])
-			if nearest.size()>2: nearest.pop_back()
+	for cell in visible_ores:
+		var pos = visible_ores[cell].position
+		consider(nearest,eye,ores[cell],pos,pos+(pos-Vector3(cell))*0.82)
+	for key in loose:
+		var item = loose[key]
+		consider(nearest,eye,item.kind,item.position,item.position)
 	for i in 2:
 		if i>=nearest.size():
 			if i<pool.size(): pool[i].hide()
@@ -233,11 +272,19 @@ func illuminate(eye):
 			lamp.omni_range = 1.65
 			lamp.light_energy = 0.85
 			pool.append(lamp)
-		var p = nearest[i][1]
-		var pos = visible_ores[p].position
-		pool[i].position = pos+(pos-Vector3(p))*0.82
-		pool[i].light_color = Color(COLORS[ores[p]])
+		pool[i].position = nearest[i][1]
+		pool[i].light_color = Color(COLORS[nearest[i][2]])
 		pool[i].show()
+
+func consider(nearest,eye,kind,pos,light_pos):
+	if kind not in LUMINOUS: return
+	var d = eye.distance_squared_to(pos)
+	if d>25: return
+	if nearest.is_empty() or d<nearest[0][0]:
+		nearest.push_front([d,light_pos,kind])
+	elif nearest.size()<2 or d<nearest[1][0]:
+		nearest.insert(1,[d,light_pos,kind])
+	if nearest.size()>2: nearest.pop_back()
 
 func crystal(kind):
 	var sides = 4 if kind==13 else (5 if kind==5 else 6)

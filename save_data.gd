@@ -12,7 +12,7 @@ static func write(game):
 		"fov": game.camera.fov, "sensitivity": game.sensitivity, "muted": game.sound.muted,
 		"opened": game.expedition.opened, "visited": game.expedition.visited,
 		"discovered": game.discovered, "seed": game.deposits.world_seed,
-		"collected": game.deposits.collected, "holes": game.terrain.holes,
+		"drops": game.deposits.snapshot(), "collected": game.deposits.collected, "holes": game.terrain.holes,
 		"position": game.player.position, "yaw": game.player.rotation.y,
 		"pitch": game.camera.rotation.x
 	}
@@ -64,6 +64,7 @@ static func restore(game):
 	game.discovered = data.get("discovered",{})
 	game.deposits.generate(data.seed)
 	game.deposits.collected = data.collected
+	game.deposits.restore_drops(data.get("drops",{}))
 	for cell in data.collected:
 		if game.deposits.ores.has(cell):
 			game.discovered[game.deposits.ores[cell]] = true

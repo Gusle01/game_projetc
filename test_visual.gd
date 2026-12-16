@@ -43,11 +43,11 @@ func run():
 	var cells = [Vector3i.ZERO,Vector3i.RIGHT,Vector3i.RIGHT*2]
 	for cell in cells: d.ores[cell] = [2,5,13][cell.x]
 	d.reveal(cells)
-	assert(d.visible_ores[cells[0]].mesh is ArrayMesh)
-	assert(d.visible_ores[cells[0]].get_child_count()==2)
+	assert(d.loose[cells[0]].get_child(1).mesh is ArrayMesh)
+	assert(d.loose[cells[0]].get_child(1).get_child_count()==2)
 	d.illuminate(Vector3.ZERO)
 	assert(d.pool.size()==2 and d.pool[1].position==Vector3.RIGHT)
-	d.gather(Vector3.ZERO,{cells[0]:true},[],1)
+	d.take(cells[0])
 	d.illuminate(Vector3.ZERO)
 	assert(d.pool[0].position==Vector3.RIGHT)
 	d.illuminate(Vector3.UP*20)

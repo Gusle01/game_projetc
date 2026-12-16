@@ -37,6 +37,7 @@ func run():
 		game.dig(hit.position-hit.normal*0.35)
 		steps += 1
 		for tick in 70: await physics_frame
+		game.pickup()
 		assert(game.player.is_on_floor())
 		var i = game.expedition.room()
 		if i<0 or game.expedition.opened.has(i): continue

@@ -24,6 +24,7 @@ var pet = Node3D.new()
 var furniture = []
 var age = 0.0
 var marker = Vector3.ZERO
+var marker_cell = Vector3i.ZERO
 var radar = ""
 var scan_left = 0.0
 
@@ -311,7 +312,7 @@ func befriend():
 		adopted = true
 	following = not following
 	place_pet(0)
-	finish("토리 동행 · 자동 수집 거리 +1m" if following else "토리가 집에서 쉬고 있어요")
+	finish("토리 동행 · 줍기 거리 +1m" if following else "토리가 집에서 쉬고 있어요")
 
 func place_pet(dt):
 	pet.visible = inside or following
@@ -395,10 +396,12 @@ func scan():
 	var targets = buried if radar=="보물" else game.deposits.ores
 	for cell in targets:
 		if radar=="금속" and (targets[cell] not in [0,1,3,9,10,11,12] or game.deposits.collected.has(cell)): continue
-		var distance = game.player.position.distance_to(Vector3(cell))
+		var pos = game.deposits.location(cell) if radar=="금속" else Vector3(cell)
+		var distance = game.player.position.distance_to(pos)
 		if distance<best:
 			best = distance
-			marker = Vector3(cell)
+			marker_cell = cell
+			marker = pos
 			scan_left = 10
 	if scan_left>0:
 		game.sound.play("find")
@@ -409,6 +412,7 @@ func step(dt):
 	place_pet(dt)
 	scan_left = maxf(0,scan_left-dt)
 	if scan_left>0:
-		var cell = Vector3i(marker)
+		var cell = marker_cell
+		if radar=="금속": marker = game.deposits.location(cell)
 		if inside or (radar=="보물" and not buried.has(cell)) or (radar=="금속" and game.deposits.collected.has(cell)):
 			scan_left = 0

@@ -16,6 +16,7 @@ func run():
 		assert(hit and hit.collider == game.terrain)
 		game.dig(hit.position-hit.normal*0.35)
 		for tick in 32: await physics_frame
+		game.pickup()
 		print("depth ",game.player.position.y)
 	assert(game.player.position.y < -8 and game.relic)
 	assert(game.bag.size()==10)
