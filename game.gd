@@ -6,6 +6,7 @@ const COLORS = ["e78735","347482","cc5255","7563aa","39445a"]
 const Catalog = preload("res://catalog.gd")
 const LOOT = Catalog.NAMES
 const VALUES = Catalog.VALUES
+var lodge = preload("res://homestead.gd").new()
 var guide = preload("res://guide.gd").new()
 var progress = preload("res://progression.gd").new()
 var terrain = preload("res://terrain.gd").new()
@@ -47,7 +48,7 @@ var cooldown = 0.0
 var timer = 0.0
 var recall = 0.0
 const SaveData = preload("res://save_data.gd")
-var save_path = "user://yard_v7.save"
+var save_path = "user://yard_v8.save"
 var discovered = {}
 var expedition = preload("res://expedition.gd").new()
 var deposits = preload("res://deposits.gd").new()
@@ -183,6 +184,7 @@ func _ready():
 	add_child(sound)
 	add_child(menu)
 	add_child(guide)
+	add_child(lodge)
 	yard()
 	add_child(player)
 	var col = CollisionShape3D.new()
@@ -221,6 +223,8 @@ func _ready():
 	progress.setup(self)
 	expedition.generate()
 	guide.setup()
+	lodge.setup(self)
+	tool.visible = not lodge.inside
 	village.update(day_time)
 	started = get_tree().current_scene != self
 	if not started: menu.show_page(-3)
@@ -269,10 +273,22 @@ func _input(event):
 	if event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
 			KEY_E:
-				if guide.nearby()>=0: menu.show_page(-8)
+				if lodge.inside: menu.show_page(-9)
+				elif player.position.distance_to(lodge.DOOR)<2.4: lodge.enter()
+				elif guide.nearby()>=0: menu.show_page(-8)
 				elif expedition.nearby()>=0: expedition.unlock()
 				elif expedition.at_clock(): menu.show_page(-6)
 				elif nearby()>=0: menu.show_page(nearby())
+			KEY_G:
+				if lodge.inside:
+					lodge.page = (lodge.page+1)%maxi(1,ceili(discovered.size()/6.0))
+					lodge.refresh_gallery()
+			KEY_T: lodge.scan()
+			KEY_V:
+				if lodge.expanded.has(4) and not lodge.inside and player.position.y>=0:
+					express_lift()
+			KEY_R:
+				if lodge.inside: lodge.leave()
 			KEY_H: guide.toggle()
 			KEY_Q: menu.show_page(-5)
 			KEY_1,KEY_2,KEY_3,KEY_4: equip(event.keycode-KEY_1)
@@ -301,15 +317,15 @@ func offer(i):
 		1:
 			if not drill: return "전동 드릴  500원"
 			return "모든 장비 구입 완료" if capacity>=20 else "배낭 확장  +10칸   400원"
-		2: return "빵 구매  50원  ·  체력 +60"
-		3: return "최대 체력 +20  250원"
+		2: return "빵 2개  50원" if lodge.expanded.has(2) else "빵 구매  50원  ·  체력 +60"
+		3: return "최대 체력 +30  250원" if lodge.expanded.has(3) else "최대 체력 +20  250원"
 		4: return "최근 귀환 지점으로 이동" if lift else "승강기 개통  300원"
 	return ""
 
 func total():
 	var sum = 0
 	for index in bag: sum += VALUES[index]
-	return sum
+	return sum+floori(sum/10.0) if lodge.expanded.has(0) else sum
 
 func pay(price):
 	if cash < price:
@@ -359,13 +375,14 @@ func trade(i):
 				message("전동 드릴 장착!  더 넓고 빠르게 채굴합니다")
 		2:
 			if pay(50):
-				bread += 1
+				bread += 2 if lodge.expanded.has(2) else 1
 				message("빵을 샀어요   ·   F로 먹기")
 		3:
 			if pay(250):
-				maximum += 20
-				stamina += 20
-				message("최대 체력 +20")
+				var amount = 30 if lodge.expanded.has(3) else 20
+				maximum += amount
+				stamina += amount
+				message("최대 체력 +%d" % amount)
 		4:
 			if not lift:
 				if pay(300):
@@ -416,11 +433,11 @@ func debris(hit):
 	particles.restart()
 
 func pickup():
-	var found = deposits.gather(player.position,terrain.holes,bag,capacity,1.65+progress.levels[5]*0.35)
+	var found = deposits.gather(player.position,terrain.holes,bag,capacity,1.65+progress.levels[5]*0.35+(1.0 if lodge.following else 0.0)+(0.7 if lodge.made.has(2) else 0.0))
 	if found.is_empty(): return
 	for kind in found: discovered[kind] = true
 	sound.play("find")
-	if timer>0 and (notice.text.begins_with("타임캡슐") or notice.text.begins_with("탐험 사건")): return
+	if timer>0 and (notice.text.begins_with("타임캡슐") or notice.text.begins_with("탐험 사건") or notice.text.begins_with("비밀 상자")): return
 	var best = found[0]
 	for kind in found:
 		if VALUES[kind]>VALUES[best]: best = kind
@@ -431,19 +448,21 @@ func dig(hit):
 	if removed.is_empty():
 		message("200m 도달!  R로 귀환하세요" if hit.y<=-200 else "채굴 구역 끝입니다")
 		return
-	cooldown = progress.delay(-hit.y)*(2 if stamina<=0 else 1)
+	cooldown = progress.delay(-hit.y)*(0.9 if lodge.expanded.has(1) else 1.0)*(2 if stamina<=0 else 1)
 	stamina = max(0,stamina-COSTS[equipped])
 	swing = 0.24
 	sound.impact(equipped,hit.y)
 	guide.strike()
 	debris(hit)
 	deposits.reveal(removed,true)
-	if bag.size()>=capacity and not (timer>0 and (notice.text.begins_with("타임캡슐") or notice.text.begins_with("탐험 사건"))):
+	if bag.size()>=capacity and not (timer>0 and (notice.text.begins_with("타임캡슐") or notice.text.begins_with("탐험 사건") or notice.text.begins_with("비밀 상자"))):
 		message("가방이 가득 찼어요   ·   남은 광물은 다시 주울 수 있어요")
 	if hit.y <= -8 and not relic:
 		relic = true
 		cash += 300
 		message("타임캡슐 발견!   ‘26m 아래 초록빛을 찾아.’   ·   300원 획득")
+
+	lodge.uncover(removed)
 
 func home():
 	if player.position.y < -0.5:
@@ -465,8 +484,9 @@ func _physics_process(dt):
 	if autosave >= 10:
 		autosave = 0
 		SaveData.write(self)
+	lodge.step(dt)
 	pickup_timer -= dt
-	if pickup_timer<=0:
+	if pickup_timer<=0 and not lodge.inside:
 		pickup_timer = 0.12
 		pickup()
 	lamp.light_energy = 0.36 if expedition.room()>=0 else clamp(-player.position.y*0.35,0,0.86)
@@ -491,6 +511,10 @@ func _physics_process(dt):
 	if player.is_on_floor() and Input.is_key_pressed(KEY_SPACE): player.velocity.y = 6.5
 	player.velocity.y -= 18*dt
 	player.move_and_slide()
+	if lodge.inside:
+		hint.text = "E  집 관리와 제작     G  전시 교체     R  마당으로"
+		hud.queue_redraw()
+		return
 	player.position.x = clamp(player.position.x,-14,14)
 	player.position.z = clamp(player.position.z,-14,14)
 	if player.position.y < -terrain.LIMIT-6:
@@ -511,6 +535,9 @@ func _physics_process(dt):
 	var i = nearby()
 	hud.queue_redraw()
 	hint.text = "WASD 이동   좌클릭 채굴   1–4 장비   Tab 가방   J 도감   R 귀환   Q 의뢰   F 빵   H 안내   Esc 설정"
+	if player.position.y>=0 and lodge.made.is_empty(): hint.text = "WASD 이동   좌클릭 채굴   상점 맞은편 집에서 E   Tab 가방   R 귀환   Q 의뢰   Esc 설정"
+	if lodge.made.has(0) or lodge.made.has(1): hint.text = "좌클릭 채굴    T 탐지기    Tab 가방    J 도감    R 귀환    Q 의뢰    F 빵    Esc 설정"
+	if player.position.distance_to(lodge.DOOR)<2.4: hint.text = "[E] 내 집  ·  박물관과 제작대"
 	if i>=0: hint.text = "[E]  "+SHOPS[i]+"   ·   "+offer(i)
 	var room = expedition.room()
 	if room>=0: hint.text = expedition.NAMES[room] + ("   ·   상자 개봉 완료   /   J 도감" if expedition.opened.has(room) else "   ·   금빛 상자를 찾으세요")

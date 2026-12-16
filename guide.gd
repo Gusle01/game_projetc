@@ -77,6 +77,9 @@ func toggle():
 
 func goal():
 	if not enabled: return ""
+	if game.lodge.inside: return "발굴 박물관   ·   E로 제작과 집 꾸미기"
+	if game.discovered.size()>=3 and not game.lodge.adopted and (game.steel or game.drill):
+		return "상점 맞은편 집에서 두더지 토리 만나기"
 	if not sold and not game.drill and not game.steel:
 		if game.nearby()==0 and not game.bag.is_empty(): return "E로 매입소를 열고 전부 판매하세요"
 		if game.bag.is_empty(): return "발밑을 보고 왼쪽 버튼을 눌러 땅을 파세요"

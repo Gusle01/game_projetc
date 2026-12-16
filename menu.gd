@@ -150,9 +150,12 @@ func refresh():
 	balance.text = ""
 	title.add_theme_color_override("font_color",Color("fff5d6"))
 	title.add_theme_font_size_override("font_size",44 if shop==-3 else 32)
+	if shop<=-9:
+		house_page()
+		return
 	if shop==-3:
 		title.text = "지구 반대편까지"
-		balance.text = "발굴 일지    /    07     ·     지하에서 만난 사람들"
+		balance.text = "발굴 일지    /    08     ·     나의 발굴 박물관"
 		for i in 3:
 			rows[i].show()
 			rows[i].text = ["01     뒷마당에서 보물 찾기","02     채굴한 광물로 장비 강화","03     다섯 동굴을 거쳐 200m 도달"][i]
@@ -333,7 +336,7 @@ func dismiss():
 		return
 	if shop==-4: game.SaveData.write(game)
 	game.dot.show()
-	game.tool.show()
+	game.tool.visible = not game.lodge.inside
 	game.notice.show()
 	game.hint.show()
 	game.hud.show()
@@ -383,3 +386,50 @@ func appraise():
 func help_local(supplies):
 	game.guide.choose(contact,supplies)
 	refresh()
+
+func house_page():
+	var h = game.lodge
+	action.hide()
+	balance.text = "소지금 %d원     ·     비밀 상자 %d / 12" % [game.cash,h.opened.size()]
+	match shop:
+		-9:
+			title.text = "내 집   ·   발굴 박물관"
+			choice("두더지 토리   ·   "+("집에서 쉬기" if h.following else "함께 탐험하기"),house_do.bind(h.befriend))
+			choice("제작대   ·   탐지기와 장갑",show_page.bind(-10))
+			choice("집 꾸미기",show_page.bind(-11))
+			choice("마을 상점 확장",show_page.bind(-12))
+			choice("마당으로 나가기",leave_house)
+			info.text = "발견물 %d / 33종   ·   G로 전시 교체" % game.discovered.size()
+		-10:
+			title.text = "제작대"
+			info.text = "재료는 가방에서 소모돼요. 탐지기는 T로 전환하세요."
+			for i in 3:
+				var parts = []
+				for k in h.RECIPES[i]:
+					parts.append("%s %d/%d" % [game.LOOT[k],game.bag.count(k),h.RECIPES[i][k]])
+				var detail = ["금속 9m","비밀 상자 18m","자동 수집 +0.7m"][i]
+				var text = "완성" if h.made.has(i) else "  ".join(parts)
+				choice("%s (%s)   ·   %s" % [h.GOODS[i],detail,text],house_do.bind(h.craft.bind(i))).disabled = h.made.has(i)
+		-11:
+			title.text = "집 꾸미기"
+			info.text = "한 번 구입하면 무료로 배치하거나 보관할 수 있어요."
+			for i in 3:
+				var text = "%d원" % h.PRICES[i]
+				if h.decor.has(i): text = "보관" if h.decor[i] else "다시 배치"
+				choice(h.DECOR[i]+"   ·   "+text,house_do.bind(h.furnish.bind(i)))
+		-12:
+			title.text = "마을 상점 확장"
+			info.text = "상점에 2층이 생기고 혜택이 영구 적용돼요."
+			for i in 5:
+				var text = "완료" if h.expanded.has(i) else "%d원" % h.EXPENSE[i]
+				choice("%s   ·   %s   ·   %s" % [game.SHOPS[i],h.BONUS[i],text],house_do.bind(h.expand.bind(i))).disabled = h.expanded.has(i)
+	if shop!=-9: choice("집 관리로",show_page.bind(-9))
+
+func house_do(callback):
+	callback.call()
+	refresh()
+	info.text = game.notice.text
+
+func leave_house():
+	game.lodge.leave()
+	dismiss()
