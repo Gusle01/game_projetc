@@ -95,8 +95,11 @@ func decorate(i,base):
 		if game.solved: light_at(base+Vector3.UP,"ffd051",4)
 
 func build_chest(i,base):
+	chests.append(make_chest(self,base,opened.has(i)))
+
+func make_chest(parent,base,is_open):
 	var root = Node3D.new()
-	add_child(root)
+	parent.add_child(root)
 	root.position = base
 	game.box(root,Vector3(0,0.32,0),Vector3(1.48,0.64,0.84),"a0502e")
 	for y in [0.08,0.3,0.56]:
@@ -116,10 +119,10 @@ func build_chest(i,base):
 	latch.material_override.emission = Color("ffc251")*0.65
 	game.box(latch,Vector3(0,0.026,0.05),Vector3(0.087,0.087,0.025),"352430").rotation.z = PI/4
 	game.box(latch,Vector3(0,-0.038,0.05),Vector3(0.044,0.09,0.025),"352430")
-	latch.visible = not opened.has(i)
+	latch.visible = not is_open
 	latch.name = "Lock"
-	if opened.has(i): lid.rotation.x = -1.9
-	chests.append(lid)
+	if is_open: lid.rotation.x = -1.9
+	return lid
 
 func room():
 	var p = Vector3i((game.player.position+Vector3.UP).round())
@@ -161,6 +164,7 @@ func unlock():
 	var kind = game.Catalog.CHESTS[i]
 	game.bag.append(kind)
 	game.discover(kind,"sale")
+	game.trail.record(kind)
 	chests[i].get_node("Lock").hide()
 	if game.tool.reduced: chests[i].rotation.x = -1.9
 	else: chests[i].create_tween().tween_property(chests[i],"rotation:x",-1.9,0.35)

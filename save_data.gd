@@ -4,6 +4,7 @@ static func write(game):
 	var path = game.save_path
 	if path.is_empty(): return
 	var data = {
+		"trail": game.trail.state(),
 		"town": game.town.state(),
 		"engraving": game.engraving.state(),
 		"version": 8, "charges": game.blasting.stock, "sites": game.sites.state(), "forge": game.forge.state(), "workshop": game.workshop.state(), "orders": game.orders.state(), "held": game.held, "lodge": game.lodge.state(), "sold": game.guide.sold, "guide": game.guide.enabled,
@@ -76,6 +77,7 @@ static func restore(game):
 	game.engraving.restore(data.get("engraving",{}))
 	game.forge.restore(data.get("forge",{}))
 	game.workshop.generate(not data.has("workshop"))
+	game.trail.layout(data.get("trail",{}))
 	game.deposits.restore_drops(data.get("drops",{}))
 	for cell in data.collected:
 		if game.deposits.ores.has(cell):

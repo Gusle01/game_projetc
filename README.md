@@ -4,6 +4,18 @@ Steam 출시를 목표로 하는 1인칭 채굴 탐험 게임. 지하 500m까지
 
 ![안전모를 쓴 토리와 시작 화면](docs/screenshots/title.png)
 
+## v0.22 숨은 보물방과 귀환 정산
+
+첫 황금 광맥은 **7~8m** 부근에 있습니다. 깊이에 가까워지면 방향 화살표와 거리가 표시됩니다. **H**로 안내를 다시 켤 수 있습니다. 기둥 사이의 상자에 다가가 **E**로 보너스를 받고, 상자 뒤 벽을 직접 캐세요. 바닥에 떨어진 광물은 **F**로 줍습니다.
+
+| 황금 광맥과 숨은 상자 | 귀환 정산 |
+| --- | --- |
+| ![황금 광맥](docs/screenshots/gold-vault.png) | ![획득 가치와 매입소 예상액](docs/screenshots/trail-report.png) |
+
+- 세계마다 최대 6곳의 보물방이 생깁니다. 기존 기록은 파낸 곳과 겹치는 후보를 건너뜁니다. 방마다 광물 5개가 묻혀 있고, [상자 보너스](docs/screenshots/treasure.png)는 한 번만 지급됩니다.
+- 지하수는 체력을 최대 25 회복합니다. 낙석 경고가 뜨면 2초 안에 경고가 시작된 지점에서 1.6m 이상 벗어나세요. 맞으면 체력이 최대 12 줄어듭니다.
+- **R**을 2초 눌러 귀환하면 정산 화면이 열립니다. **Y**로 탐험 중에는 현재 기록을, 귀환 후에는 직전 기록을 확인합니다. 획득 가치는 직접 주운 광물과 동굴 상자 아이템의 기본가 합계입니다. 보관분과 창고를 제외한 가방 판매 예상액은 별도로 표시합니다. 판매는 매입소에서 직접 결정합니다.
+
 ## v0.21 마을 성장과 자동화
 
 지상에서 **P**를 누르면 [시설 건설 화면](docs/screenshots/build.png)이 열립니다. 집 안에서는 집 관리 메뉴를 이용해도 됩니다. 시설 앞에서는 **E**로 생산과 판매를 확인하세요. 지하에서는 **P**로 진행 상황만 볼 수 있습니다.
@@ -384,7 +396,7 @@ Q로 진 박사의 의뢰와 단서를 확인하세요. 26m와 42m의 상자를 
 
 줍지 않은 광물과 가방에서 내려놓은 물건은 위치와 속도가 함께 저장됩니다. 저장 슬롯은 로컬 1개입니다. Godot 경로는 `user://yard_v8.save`이고 macOS 기본 위치는 `~/Library/Application Support/Godot/app_userdata/지구 반대편까지/yard_v8.save`입니다.
 
-yard_v8.save 파일이 없으면 `yard_v7.save`, `yard_v6.save`, `yard_v5.save`, `yard_v4.save`, `yard_v3.save`, `yard_v2.save` 순으로 기존 기록을 찾습니다. v0.7 이하의 파일은 유지하고, v0.8~v0.21은 같은 파일에 저장합니다. v0.12에서 구입한 기본 개조는 +1로 이어지고 부품과 장착 상태도 유지됩니다. 예전 버전으로 다시 열기 전에는 저장 파일을 백업하세요. 기존 월드에서는 이미 파낸 곳을 피해 최대 세 곳에 새 광맥을 만듭니다. 창고, 개조 상태와 광맥 위치도 저장합니다. 제작 목표, 보관 설정, 진행 중인 납품 의뢰도 함께 저장합니다. 시작 화면의 환경 설정은 별도로 `user://yard_preferences.cfg`에 기록합니다.
+yard_v8.save 파일이 없으면 `yard_v7.save`, `yard_v6.save`, `yard_v5.save`, `yard_v4.save`, `yard_v3.save`, `yard_v2.save` 순으로 기존 기록을 찾습니다. v0.7 이하의 파일은 유지하고, v0.8부터 v0.22까지는 같은 파일에 저장합니다. v0.12에서 구입한 기본 개조는 +1로 이어지고 부품과 장착 상태도 유지됩니다. 예전 버전으로 다시 열기 전에는 저장 파일을 백업하세요. 기존 월드에서는 이미 파낸 곳을 피해 최대 세 곳에 새 광맥을 만듭니다. 창고, 개조 상태와 광맥 위치도 저장합니다. 제작 목표, 보관 설정, 진행 중인 납품 의뢰도 함께 저장합니다. 시작 화면의 환경 설정은 별도로 `user://yard_preferences.cfg`에 기록합니다.
 
 ## 범위와 다음 개발
 
@@ -399,6 +411,7 @@ macOS와 Linux에서는 프로젝트 루트에서 `./run_tests.sh`로 전체 검
 ```sh
 godot --headless --script test.gd --fixed-fps 60 --quit-after 700
 godot --headless --script test_expedition.gd --fixed-fps 60 --quit-after 3600
+godot --headless --script test_trail.gd --fixed-fps 60 --quit-after 200
 godot --headless --script test_town.gd --fixed-fps 60 --quit-after 200
 godot --headless --script test_village.gd --fixed-fps 60 --quit-after 100
 godot --headless --script test_depth.gd --fixed-fps 60 --quit-after 16000

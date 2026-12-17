@@ -162,6 +162,12 @@ func _draw():
 	feed.position.y = 99 if compact else (182 if game.workshop.freight else 131)
 	draw_hints()
 	draw_stats()
+	if game.trail.warning>0:
+		var danger_zone = game.trail.exposed()
+		draw_style_box(panel,Rect2(470,169,340,47))
+		var prompt = "낙석 경고   ·   1.6m 벗어나세요" if danger_zone else "안전 거리 확보"
+		caption(488,199,prompt,"ffad84" if danger_zone else "82f1c6",18)
+		right_label(792,199,"%.1f초" % game.trail.warning,"fff3ce")
 	var e = game.engraving
 	if e.remaining>0:
 		var span = font.get_string_size(e.banner,HORIZONTAL_ALIGNMENT_LEFT,-1,18).x+44

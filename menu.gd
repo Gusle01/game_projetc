@@ -21,6 +21,7 @@ var transition: Tween
 var exit_shade = ColorRect.new()
 var page = 0
 const PAGE_SIZE = 6
+const REPORT = -20
 const TOWN = -19
 const SITE = -18
 const HELP = -13
@@ -309,7 +310,7 @@ func refresh():
 	workbench.overview.visible = shop==WORKSHOP and workbench.tab==0
 	card.custom_minimum_size.x = 728 if shop==-1 else (640 if shop>=0 else 570)
 	if shop in [-2,-7,-5,ORDERS]: card.custom_minimum_size.x = 690
-	if shop in [WORKSHOP,TOWN]: card.custom_minimum_size.x = 760
+	if shop in [WORKSHOP,TOWN,REPORT]: card.custom_minimum_size.x = 760
 	panel.add_theme_constant_override("separation",4 if shop in [0,-2] else 6)
 	options.add_theme_constant_override("separation",6 if shop in [0,-2,WORKSHOP] else 10)
 	card.visible = shop!=BOOK
@@ -320,7 +321,7 @@ func refresh():
 		row.reset()
 		row.add_theme_color_override("font_color",Color("def1f3"))
 	dialogue.visible = shop>=0 or shop in [-8,ORDERS]
-	shade.material = backdrop if dialogue.visible or shop in [-1,-2,-4,-5,-7,BOOK,WORKSHOP,SITE,TOWN] else null
+	shade.material = backdrop if dialogue.visible or shop in [-1,-2,-4,-5,-7,BOOK,WORKSHOP,SITE,TOWN,REPORT] else null
 	alternate = false
 	close.text = "대화 마치기   [Esc]" if dialogue.visible else "돌아가기   [Esc]"
 	close.visible = shop!=-3
@@ -351,6 +352,10 @@ func refresh():
 	if shop==WORKSHOP:
 		workbench.draw()
 		return
+	if shop==REPORT:
+		action.hide()
+		game.trail.report(self)
+		return
 	if shop==TOWN:
 		action.hide()
 		game.town.panel(self)
@@ -373,7 +378,7 @@ func refresh():
 			"좌클릭  채굴     ·     1–4  장비     ·     F  줍기     ·     X  발파",
 			"Tab  가방과 제작 목표     ·     B  빵 먹기     ·     T  탐지기",
 			"E  대화와 거래     ·     R  지하에서 2초 눌러 귀환",
-			"J  도감     ·     Q  의뢰     ·     H  목표 표시     ·     M  소리",
+			"J 도감   ·   Y 탐험 정산   ·   Q 의뢰     ·     H  목표 표시     ·     M  소리",
 			"집에서 G  전시 교체     ·     R  마당     ·     V  지상 급행"
 		]
 		for i in controls.size():
