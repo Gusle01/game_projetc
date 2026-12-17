@@ -253,7 +253,7 @@ func _draw():
 		var stats = "기본 %.2f초   반경 %.2fm   체력 %d" % [g.DELAYS[index],g.RADII[index],g.COSTS[index]]
 		if index==g.equipped:
 			stats = "현재 %.3f초   반경 %.2fm   체력 %d" % [g.dig_interval(maxf(0,-g.player.position.y)),g.RADII[index]+g.workshop.radius_bonus()+0.15*g.progress.levels[2],g.workshop.stamina_cost()]
-		words(330,139,(f.SOURCES[index] if not f.owned(index) else "장비 성능")+"    /    "+stats,DIM,16)
+		words(330,139,(f.source(index) if not f.owned(index) else "장비 성능")+"    /    "+stats,DIM,16)
 	else:
 		words(330,139,"장비를 바꿔도 효과가 유지됩니다.",DIM,17)
 	if not done:

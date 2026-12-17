@@ -4,6 +4,36 @@ Steam 출시를 목표로 하는 1인칭 채굴 탐험 게임. 지하 500m까지
 
 ![안전모를 쓴 토리와 시작 화면](docs/screenshots/title.png)
 
+## v0.25 주민과 저녁 축제
+
+[선물부터 축제와 특별 제작까지 · 약 22초](docs/screenshots/residents-v025.mp4)
+
+**N**으로 주민 수첩을 펼쳐 다섯 상인이 좋아하는 선물과 개인 부탁을 확인하세요. 상점 앞에서 **E → 선물과 부탁**을 선택하거나 **N**으로 해당 주민을 선택하면 준비한 물건을 건넬 수 있습니다. 가방에 있는 물건 중 수동 보관분과 제작·납품·강화 목표에 필요한 수량은 사용하지 않습니다.
+
+| 주민 수첩 | 소미의 부탁 |
+| --- | --- |
+| ![주민별 호감도와 선물](docs/screenshots/v025-roster.png) | ![빵집에서 선물과 이야기 확인](docs/screenshots/v025-profile.png) |
+
+- 주민마다 하루 한 번, 구리 1개를 주면 호감도가 12, 좋아하는 물건 1개를 주면 25 오릅니다. 호감도는 최대 100입니다.
+- **이웃 20 · 친구 50 · 단짝 90**에 도달하면 각각 5%, 10%, 15% 혜택을 받습니다. 로이는 가방과 운송 창고의 매입가를 올려 줍니다. 다른 상인은 직접 판매하는 상품과 서비스의 가격을 깎아 줍니다. 강화, 공방 개조, 마을 시설 건설과 납품 의뢰는 기존 가격을 유지합니다.
+- 이웃과 친구 단계에 개인 부탁이 한 편씩 열립니다. 앞선 부탁을 마치고 재료를 건네면 다음 이야기를 들을 수 있습니다. 각 편을 완료하면 호감도 25와 축제 도장 1개를 받습니다.
+
+### 저녁 축제와 집에서 만드는 기념품
+
+매일 게임 시각 **17~22시**에 마당에서 [마을 등불](docs/screenshots/v025-evening.png)이 켜지면 **N → 축제 진행 중**을 선택하세요. 매일 주최자가 바뀝니다. 카드 여덟 장에서 같은 광물 네 쌍을 찾으면 하루 한 번 주최자 호감도 15와 도장 1개를 받습니다. 틀려도 횟수 제한은 없습니다. 오후 5시 전에는 집에서 **N → 저녁 축제**로 저녁까지 쉴 수 있습니다. 건너뛴 시간만큼 생산량이 늘어나지는 않습니다.
+
+| 축제 짝 맞추기 | 특별 제작 |
+| --- | --- |
+| ![축제 카드](docs/screenshots/v025-festival.png) | ![기념품 제작대](docs/screenshots/v025-craft.png) |
+
+집 안에서 **N → 특별 제작**을 선택하세요. 완성한 기념품은 [현관 위에 전시](docs/screenshots/v025-display.png)되고 효과가 영구 적용됩니다.
+
+| 기념품 | 재료 | 효과 |
+| --- | --- | --- |
+| 비취 나침반 | 도장 1개, 비취 1개, 수정 2개 | 줍기 거리 +0.35m |
+| 자수정 별핀 | 도장 2개, 자수정 2개, 금괴 1개 | 장비 강화 성공률 +5%p |
+| 은빛 풍차 | 도장 2개, 은광석 2개, 황철석 1개 | 마을 생산 속도 +10%p |
+
 ## v0.24 지상 마을과 박물관
 
 [마을 둘러보기 · 약 15초](docs/screenshots/village-v024.mp4)에서 낮과 비, 노을과 밤이 이어집니다. 영상에서는 시간 변화를 빠르게 보여 줍니다. 실제 게임에서는 플레이 시간 12분이 마을의 하루입니다.
@@ -424,7 +454,7 @@ Q로 진 박사의 의뢰와 단서를 확인하세요. 26m와 42m의 상자를 
 
 줍지 않은 광물과 가방에서 내려놓은 물건은 위치와 속도가 함께 저장됩니다. 저장 슬롯은 로컬 1개입니다. Godot 경로는 `user://yard_v8.save`이고 macOS 기본 위치는 `~/Library/Application Support/Godot/app_userdata/지구 반대편까지/yard_v8.save`입니다.
 
-yard_v8.save 파일이 없으면 `yard_v7.save`, `yard_v6.save`, `yard_v5.save`, `yard_v4.save`, `yard_v3.save`, `yard_v2.save` 순으로 기존 기록을 찾습니다. v0.7 이하의 파일은 유지하고, v0.8부터 v0.24까지는 같은 파일에 저장합니다. v0.12에서 구입한 기본 개조는 +1로 이어지고 부품과 장착 상태도 유지됩니다. 예전 버전으로 다시 열기 전에는 저장 파일을 백업하세요. 기존 월드에서는 이미 파낸 곳을 피해 최대 세 곳에 새 광맥을 만듭니다. 창고, 개조 상태와 광맥 위치도 저장합니다. 제작 목표, 보관 설정, 진행 중인 납품 의뢰도 함께 저장합니다. 시작 화면의 환경 설정은 별도로 `user://yard_preferences.cfg`에 기록합니다.
+yard_v8.save 파일이 없으면 `yard_v7.save`, `yard_v6.save`, `yard_v5.save`, `yard_v4.save`, `yard_v3.save`, `yard_v2.save` 순으로 기존 기록을 찾습니다. v0.7 이하의 파일은 유지하고, v0.8부터 v0.25까지는 같은 파일에 저장합니다. v0.12에서 구입한 기본 개조는 +1로 이어지고 부품과 장착 상태도 유지됩니다. 예전 버전으로 다시 열기 전에는 저장 파일을 백업하세요. 기존 월드에서는 이미 파낸 곳을 피해 최대 세 곳에 새 광맥을 만듭니다. 창고, 개조 상태와 광맥 위치도 저장합니다. 제작 목표, 보관 설정, 진행 중인 납품 의뢰도 함께 저장합니다. 시작 화면의 환경 설정은 별도로 `user://yard_preferences.cfg`에 기록합니다.
 
 ## 범위와 다음 개발
 
@@ -442,6 +472,7 @@ godot --headless --script test_expedition.gd --fixed-fps 60 --quit-after 3600
 godot --headless --script test_impact.gd --fixed-fps 60 --quit-after 150
 godot --headless --script test_trail.gd --fixed-fps 60 --quit-after 200
 godot --headless --script test_town.gd --fixed-fps 60 --quit-after 200
+godot --headless --script test_residents.gd --fixed-fps 60 --quit-after 180
 godot --headless --script test_weather.gd --fixed-fps 60 --quit-after 150
 godot --headless --script test_village.gd --fixed-fps 60 --quit-after 100
 godot --headless --script test_depth.gd --fixed-fps 60 --quit-after 16000

@@ -19,7 +19,7 @@ func _ready():
 	add_child(debris)
 
 func buy():
-	if game.menu.shop!=1 or not game.pay(PRICE): return
+	if game.menu.shop!=1 or not game.pay(game.social.price(1,PRICE)): return
 	stock += 1
 	game.sound.play("sale")
 	game.menu.refresh()

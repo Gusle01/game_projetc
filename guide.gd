@@ -76,25 +76,27 @@ func lesson():
 
 func destination():
 	if game.player.position.y<0: return -1
-	if game.cash>=220 and sold: return 1
+	if game.cash>=game.social.price(1,game.PRICES.steel) and sold: return 1
 	if not game.bag.is_empty() and game.total()>0: return 0
 	return -1
 
 func first_steps():
+	var steel_cost = game.social.price(1,game.PRICES.steel)
+	var drill_cost = game.social.price(1,game.PRICES.drill)
 	var shop = game.nearby()
 	var value = game.total()
 	if not game.bag.is_empty() and value==0: return "Tab에서 보관을 해제하면 판매할 수 있어요"
-	if sold and game.cash>=220:
-		if shop==1 and game.cash<500: return "E로 철물점을 열고 강철 삽 220원 버튼을 누르세요"
-		return "철물점에서 E   ·   강철 삽 220원 또는 드릴 500원" if game.player.position.y>=0 else "R을 2초 눌러 귀환한 뒤 철물점으로 가세요"
+	if sold and game.cash>=steel_cost:
+		if shop==1 and game.cash<drill_cost: return "E로 철물점을 열고 강철 삽 %d원 버튼을 누르세요" % steel_cost
+		return "철물점에서 E   ·   강철 삽 %d원 또는 드릴 %d원" % [steel_cost,drill_cost] if game.player.position.y>=0 else "R을 2초 눌러 귀환한 뒤 철물점으로 가세요"
 	if not game.bag.is_empty():
 		if shop==0: return "매입소에서 E로 대화하고 한 번 더 눌러 판매하세요"
 		if game.player.position.y>=0: return "금화 간판의 매입소로 가거나 R을 2초 눌러 귀환하세요"
-		if value+game.cash>=220 or game.bag.size()>=game.capacity: return "R을 2초 눌러 매입소로 귀환하세요"
-		return "강철 삽까지 %d원   ·   더 줍거나 R을 2초 눌러 귀환" % (220-game.cash-value)
+		if value+game.cash>=steel_cost or game.bag.size()>=game.capacity: return "R을 2초 눌러 매입소로 귀환하세요"
+		return "강철 삽까지 %d원   ·   더 줍거나 R을 2초 눌러 귀환" % (steel_cost-game.cash-value)
 	if game.pickup_target!=null: return "조준한 광물을 F로 주우세요" if game.pickup_in_reach else "광물에 조금 더 가까이 가세요"
 	if not game.deposits.loose.is_empty() and game.nearest_item()!=null: return "떨어진 광물을 조준하고 F로 주우세요"
-	if sold: return "발밑을 파서 강철 삽 구입비 %d원 더 모으세요" % (220-game.cash)
+	if sold: return "발밑을 파서 강철 삽 구입비 %d원 더 모으세요" % (steel_cost-game.cash)
 	if abs(game.player.position.x)>6 or abs(game.player.position.z)>6: return "울타리 안 잔디 마당으로 가세요"
 	return "발밑을 보고 왼쪽 버튼으로 땅을 파세요"
 

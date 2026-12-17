@@ -21,6 +21,7 @@ var transition: Tween
 var exit_shade = ColorRect.new()
 var page = 0
 const PAGE_SIZE = 6
+const LIFE = -21
 const REPORT = -20
 const TOWN = -19
 const SITE = -18
@@ -310,7 +311,7 @@ func refresh():
 	workbench.overview.visible = shop==WORKSHOP and workbench.tab==0
 	card.custom_minimum_size.x = 728 if shop==-1 else (640 if shop>=0 else 570)
 	if shop in [-2,-7,-5,ORDERS]: card.custom_minimum_size.x = 690
-	if shop in [WORKSHOP,TOWN,REPORT]: card.custom_minimum_size.x = 760
+	if shop in [WORKSHOP,TOWN,REPORT,LIFE]: card.custom_minimum_size.x = 760
 	panel.add_theme_constant_override("separation",4 if shop in [0,-2] else 6)
 	options.add_theme_constant_override("separation",6 if shop in [0,-2,WORKSHOP] else 10)
 	card.visible = shop!=BOOK
@@ -321,7 +322,7 @@ func refresh():
 		row.reset()
 		row.add_theme_color_override("font_color",Color("def1f3"))
 	dialogue.visible = shop>=0 or shop in [-8,ORDERS]
-	shade.material = backdrop if dialogue.visible or shop in [-1,-2,-4,-5,-7,BOOK,WORKSHOP,SITE,TOWN,REPORT] else null
+	shade.material = backdrop if dialogue.visible or shop in [-1,-2,-4,-5,-7,BOOK,WORKSHOP,SITE,TOWN,REPORT,LIFE] else null
 	alternate = false
 	close.text = "대화 마치기   [Esc]" if dialogue.visible else "돌아가기   [Esc]"
 	close.visible = shop!=-3
@@ -351,6 +352,10 @@ func refresh():
 		return
 	if shop==WORKSHOP:
 		workbench.draw()
+		return
+	if shop==LIFE:
+		action.hide()
+		game.social.panel.draw(self)
 		return
 	if shop==REPORT:
 		action.hide()
@@ -384,7 +389,7 @@ func refresh():
 		for i in controls.size():
 			rows[i].show()
 			rows[i].text = controls[i]
-		info.text = "K 장비 도감   ·   U 공방   ·   P 마을   ·   C 루미   ·   F5 저장   ·   Esc 설정"
+		info.text = "K 장비 도감   ·   U 공방   ·   P 마을   ·   N 주민   ·   C 루미   ·   F5 저장   ·   Esc 설정"
 		action.hide()
 		close.text = "설정으로   [Esc]" if help_from_settings else "탐험으로   [F1 / Esc]"
 		return
@@ -544,8 +549,8 @@ func refresh():
 		info.text = "가방과 창고는 따로 판매해요."
 	if shop==-1:
 		info.text = "체력 %d / %d     ·     빵 %d개     ·     판매 예정  %s" % [game.stamina,game.maximum,game.bread,game.hud.money(game.total())]
-	if shop in [-1,0] and game.lodge.expanded.has(0) and game.total()>0:
-		info.text += "   (매입 보너스 10% 포함)" if shop==-1 else "   ·   총액에 보너스 10% 포함"
+	if shop in [-1,0] and game.social.premium()>0 and game.total()>0:
+		info.text += "   ·   매입 보너스 %d%% 포함" % game.social.premium()
 	action.text = "[E]   "+game.sale_offer() if shop==0 else "빵 먹기   ·   체력 +60"
 	if shop==-1:
 		if game.stamina>=game.maximum: action.text = "체력이 가득 찼어요"
@@ -556,6 +561,7 @@ func shop_page():
 	var g = game
 	var cash = g.hud.money(g.cash)
 	balance.text = "소지금  "+cash
+	if g.social.rank(shop)>0: balance.text += "   ·   단골 할인 %d%%" % (g.social.rank(shop)*5)
 	match shop:
 		1:
 			balance.text += "     ·     사용 중  "+g.engraving.title(g.equipped)
@@ -565,19 +571,19 @@ func shop_page():
 			choice("장비 도감과 강화   [K]",book.open.bind(g.equipped),nav).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			choice("공용 능력 강화",book.open.bind(4),nav).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			if not g.steel:
-				Offer.new().attach(choice("",steel),g,"강철 삽",tool_stats(1),g.PRICES.steel,1)
-			Offer.new().attach(choice("",g.blasting.buy),g,"폭약 1개","X  범위 확인   ·   보유 %d개" % g.blasting.stock,g.blasting.PRICE)
+				Offer.new().attach(choice("",steel),g,"강철 삽",tool_stats(1),g.social.price(1,g.PRICES.steel),1)
+			Offer.new().attach(choice("",g.blasting.buy),g,"폭약 1개","X  범위 확인   ·   보유 %d개" % g.blasting.stock,g.social.price(1,g.blasting.PRICE))
 			if not g.drill:
-				Offer.new().attach(action,g,"전동 드릴",tool_stats(2),g.PRICES.drill,2,true)
+				Offer.new().attach(action,g,"전동 드릴",tool_stats(2),g.social.price(1,g.PRICES.drill),2,true)
 			elif g.capacity<20:
-				Offer.new().attach(action,g,"가방 확장","용량  %d칸  →  %d칸" % [g.capacity,g.capacity+10],g.PRICES.bag,-1,true)
+				Offer.new().attach(action,g,"가방 확장","용량  %d칸  →  %d칸" % [g.capacity,g.capacity+10],g.social.price(1,g.PRICES.bag),-1,true)
 			else:
 				Offer.new().attach(action,g,"가방 확장","현재 용량  %d칸" % g.capacity,0,-1,false,"최대 용량")
 			info.text = "도구를 구매하면 바로 장착합니다." if not g.steel or not g.drill else "도감에서 장비를 교체하거나 강화할 수 있어요."
 		2:
 			balance.text += "     ·     빵 %d개     ·     체력 %d / %d" % [g.bread,g.stamina,g.maximum]
 			var count = 2 if g.lodge.expanded.has(2) else 1
-			Offer.new().attach(action,g,"빵 %d개 구매" % count,"한 개당 체력 60 회복",g.PRICES.bread,-1,true)
+			Offer.new().attach(action,g,"빵 %d개 구매" % count,"한 개당 체력 60 회복",g.social.price(2,g.PRICES.bread),-1,true)
 			info.text = "탐험 중 B를 누르면 빵을 하나 먹어요."
 		3:
 			balance.text += "     ·     최대 체력 %d" % g.maximum
@@ -589,19 +595,19 @@ func shop_page():
 				var done = level>=p.MAX_LEVEL
 				var label = p.LABELS[i]+"   Lv.%d" % level
 				if not done: label += "  →  %d" % (level+1)
-				Offer.new().attach(choice("",upgrade.bind(i)),g,label,p.EFFECTS[i],0 if done else p.COST[i]*(level+1),-1,false,"최고 단계" if done else "")
+				Offer.new().attach(choice("",upgrade.bind(i)),g,label,p.EFFECTS[i],0 if done else g.social.price(3,p.COST[i]*(level+1)),-1,false,"최고 단계" if done else "")
 			var boost = 30 if g.lodge.expanded.has(3) else 20
-			Offer.new().attach(action,g,"최대 체력 +%d" % boost,"체력 한도  %d  →  %d" % [g.maximum,g.maximum+boost],g.PRICES.stamina,-1,true)
+			Offer.new().attach(action,g,"최대 체력 +%d" % boost,"체력 한도  %d  →  %d" % [g.maximum,g.maximum+boost],g.social.price(3,g.PRICES.stamina),-1,true)
 			info.text = "연구소에서 올린 능력은 장비를 바꿔도 유지됩니다."
 		4:
 			if not g.lift:
-				Offer.new().attach(action,g,"승강기 개통","마지막으로 귀환한 깊이까지 이동",g.PRICES.lift,-1,true)
+				Offer.new().attach(action,g,"승강기 개통","마지막으로 귀환한 깊이까지 이동",g.social.price(4,g.PRICES.lift),-1,true)
 			else:
 				var recent = g.checkpoint
 				Offer.new().attach(action,g,"최근 지점으로 이동","기록 없음" if recent==null else "지하 %.1fm" % (0.5-recent.y),0,-1,true,"귀환 기록 필요" if recent==null else "")
 				express.show()
 				if not g.express:
-					Offer.new().attach(express,g,"급행 개통","가장 깊었던 귀환 지점까지 이동",g.PRICES.express)
+					Offer.new().attach(express,g,"급행 개통","가장 깊었던 귀환 지점까지 이동",g.social.price(4,g.PRICES.express))
 				else:
 					var deep = g.deepest
 					Offer.new().attach(express,g,"최심부로 이동","기록 없음" if deep==null else "지하 %.1fm" % (0.5-deep.y),0,-1,false,"귀환 기록 필요" if deep==null else "")
@@ -659,6 +665,9 @@ func exit_game():
 	game.notification(NOTIFICATION_WM_CLOSE_REQUEST)
 
 func dismiss():
+	if shop==LIFE and game.social.panel.origin!=-1:
+		show_page(game.social.panel.origin)
+		return
 	if shop==ORDERS:
 		show_page(previous_page)
 		return
@@ -785,7 +794,10 @@ func house_page():
 			options.add_child(town_links)
 			choice("마을 상점 확장",show_page.bind(-12),town_links).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			choice("마을 관리   [P]",game.town.open,town_links).size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			choice("공방과 창고   [U]",workbench.open.bind(self))
+			var life_links = HBoxContainer.new()
+			options.add_child(life_links)
+			choice("공방과 창고   [U]",workbench.open.bind(self),life_links).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			choice("주민과 축제   [N]",game.social.panel.open.bind(-1,-9),life_links).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			choice("마당으로 나가기",leave_house)
 			info.text = "발견물 %d / 50종   ·   G로 전시 교체" % game.discovered.size()
 		-10:

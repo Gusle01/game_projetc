@@ -214,7 +214,7 @@ func send(preview=false):
 func quote():
 	var amount = 0
 	for kind in cargo: amount += game.VALUES[kind]
-	return amount+floori(amount/10.0) if game.lodge.expanded.has(0) else amount
+	return game.social.sale(amount)
 
 func sell():
 	if game.nearby()!=0 or cargo.is_empty(): return

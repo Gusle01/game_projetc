@@ -43,7 +43,7 @@ func level():
 	return result
 
 func speed_factor():
-	return 1.0+0.1*level()
+	return 1.0+0.1*(level()+int(game.social.crafted[2]))
 
 func capacity():
 	return 15 if built[2] else 6
@@ -155,7 +155,7 @@ func panel(m):
 	var surface = game.workshop.surface()
 	m.title.text = STAGES[rank]+"    ·    Lv. %d" % (rank+1)
 	var goal = "최고 단계" if rank==3 else "다음 단계까지 시설·상점 %d곳" % (MILESTONES[rank+1]-points())
-	m.balance.text = "%s     ·     생산 속도 +%d%%     ·     %s" % [goal,rank*10,game.hud.money(game.cash)]
+	m.balance.text = "%s     ·     생산 속도 +%d%%     ·     %s" % [goal,roundi((speed_factor()-1.0)*100),game.hud.money(game.cash)]
 	var nav = HBoxContainer.new()
 	m.options.add_child(nav)
 	for i in 2:

@@ -26,7 +26,7 @@ func upgrade(i):
 	if i<3:
 		game.forge.attempt(i+4)
 		return
-	if levels[i]>=MAX_LEVEL or not game.pay(COST[i]*(1+levels[i])): return
+	if levels[i]>=MAX_LEVEL or not game.pay(game.social.price(3,COST[i]*(1+levels[i]))): return
 	levels[i] += 1
 	game.message("%s 강화 완료   ·   Lv.%d" % [LABELS[i],levels[i]])
 	game.sound.play("sale")

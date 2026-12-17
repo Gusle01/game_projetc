@@ -89,8 +89,13 @@ func reason(i):
 	if game.cash<cost(i): return "%d원 부족" % (cost(i)-game.cash)
 	return ""
 
+func source(i):
+	if i in [1,2]:
+		return "철물점  ·  "+game.hud.money(game.social.price(1,game.PRICES.steel if i==1 else game.PRICES.drill))
+	return SOURCES[i]
+
 func bonus():
-	return int(charm)*10+int(game.discovered.has(47))*5+int(game.discovered.has(49))*5
+	return int(game.social.crafted[1])*5+int(charm)*10+int(game.discovered.has(47))*5+int(game.discovered.has(49))*5
 
 func odds(i):
 	if i==CHARM: return [100,0,0]

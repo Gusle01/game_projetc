@@ -4,6 +4,7 @@ static func write(game):
 	var path = game.save_path
 	if path.is_empty(): return
 	var data = {
+		"social": game.social.state(),
 		"trail": game.trail.state(),
 		"town": game.town.state(),
 		"engraving": game.engraving.state(),
@@ -72,6 +73,7 @@ static func restore(game):
 	game.discovered = data.get("discovered",{})
 	game.deposits.generate(data.seed)
 	game.deposits.collected = data.collected
+	game.social.restore(data.get("social",{}))
 	game.town.restore(data.get("town",{}))
 	game.workshop.restore(data.get("workshop",{}))
 	game.engraving.restore(data.get("engraving",{}))

@@ -10,6 +10,7 @@ const VALUES = Catalog.VALUES
 var engraving = preload("res://engraving.gd").new()
 var forge = preload("res://forge.gd").new()
 var trail = preload("res://trail.gd").new()
+var social = preload("res://residents.gd").new()
 var town = preload("res://town.gd").new()
 var workshop = preload("res://workshop.gd").new()
 var lodge = preload("res://homestead.gd").new()
@@ -199,6 +200,7 @@ func _ready():
 	add_child(expedition)
 	add_child(sites)
 	add_child(trail)
+	add_child(social)
 	add_child(sound)
 	add_child(menu)
 	add_child(guide)
@@ -256,6 +258,7 @@ func _ready():
 	workshop.setup()
 	add_child(town)
 	town.setup(self)
+	social.setup()
 	tool.visible = not lodge.inside
 	village.update(day_time)
 	add_child(atmosphere)
@@ -299,7 +302,9 @@ func _input(event):
 	if closing: return
 	if menu.visible:
 		if event is InputEventKey and event.pressed and not event.echo:
-			if event.keycode==KEY_L and menu.shop==-4:
+			if event.keycode==KEY_N and menu.shop>=0:
+				social.panel.open(menu.shop,menu.shop)
+			elif event.keycode==KEY_L and menu.shop==-4:
 				atmosphere.toggle()
 				menu.settings.refresh()
 			elif event.keycode==KEY_F1 and menu.shop==-4:
@@ -316,6 +321,7 @@ func _input(event):
 				if event.keycode==KEY_ESCAPE: menu.book.inspect(false)
 				else: menu.book.preview(clampi(menu.book.sample+(1 if event.keycode==KEY_RIGHT else -1),0,5))
 			elif (event.keycode in [KEY_ESCAPE,KEY_TAB,KEY_J,KEY_Q]
+					or (event.keycode==KEY_N and menu.shop==menu.LIFE)
 					or (event.keycode==KEY_Y and menu.shop==menu.REPORT)
 					or (event.keycode==KEY_P and menu.shop==menu.TOWN)
 					or (event.keycode==KEY_U and menu.shop==menu.WORKSHOP)
@@ -364,6 +370,7 @@ func _input(event):
 					lodge.refresh_gallery()
 			KEY_K: menu.book.open(forge.target if forge.target>=0 else equipped)
 			KEY_Y: menu.show_page(menu.REPORT)
+			KEY_N: social.panel.open()
 			KEY_P: town.open()
 			KEY_U: menu.workbench.open(menu)
 			KEY_C: workshop.scan()
@@ -431,7 +438,7 @@ func total(kept=null):
 			if kept!=null: kept.append(kind)
 		else:
 			sum += VALUES[kind]
-	return sum+floori(sum/10.0) if lodge.expanded.has(0) else sum
+	return social.sale(sum)
 
 func pay(price):
 	if cash < price:
@@ -451,7 +458,7 @@ func equip(index):
 	tool.equip(index,forge.ranks[index],workshop.selected[index],engraving.tiers[index])
 
 func buy_steel():
-	if not steel and pay(PRICES.steel):
+	if not steel and pay(social.price(1,PRICES.steel)):
 		steel = true
 		equip(1)
 		sound.play("sale")
@@ -480,26 +487,26 @@ func trade(i):
 			bag = kept
 			message("판매 완료   +%d원" % amount + ("   ·   %d개 보관" % kept.size() if not kept.is_empty() else ""))
 		1:
-			if drill and capacity<20 and pay(PRICES.bag):
+			if drill and capacity<20 and pay(social.price(1,PRICES.bag)):
 				capacity += 10
 				message("가방을 %d칸으로 늘렸어요" % capacity)
-			elif not drill and pay(PRICES.drill):
+			elif not drill and pay(social.price(1,PRICES.drill)):
 				drill = true
 				equip(2)
 				message("전동 드릴 장착!  더 넓고 빠르게 채굴합니다")
 		2:
-			if pay(PRICES.bread):
+			if pay(social.price(2,PRICES.bread)):
 				bread += 2 if lodge.expanded.has(2) else 1
 				message("빵을 샀어요   ·   B로 먹기")
 		3:
-			if pay(PRICES.stamina):
+			if pay(social.price(3,PRICES.stamina)):
 				var amount = 30 if lodge.expanded.has(3) else 20
 				maximum += amount
 				stamina += amount
 				message("최대 체력 +%d" % amount)
 		4:
 			if not lift:
-				if pay(PRICES.lift):
+				if pay(social.price(4,PRICES.lift)):
 					lift = true
 					message("승강기 개통!   E로 다시 탑승")
 			elif checkpoint != null:
@@ -512,7 +519,7 @@ func trade(i):
 
 func express_lift():
 	if not express:
-		if pay(PRICES.express):
+		if pay(social.price(4,PRICES.express)):
 			express = true
 			message("급행 개통 · 가장 깊은 귀환 지점을 기억합니다")
 			sound.play("sale")
@@ -536,6 +543,7 @@ func pickup_range():
 	if engraving.active(3): reach += 0.4
 	if lodge.following: reach += 1.0
 	if lodge.made.has(2): reach += 0.7
+	if social.crafted[0]: reach += 0.35
 	return reach
 
 func nearest_item():
@@ -668,8 +676,10 @@ func _physics_process(dt):
 	swing = max(0,swing-dt/stroke_time)
 	tool.animate(dt,swing,Vector2(player.velocity.x,player.velocity.z).length())
 	if day_time+dt/DAY_SECONDS>=1.0:
+		social.next_day()
 		village.weather.cycle = (village.weather.cycle+1)%4
 	day_time = fposmod(day_time+dt/DAY_SECONDS,1.0)
+	social.update_party()
 	village.weather.tick(dt)
 	lighting_timer -= dt
 	if lighting_timer<=0 or abs(village.daylight-smoothstep(-0.17,0.32,sin(TAU*(day_time-0.25))))>0.1:

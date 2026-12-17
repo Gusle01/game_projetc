@@ -8,6 +8,7 @@ var status = ""
 var shortfall = false
 var primary = false
 var symbol = -1
+var inset = 19
 
 func attach(button,g,label,description,cost,id=-1,shortcut=false,blocked=""):
 	name = "Offer"
@@ -46,7 +47,7 @@ func summary(button,g,label,description,value,note):
 
 func _draw():
 	var font = get_theme_font("font")
-	var left = 59 if symbol>=0 else 19
+	var left = 59 if symbol>=0 else inset
 	var ink = Color("fff5df")
 	var muted = Color("c0dbdf")
 	if primary:

@@ -110,10 +110,10 @@ func key_label(value,x,y,width,active):
 	draw_string(font,Vector2(x,y+18),value,HORIZONTAL_ALIGNMENT_CENTER,width,16,Color("162f39" if active else "ecfcff"))
 
 func shortcuts():
-	if game.lodge.inside: return [["E","집 관리와 제작"],["G","전시 교체"],["R","마당으로"]]
+	if game.lodge.inside: return [["E","집 관리와 제작"],["G","전시 교체"],["N","주민"],["R","마당으로"]]
 	if compact or game.pickup_target!=null: return []
 	if game.player.position.y>=0:
-		return [["WASD","이동"],["좌클릭","채굴"],["Tab","가방"],["K","장비"],["U","공방"],["P","마을"],["F1","도움말"]]
+		return [["WASD","이동"],["좌클릭","채굴"],["Tab","가방"],["K","장비"],["U","공방"],["P","마을"],["N","축제" if game.social.festival() else "주민"],["F1","도움말"]]
 	var scan = game.lodge.made.has(0) or game.lodge.made.has(1)
 	return [["T","탐지기"] if scan else ["좌클릭","채굴"],["F","줍기"],["Tab","가방"],["L","랜턴" if game.atmosphere.enabled else "랜턴 켜기"],["R","2초 귀환"],["F1","도움말"]]
 
@@ -150,7 +150,7 @@ func draw_hints():
 		pair.append(key_width)
 		pair.append(cell_width)
 		width += cell_width
-	var x = roundf(640-width*0.5)
+	var x = maxf(slots.position.x+slots.size.x+12 if slots.visible else 0.0,roundf(640-width*0.5))
 	draw_style_box(panel,Rect2(x,645,width,46))
 	x += 18
 	for pair in pairs:

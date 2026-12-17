@@ -75,7 +75,7 @@ func draw():
 				var n = w.cargo.count(k)
 				menu.rows[j].present(g.LOOT[k],"%d개   ·   개당 %s" % [n,g.hud.money(g.VALUES[k])],g.hud.money(n*g.VALUES[k]),g.Catalog.TINTS[g.Catalog.TIERS[k]])
 			menu.info.text = "창고 전체 판매가   "+g.hud.money(w.quote())+"   ·   매입소에서 판매"
-			if g.lodge.expanded.has(0): menu.info.text += "   ·   보너스 10% 포함"
+			if g.social.premium()>0: menu.info.text += "   ·   보너스 %d%% 포함" % g.social.premium()
 			if pages>1:
 				menu.reserve_rows(5)
 				menu.pager(pages)

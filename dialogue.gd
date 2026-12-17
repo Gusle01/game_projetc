@@ -4,6 +4,7 @@ extends Control
 var speaker = Label.new()
 var speech = Label.new()
 var more = Button.new()
+var bond = Button.new()
 var portrait = SubViewport.new()
 var actor
 var game
@@ -53,12 +54,26 @@ func _ready():
 	for state in ["normal","hover","pressed"]:
 		more.add_theme_stylebox_override(state,box("24545c" if state=="normal" else "337568",12))
 
+	add_child(bond)
+	bond.position = Vector2(36,444)
+	bond.size = Vector2(308,48)
+	bond.add_theme_font_size_override("font_size",18)
+	for state in ["normal","hover","pressed"]:
+		bond.add_theme_stylebox_override(state,box("8a5032" if state=="normal" else "aa6037",12))
+	bond.pressed.connect(open_bond)
+
+func open_bond():
+	if current>=0 and current<5: game.social.panel.open(current,current)
+
 func present(id,who,words):
 	show()
 	speaker.text = who
 	more.visible = id<5
 	more.text = "다른 이야기 듣기"
-	custom_minimum_size.y = 458 if more.visible else 395
+	bond.visible = game.menu.shop>=0 and id<5
+	if bond.visible:
+		bond.text = "선물과 부탁  [N]    ·    %s  %d" % [game.social.RANKS[game.social.rank(id)],game.social.points[id]]
+	custom_minimum_size.y = 510 if bond.visible else (458 if more.visible else 395)
 	if current!=id:
 		current = id
 		if actor: actor.queue_free()
