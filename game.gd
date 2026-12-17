@@ -7,6 +7,7 @@ const COLORS = ["e78735","347482","cc5255","7563aa","39445a"]
 const Catalog = preload("res://catalog.gd")
 const LOOT = Catalog.NAMES
 const VALUES = Catalog.VALUES
+var engraving = preload("res://engraving.gd").new()
 var forge = preload("res://forge.gd").new()
 var workshop = preload("res://workshop.gd").new()
 var lodge = preload("res://homestead.gd").new()
@@ -184,6 +185,8 @@ func _ready():
 	deposits.process_mode = Node.PROCESS_MODE_PAUSABLE
 	get_tree().auto_accept_quit = false
 	orders.game = self
+	engraving.game = self
+	engraving.rng.randomize()
 	forge.game = self
 	forge.rng.randomize()
 	add_child(mining)
@@ -294,6 +297,8 @@ func _input(event):
 				menu.dismiss()
 			elif menu.page_count>1 and event.keycode in [KEY_LEFT,KEY_RIGHT]:
 				menu.turn_page(menu.page_count,1 if event.keycode==KEY_RIGHT else -1)
+			elif menu.shop==menu.BOOK and menu.book.etching and event.keycode==KEY_ESCAPE:
+				menu.book.close_etching()
 			elif menu.shop==menu.BOOK and menu.book.confirming and event.keycode==KEY_ESCAPE:
 				menu.book.cancel()
 			elif menu.shop==menu.BOOK and menu.book.inspecting and event.keycode in [KEY_ESCAPE,KEY_LEFT,KEY_RIGHT]:
@@ -422,7 +427,7 @@ func equip(index):
 	blasting.cancel()
 	equipped = index
 	swing = 0.0
-	tool.equip(index,forge.ranks[index],workshop.selected[index])
+	tool.equip(index,forge.ranks[index],workshop.selected[index],engraving.tiers[index])
 
 func buy_steel():
 	if not steel and pay(PRICES.steel):
@@ -506,7 +511,8 @@ func master_strike(hit,normal):
 	wave.start(hit,normal,equipped,tool.hue())
 
 func pickup_range():
-	var reach = 1.65+progress.levels[5]*0.35
+	var reach = 1.65+progress.levels[5]*0.35+engraving.power(engraving.MAGNET)
+	if engraving.active(3): reach += 0.4
 	if lodge.following: reach += 1.0
 	if lodge.made.has(2): reach += 0.7
 	return reach
@@ -536,6 +542,7 @@ func pickup():
 		message("가방이 가득 찼어요   ·   Tab 가방   /   R 귀환")
 		return
 	var kind = deposits.take(key)
+	engraving.collect(key)
 	bag.append(kind)
 	if discovered.has(kind) or Catalog.TIERS[kind]==0 or hud.discovery.outranks(kind):
 		hud.feed.push(kind,not discovered.has(kind))
@@ -559,6 +566,8 @@ func dig(hit,normal=Vector3.UP,blast=false):
 		message("방 바닥은 튼튼해요   ·   입구로 나가 옆에서 더 내려가세요")
 		return
 	var radius = blasting.RADIUS if blast else RADII[equipped]+0.15*progress.levels[2]+workshop.radius_bonus()
+	var burst = not blast and engraving.proc(engraving.BURST)
+	if burst: radius += 0.8
 	var fallen = []
 	var removed = terrain.excavate(hit,radius,fallen)
 	if removed.is_empty():
@@ -575,7 +584,8 @@ func dig(hit,normal=Vector3.UP,blast=false):
 		var bed = terrain.bed(roundi(hit.y))
 		var resistance = [1.0,0.72,0.88][bed]
 		cooldown = dig_interval(-hit.y)*resistance*(2 if stamina<=0 else 1)
-		stamina = max(0,stamina-workshop.stamina_cost())
+		engraving.spend_stamina()
+		engraving.after_dig(removed,ore,burst)
 		stroke_time = minf(cooldown,[0.36,0.28,0.22,0.17][equipped])
 		swing = 1.0
 		guide.strike(ore>=0)
@@ -613,6 +623,7 @@ func home():
 func _physics_process(dt):
 	if menu.visible or closing: return
 	hud.interaction = ""
+	engraving.remaining = maxf(0,engraving.remaining-dt)
 	hud.slots.update_state(self,dt)
 	hud.feed.tick(dt)
 	hud.discovery.tick(dt)

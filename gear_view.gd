@@ -44,7 +44,7 @@ func _ready():
 	texture.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	texture.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
-func present(id,lv,actual,attachment,expanded,quiet):
+func present(id,lv,actual,attachment,expanded,quiet,grade=0):
 	var reset = rig.kind!=id or not visible
 	large = expanded
 	position = Vector2(330,136) if large else Vector2(21,61)
@@ -59,8 +59,8 @@ func present(id,lv,actual,attachment,expanded,quiet):
 		angle = 0.3 if id<2 else 1.12
 		resting = 0
 	dragging = false
-	if rig.kind!=id or rig.rank!=rank or rig.module!=attachment or rig.grip.get_child_count()==0:
-		rig.equip(id,rank,attachment)
+	if rig.grade!=grade or rig.kind!=id or rig.rank!=rank or rig.module!=attachment or rig.grip.get_child_count()==0:
+		rig.equip(id,rank,attachment,grade)
 	rig.position = Vector3(0,-0.19,0) if id<2 else Vector3(0,-0.11,0.19)
 	orient()
 	show()

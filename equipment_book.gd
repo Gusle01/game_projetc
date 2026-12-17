@@ -13,6 +13,8 @@ var confirming = false
 var font = ThemeDB.fallback_font
 var attempt_button
 var view = preload("res://gear_view.gd").new()
+var etching = false
+var etch = preload("res://engraving_panel.gd").new()
 var inspecting = false
 var sample = 0
 var ingredients = []
@@ -27,7 +29,13 @@ func setup(m):
 	add_child(feedback)
 	hide()
 
+func close_etching():
+	if etch.confirming: etch.confirming = false
+	else: etching = false
+	refresh()
+
 func open(i):
+	etching = false
 	index = i
 	inspecting = false
 	sample = f.level(i)
@@ -62,6 +70,7 @@ func button(pos,dims,text,callback,bg="244957",disabled=false):
 	return b
 
 func inspect(on):
+	etching = false
 	confirming = false
 	inspecting = on
 	sample = f.level(index)
@@ -86,7 +95,7 @@ func refresh():
 		node.queue_free()
 	if index<4:
 		var lv = sample if inspecting else f.level(index)
-		view.present(index,lv,f.level(index) if f.owned(index) else -1,g.workshop.selected[index] if lv>0 else 0,inspecting,g.tool.reduced)
+		view.present(index,lv,f.level(index) if f.owned(index) else -1,g.workshop.selected[index] if lv>0 else 0,inspecting,g.tool.reduced,g.engraving.tiers[index])
 		if not inspecting:
 			button(Vector2(22,201),Vector2(255,40),"외형 비교   ·   +0 ~ +5",inspect.bind(true),"25566a")
 	else: view.hide()
@@ -118,7 +127,11 @@ func refresh():
 			mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			b.add_child(mark)
 			b.tooltip_text = "재료 추적 및 자동 보관 중"
-	button(Vector2(22,580),Vector2(255,46),"도감 닫기    [K]" if inspecting or confirming else "닫기    [Esc / K]",menu.dismiss)
+	button(Vector2(22,580),Vector2(255,46),"도감 닫기    [K]" if inspecting or confirming or etching else "닫기    [Esc / K]",menu.dismiss)
+	if etching:
+		etch.build()
+		queue_redraw()
+		return
 	if inspecting:
 		for n in 6:
 			button(Vector2(330+n*116,478),Vector2(107,48),"+%d" % n,preview.bind(n),"187263" if sample==n else "244957")
@@ -126,6 +139,11 @@ func refresh():
 		queue_redraw()
 		return
 	if index<4 and f.owned(index):
+		if not confirming:
+			var option = g.engraving.options[index]
+			var title = "각인   ·   %d개" % g.engraving.stones if option<0 else "각인   ·   "+g.engraving.NAMES[option]
+			var tab = button(Vector2(492,29),Vector2(157,44),title,etch.start.bind(self),"22645d")
+			tab.tooltip_text = "특수 옵션 선택과 등급 상승   ·   새로 캐낸 원석 8개를 주우면 각인석 1개"
 		button(Vector2(865,29),Vector2(154,44),"장착 중" if index==g.equipped else "이 장비 장착",equip,"235775",index==g.equipped)
 	var done = f.level(index)>=f.limit(index)
 	if not done:
@@ -206,14 +224,19 @@ func _draw():
 	if index<4 and not inspecting:
 		rect(21,60,258,140,"123644")
 		words(158,44,"+"+str(f.level(index))+" "+g.tool.FINISH[f.level(index)] if f.owned(index) else "미획득",MINT,15)
-	words(330,57,f.label(index),PAPER,27)
+	if etching:
+		etch.draw()
+		return
+	if index<4 and g.engraving.tiers[index]>0:
+		words(330,57,g.engraving.title(index),Color(g.Catalog.TINTS[g.engraving.tiers[index]]),24)
+	else: words(330,57,f.label(index),PAPER,27)
 	if inspecting:
 		words(660,54,"외형 비교   /   실제 장비는 유지됩니다",MINT,17)
 		words(330,103,"드래그로 회전   ·   ← → 단계 비교   ·   Esc 돌아가기",DIM,18)
 		rect(330,136,689,330,"102c39")
 		words(330,556,["기본 장비","황동으로 모서리를 보강합니다.","금속 보호판을 추가합니다.","장비 고유의 빛이 맥동합니다.","보랏빛으로 물들고 장식이 추가됩니다.","금빛 문장과 전용 채굴 효과가 나타납니다."][sample],GOLD,17)
 		return
-	draw_string(font,Vector2(591,55),"소지금   "+g.hud.money(g.cash),HORIZONTAL_ALIGNMENT_RIGHT,252,19,GOLD)
+	draw_string(font,Vector2(652,55),"소지금   "+g.hud.money(g.cash),HORIZONTAL_ALIGNMENT_RIGHT,191,17,GOLD)
 	var lv = f.level(index)
 	var done = lv==f.limit(index)
 	var tag = "최고 단계" if done else "+%d   →   +%d" % [lv,lv+1]

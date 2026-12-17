@@ -147,15 +147,16 @@ func scan():
 
 func delay_factor():
 	var i = game.equipped
-	return (1.0-0.04*maxi(0,game.forge.ranks[i]-1))*(0.85 if i==2 and upgrades[i] else 1.0)*(0.88 if selected[i]==1 else 1.0)
+	return (0.94 if game.engraving.active(2) else 1.0)*(1.0-0.04*maxi(0,game.forge.ranks[i]-1))*(0.85 if i==2 and upgrades[i] else 1.0)*(0.88 if selected[i]==1 else 1.0)
 
 func radius_bonus():
 	var i = game.equipped
-	return 0.05*maxi(0,game.forge.ranks[i]-1)+(0.25 if i==3 and upgrades[i] else 0.0)+(0.2 if selected[i]==2 else 0.0)
+	return (0.15 if game.engraving.active(1) else 0.0)+0.05*maxi(0,game.forge.ranks[i]-1)+(0.25 if i==3 and upgrades[i] else 0.0)+(0.2 if selected[i]==2 else 0.0)
 
 func stamina_cost():
 	var i = game.equipped
-	return game.COSTS[i]-([2,1,0,0][i] if upgrades[i] else 0)
+	var base = game.COSTS[i]-([2,1,0,0][i] if upgrades[i] else 0)
+	return maxi(1,base-int(game.engraving.active(0)))
 
 func at_crane():
 	return freight>0 and game.player.position.distance_to(art.crane.position)<2.15 and game.nearby()<0
@@ -189,7 +190,7 @@ func improve(branch):
 	else: return
 	upgrades[i] |= 1<<branch
 	game.equip(i)
-	finish(game.TOOLS[i]+"   ·   "+(SKILLS[i] if branch==0 else MODS[branch]))
+	finish(game.engraving.title(i)+"   ·   "+(SKILLS[i] if branch==0 else MODS[branch]))
 
 func send(preview=false):
 	if freight==0 or surface() or cargo.size()>=CAPACITY[freight]: return 0

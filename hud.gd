@@ -92,9 +92,9 @@ func draw_stats():
 	if gear.kind!=game.equipped:
 		gear.kind = game.equipped
 		gear.queue_redraw()
-	var name_tag = game.TOOLS[game.equipped]
+	var name_tag = game.engraving.title(game.equipped)
 	if game.tool.rank>0: name_tag += " +%d" % game.tool.rank
-	caption(73,102,name_tag,"d9f4f2",17)
+	caption(73,102,name_tag,game.Catalog.TINTS[game.engraving.tiers[game.equipped]],17)
 	var depth = clampf(0.5-game.player.position.y,0,game.terrain.LIMIT)
 	right_label(286,102,"내 집" if game.lodge.inside else ("지상" if depth<0.1 else "%.1f m" % depth),"a4dbe2")
 	caption(994,102,"판매가  "+money(game.total()),"c0e2e7",17)
@@ -162,8 +162,18 @@ func _draw():
 	feed.position.y = 99 if compact else (182 if game.workshop.freight else 131)
 	draw_hints()
 	draw_stats()
+	var e = game.engraving
+	if e.remaining>0:
+		var span = font.get_string_size(e.banner,HORIZONTAL_ALIGNMENT_LEFT,-1,18).x+44
+		draw_style_box(panel,Rect2(640-span/2,247,span,43))
+		caption(662-span/2,275,e.banner,"9af3d8",18)
+	if e.tiers[game.equipped]>0 and not compact and not game.lodge.inside:
+		var top = 211 if game.player.position.y<0 and game.expedition.room()<0 else 131
+		draw_style_box(panel,Rect2(22,top,284,42))
+		caption(41,top+28,"%s  ·  %s" % [game.Catalog.LABELS[e.tiers[game.equipped]],e.NAMES[e.options[game.equipped]]],game.Catalog.TINTS[e.tiers[game.equipped]],17)
+		right_label(286,top+28,"각인석 %d" % e.stones,"cfebe5",16)
 	var goal = game.guide.goal()
-	discovery.position.y = 330 if game.guide.learning() and game.guide.destination()>=0 else 214
+	discovery.position.y = 330 if game.guide.learning() and game.guide.destination()>=0 else (264 if not compact and e.tiers[game.equipped]>0 else 214)
 	if game.guide.learning() and not compact:
 		draw_lesson(goal)
 	elif not goal.is_empty():

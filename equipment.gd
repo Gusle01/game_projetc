@@ -5,6 +5,7 @@ var sleeve = Node3D.new()
 var bit: Node3D
 var age = 0.0
 var kind = 0
+var grade = 0
 var rank = 0
 var module = 0
 var display_only = false
@@ -73,7 +74,8 @@ func glove(pos,dims,tint):
 	node.scale = dims
 	return node
 
-func equip(index,level=0,attachment=0):
+func equip(index,level=0,attachment=0,quality=0):
+	grade = quality
 	rank = level
 	module = attachment
 	lights.clear()
@@ -86,6 +88,16 @@ func equip(index,level=0,attachment=0):
 	if not display_only: hands()
 	if index<2: shovel(index==1)
 	else: drill(index==3)
+	if grade>0:
+		var color = preload("res://catalog.gd").TINTS[grade]
+		var mount = Vector3(0,0.40,0.064) if index<2 else Vector3(0,0.18,0.20)
+		var badge = block(grip,mount,Vector3(0.076,0.076,0.016),"18334c")
+		badge.rotation.z = PI/4
+		var gem = block(badge,Vector3(0,0,0.015),Vector3(0.052,0.052,0.026),color)
+		gem.material_override.emission = Color(color)*0.9
+		for j in grade:
+			var band = collar(grip,0.14+j*0.022,0.014,0.054,color)
+			band.material_override.emission = Color(color)*0.6
 	animate(0,0,0)
 
 func hands():

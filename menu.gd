@@ -548,7 +548,7 @@ func shop_page():
 	balance.text = "소지금  "+cash
 	match shop:
 		1:
-			balance.text += "     ·     사용 중  "+g.TOOLS[g.equipped]
+			balance.text += "     ·     사용 중  "+g.engraving.title(g.equipped)
 			var nav = HBoxContainer.new()
 			nav.add_theme_constant_override("separation",10)
 			options.add_child(nav)

@@ -4,6 +4,37 @@ Steam 출시를 목표로 하는 1인칭 채굴 탐험 게임. 지하 500m까지
 
 ![안전모를 쓴 토리와 시작 화면](docs/screenshots/title.png)
 
+## v0.19 장비 각인과 희귀 장비
+
+**F**로 새로 캐낸 발굴품 8개를 주우면 각인석 1개를 얻습니다. 각인석은 가방 칸을 쓰지 않습니다. 내려놓은 물건, 광차 화물, 옵션으로 얻은 추가 광물은 수집 횟수에 포함되지 않습니다.
+
+지상에서 **K → 보유한 삽이나 드릴 → [각인](docs/screenshots/engraving-tab.png)**을 선택하세요. 카드에서 옵션을 고르고 소모량과 남은 돈을 확인한 뒤 확정하세요. 확정 전에는 **Esc**로 취소할 수 있습니다.
+
+| 첫 각인과 여섯 가지 옵션 | 전설 등급 폭풍 드릴 |
+| --- | --- |
+| ![장비 각인 화면](docs/screenshots/engraving.png) | ![전설 등급과 복제 효과](docs/screenshots/legendary.png) |
+
+| 기본 장비 | 첫 각인 후 | 장착 중 고유 효과 |
+| --- | --- | --- |
+| 나무 삽 | 새싹 삽 | 채굴 체력 소모 1 감소 |
+| 강철 삽 | 지맥 삽 | 채굴 반경 0.15m 증가 |
+| 전동 드릴 | 폭풍 드릴 | 채굴 간격 6% 단축 |
+| 태양 드릴 | 일식 드릴 | 줍기 거리 0.4m 증가 |
+
+첫 각인으로 희귀 장비가 됩니다. 현재 옵션을 다시 선택하면 영웅, 전설 순서로 승급합니다. [다른 옵션으로 교체](docs/screenshots/engraving-swap.png)하면 각인석 1개와 150원을 쓰고 등급을 유지합니다. 장비마다 옵션 하나를 적용하며 강화 단계와 장착한 부품은 유지됩니다.
+
+| 옵션 | 희귀 | 영웅 | 전설 |
+| --- | --- | --- | --- |
+| 등급 달성 비용 | 각인석 1개 + 200원 | 각인석 2개 + 450원 | 각인석 3개 + 800원 |
+| 행운 · 지층별 보너스 광물 1개 | 5% | 9% | 14% |
+| 복제 · 이번에 캐낸 가장 비싼 광물 1개 추가 | 8% | 14% | 20% |
+| 절약 · 이번 채굴 체력 소모 없음 | 20% | 32% | 45% |
+| 폭발 · 이번 채굴 반경 0.8m 증가 | 8% | 14% | 20% |
+| 자력 · 줍기 거리 증가 | 0.5m | 1m | 1.5m |
+| 흡수 · 채굴 직후 체력 최대 6 회복 | 10% | 18% | 26% |
+
+행운과 [복제](docs/screenshots/ore-copy.png)는 광물이 나온 일반 채굴에서 한 번만 판정합니다. 추가로 떨어진 물건도 **F**로 주우세요. 폭약 발파에는 확률 옵션이 발동하지 않습니다.
+
 ## v0.18 모래와 자갈, 폭약 채굴
 
 ![주황색 발파 범위와 발파 직후 떨어지는 광물](docs/screenshots/blast.gif)
@@ -319,7 +350,7 @@ Q로 진 박사의 의뢰와 단서를 확인하세요. 26m와 42m의 상자를 
 
 줍지 않은 광물과 가방에서 내려놓은 물건은 위치와 속도가 함께 저장됩니다. 저장 슬롯은 로컬 1개입니다. Godot 경로는 `user://yard_v8.save`이고 macOS 기본 위치는 `~/Library/Application Support/Godot/app_userdata/지구 반대편까지/yard_v8.save`입니다.
 
-yard_v8.save 파일이 없으면 `yard_v7.save`, `yard_v6.save`, `yard_v5.save`, `yard_v4.save`, `yard_v3.save`, `yard_v2.save` 순으로 기존 기록을 찾습니다. v0.7 이하의 파일은 유지하고, v0.8~v0.18은 같은 파일에 저장합니다. v0.12에서 구입한 기본 개조는 +1로 이어지고 부품과 장착 상태도 유지됩니다. 예전 버전으로 다시 열기 전에는 저장 파일을 백업하세요. 기존 월드에서는 이미 파낸 곳을 피해 최대 세 곳에 새 광맥을 만듭니다. 창고, 개조 상태와 광맥 위치도 저장합니다. 제작 목표, 보관 설정, 진행 중인 납품 의뢰도 함께 저장합니다. 시작 화면의 환경 설정은 별도로 `user://yard_preferences.cfg`에 기록합니다.
+yard_v8.save 파일이 없으면 `yard_v7.save`, `yard_v6.save`, `yard_v5.save`, `yard_v4.save`, `yard_v3.save`, `yard_v2.save` 순으로 기존 기록을 찾습니다. v0.7 이하의 파일은 유지하고, v0.8~v0.19는 같은 파일에 저장합니다. v0.12에서 구입한 기본 개조는 +1로 이어지고 부품과 장착 상태도 유지됩니다. 예전 버전으로 다시 열기 전에는 저장 파일을 백업하세요. 기존 월드에서는 이미 파낸 곳을 피해 최대 세 곳에 새 광맥을 만듭니다. 창고, 개조 상태와 광맥 위치도 저장합니다. 제작 목표, 보관 설정, 진행 중인 납품 의뢰도 함께 저장합니다. 시작 화면의 환경 설정은 별도로 `user://yard_preferences.cfg`에 기록합니다.
 
 ## 범위와 다음 개발
 
@@ -340,6 +371,7 @@ godot --headless --script test_guide.gd --fixed-fps 60 --quit-after 100
 godot --headless --script test_home.gd --fixed-fps 60 --quit-after 150
 godot --headless --script test_interaction.gd --fixed-fps 60 --quit-after 150
 godot --headless --script test_pickup.gd --fixed-fps 60 --quit-after 1000
+godot --headless --script test_engraving.gd --fixed-fps 60 --quit-after 240
 godot --headless --script test_blasting.gd --fixed-fps 60 --quit-after 240
 godot --headless --script test_sites.gd --fixed-fps 60 --quit-after 240
 godot --headless --script test_feedback.gd --fixed-fps 60 --quit-after 160
