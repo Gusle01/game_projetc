@@ -100,6 +100,7 @@ func _ready():
 	clips.vein = chime([392,587,784,1175])
 	for note in [48,53,55,57,60,62,64,67,69,72]:
 		clips[note] = tone(440*pow(2.0,(note-69)/12.0),1.6)
+	clips.blast = tone(92,0.6,true)
 	clips.dig = tone(120,0.18,true)
 	clips.drill = tone(205,0.15,true)
 	clips.thud = tone(74,0.16)
@@ -219,9 +220,9 @@ func ambience(dt,depth,daylight):
 	players[key].pitch_scale = randf_range(0.87,1.1)
 	play(key)
 
-func impact(tool_index,y,ore=false):
+func impact(tool_index,y,ore=false,layer_index=-1):
 	var body = ["dig","steel","drill","solar"][tool_index]
-	var surface = Mining.SURFACES[Mining.surface(y)]
+	var surface = Mining.SURFACES[Mining.surface(y) if layer_index<0 else layer_index]
 	var layers = [body,surface]
 	if ore: layers.append("ring")
 	for key in layers:

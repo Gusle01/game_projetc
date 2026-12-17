@@ -274,6 +274,12 @@ func model(kind):
 	mat.roughness = 0.26 if kind in LUMINOUS else 0.58
 	mat.metallic = 0.25
 	obj.material_override = mat
+	# A falling nugget can pass through the first-person camera.
+	obj.visibility_range_begin = 0.44
+	obj.visibility_range_begin_margin = 0.035
+	for part in obj.get_children():
+		part.visibility_range_begin = 0.44
+		part.visibility_range_begin_margin = 0.035
 	return obj
 
 func sparkle(pos):

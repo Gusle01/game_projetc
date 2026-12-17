@@ -44,7 +44,11 @@ func run():
 			var down = world.intersect_ray(PhysicsRayQueryParameters3D.create(p,p+Vector3.DOWN*20))
 			assert(down and down.position.y < -18 and down.position.y > -21)
 			var up = world.intersect_ray(PhysicsRayQueryParameters3D.create(p,p+Vector3.UP*20))
-			assert(up and up.position.y > -7 and up.position.y < -4)
+			# The upper pass removes support at -6m across the gallery.
+			# Both sand samples must fall, leaving the solid -3m roof intact.
+			assert(not terrain.solid(Vector3i(x,-5,z)) and not terrain.solid(Vector3i(x,-4,z)))
+			assert(terrain.solid(Vector3i(x,-3,z)))
+			assert(up and is_equal_approx(up.position.y,-3.5))
 	durations.sort()
 	print("cuts ",durations.size()," holes ",terrain.holes.size()," dig us median/p95 ",percentile(durations,0.5)," / ",percentile(durations,0.95))
 	if rendered:

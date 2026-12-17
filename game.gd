@@ -69,6 +69,7 @@ var autosave = 0.0
 var wave_delay = 0.0
 var swing = 0.0
 var stroke_time = 0.24
+var blasting = preload("res://blasting.gd").new()
 var mining = preload("res://mining_fx.gd").new()
 var release_to_dig = false
 var lighting_timer = 0.0
@@ -186,6 +187,7 @@ func _ready():
 	forge.game = self
 	forge.rng.randomize()
 	add_child(mining)
+	add_child(blasting)
 	add_child(workshop)
 	workshop.game = self
 	add_child(terrain)
@@ -316,6 +318,10 @@ func _input(event):
 			block_mouse = true
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 		return
+	if blasting.armed and event is InputEventMouseButton and event.pressed:
+		if event.button_index==MOUSE_BUTTON_RIGHT: blasting.cancel()
+		elif event.button_index==MOUSE_BUTTON_LEFT and not block_mouse: blasting.pending = true
+		return
 	if event is InputEventMouseMotion:
 		player.rotate_y(-event.relative.x*0.0025*sensitivity)
 		camera.rotation.x = clamp(camera.rotation.x-event.relative.y*0.0025*sensitivity,-1.56,1.45)
@@ -351,6 +357,7 @@ func _input(event):
 			KEY_1,KEY_2,KEY_3,KEY_4: equip(event.keycode-KEY_1)
 			KEY_J: menu.show_page(-2)
 			KEY_TAB: menu.show_page(-1)
+			KEY_X: blasting.toggle()
 			KEY_F: pickup()
 			KEY_B: eat()
 			KEY_M:
@@ -412,6 +419,7 @@ func equip(index):
 	if not [true,steel,drill,rewarded][index]:
 		message("아직 잠긴 장비입니다 · 철물점 또는 Q 의뢰 확인")
 		return
+	blasting.cancel()
 	equipped = index
 	swing = 0.0
 	tool.equip(index,forge.ranks[index],workshop.selected[index])
@@ -545,24 +553,36 @@ func pickup_hint():
 func dig_interval(depth):
 	return progress.delay(depth)*workshop.delay_factor()*(0.9 if lodge.expanded.has(1) else 1.0)
 
-func dig(hit,normal=Vector3.UP):
+func dig(hit,normal=Vector3.UP,blast=false):
+	if blast and (not blasting.armed or blasting.stock<=0): return
 	if terrain.protected_cells.has(Vector3i(hit.round())) and sites.indoors():
 		message("방 바닥은 튼튼해요   ·   입구로 나가 옆에서 더 내려가세요")
 		return
-	var removed = terrain.excavate(hit,RADII[equipped]+0.15*progress.levels[2]+workshop.radius_bonus())
+	var radius = blasting.RADIUS if blast else RADII[equipped]+0.15*progress.levels[2]+workshop.radius_bonus()
+	var fallen = []
+	var removed = terrain.excavate(hit,radius,fallen)
 	if removed.is_empty():
 		message("500m 도달!  R로 귀환하세요" if hit.y<=-terrain.LIMIT else "채굴 구역 끝입니다")
 		return
-	cooldown = dig_interval(-hit.y)*(2 if stamina<=0 else 1)
-	stamina = max(0,stamina-workshop.stamina_cost())
-	stroke_time = minf(cooldown,[0.36,0.28,0.22,0.17][equipped])
-	swing = 1.0
-	var ore = deposits.reveal(removed,not tool.reduced)
+	var ore = deposits.reveal(removed,not tool.reduced and not blast)
 	workshop.observe(0,removed)
-	sound.impact(equipped,hit.y,ore>=0)
-	guide.strike(ore>=0)
-	master_strike(hit,normal)
-	mining.burst(hit,normal,mining.surface(hit.y),terrain.strata(hit.y,normal.y),equipped,ore,tool.reduced)
+	blasting.collapse(fallen)
+	if blast:
+		cooldown = 0.85
+		swing = 0
+		blasting.detonate(hit,normal,removed)
+	else:
+		var bed = terrain.bed(roundi(hit.y))
+		var resistance = [1.0,0.72,0.88][bed]
+		cooldown = dig_interval(-hit.y)*resistance*(2 if stamina<=0 else 1)
+		stamina = max(0,stamina-workshop.stamina_cost())
+		stroke_time = minf(cooldown,[0.36,0.28,0.22,0.17][equipped])
+		swing = 1.0
+		guide.strike(ore>=0)
+		master_strike(hit,normal)
+		var layer = mining.surface(hit.y) if bed==terrain.ROCK else (0 if bed==terrain.SAND else 3)
+		sound.impact(equipped,hit.y,ore>=0,layer)
+		mining.burst(hit,normal,layer,terrain.strata(hit.y,normal.y),equipped,ore,tool.reduced)
 	if bag.size()>=capacity and not (timer>0 and (notice.text.begins_with("타임캡슐") or notice.text.begins_with("탐험 사건") or notice.text.begins_with("비밀 상자"))):
 		message("가방이 가득 찼어요   ·   남은 광물은 다시 주울 수 있어요")
 	if hit.y <= -8 and not relic:
@@ -572,8 +592,10 @@ func dig(hit,normal=Vector3.UP):
 
 	lodge.dig_pose(hit)
 	lodge.uncover(removed)
+	if blast: SaveData.write(self)
 
 func home():
+	blasting.cancel()
 	workshop.banner_left = 0.0
 	if player.position.y < -0.5:
 		checkpoint = player.position
@@ -647,12 +669,14 @@ func _physics_process(dt):
 	if not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
 		release_to_dig = false
 		block_mouse = false
-	if cooldown<=0 and not block_mouse and not release_to_dig and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
-		var origin = camera.global_position
-		var query = PhysicsRayQueryParameters3D.create(origin,origin-camera.global_basis.z*4,1,[player.get_rid()])
-		var hit = get_world_3d().direct_space_state.intersect_ray(query)
-		if hit and hit.collider == terrain:
-			dig(hit.position-hit.normal*0.35,hit.normal)
+	blasting.clear_cracks()
+	if blasting.armed:
+		blasting.tick()
+	elif not block_mouse and not release_to_dig and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+		if cooldown<=0:
+			var hit = blasting.trace(4)
+			if hit: dig(hit.position-hit.normal*0.35,hit.normal)
+		else: blasting.cracks()
 	elif cooldown<=0: stamina = min(maximum,stamina+dt*1.5)
 	var i = nearby()
 	hud.queue_redraw()

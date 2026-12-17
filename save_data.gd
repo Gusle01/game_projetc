@@ -4,7 +4,7 @@ static func write(game):
 	var path = game.save_path
 	if path.is_empty(): return
 	var data = {
-		"version": 8, "sites": game.sites.state(), "forge": game.forge.state(), "workshop": game.workshop.state(), "orders": game.orders.state(), "held": game.held, "lodge": game.lodge.state(), "sold": game.guide.sold, "guide": game.guide.enabled,
+		"version": 8, "charges": game.blasting.stock, "sites": game.sites.state(), "forge": game.forge.state(), "workshop": game.workshop.state(), "orders": game.orders.state(), "held": game.held, "lodge": game.lodge.state(), "sold": game.guide.sold, "guide": game.guide.enabled,
 		"encounters": game.guide.completed, "levels": game.progress.levels, "events": game.progress.events,
 		"appraisals": game.progress.appraisals, "record": game.progress.record,
 		"day_time": game.day_time, "steel": game.steel, "equipped": game.equipped,
@@ -50,6 +50,7 @@ static func restore(game):
 		game.message("저장 파일을 읽지 못했습니다. 원본을 보호하려고 자동 저장을 껐어요.")
 		return false
 	for key in fields: game.set(key,data[key])
+	game.blasting.stock = data.get("charges",0)
 	game.progress.record = data.get("record",maxf(0,0.5-game.deepest.y) if game.deepest!=null else 0.0)
 	game.guide.sold = data.get("sold",game.drill or data.get("steel",false))
 	game.guide.enabled = data.get("guide",true)

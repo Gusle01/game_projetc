@@ -21,7 +21,16 @@ func _ready():
 func solid(p: Vector3i) -> bool:
 	return p.y <= 0 and not holes.has(p)
 
-func excavate(hit: Vector3, radius: float) -> Array[Vector3i]:
+# Two thin beds per 30m. Only newly unsupported material can come down.
+enum { ROCK, SAND, GRAVEL }
+static func bed(y:int) -> int:
+	if y>=0: return ROCK
+	match (-y)%30:
+		4,5: return SAND
+		10,11: return GRAVEL
+	return ROCK
+
+func excavate(hit: Vector3, radius: float, fallen=null) -> Array[Vector3i]:
 	if boundaries.is_empty(): rebuild()
 	var center = Vector3i(hit.round())
 	var removed: Array[Vector3i] = []
@@ -35,6 +44,14 @@ func excavate(hit: Vector3, radius: float) -> Array[Vector3i]:
 				if Vector3(p).distance_to(hit) <= radius:
 					holes[p] = true
 					removed.append(p)
+	# Expand upward before remeshing. All released ores retain their original IDs.
+	for i in removed.size():
+		var above = removed[i]+Vector3i.UP
+		while bed(above.y)!=ROCK and solid(above) and not protected_cells.has(above):
+			holes[above] = true
+			removed.append(above)
+			if fallen!=null: fallen.append(above)
+			above += Vector3i.UP
 	var dirty = {}
 	for p in removed:
 		update_edges(p)
@@ -146,6 +163,9 @@ func rebuild_section(index):
 	collider.shape = shape
 
 func strata(y: float,ny: float) -> Color:
+	var material = bed(roundi(y))
+	if material==SAND: return Color("d2a258")
+	if material==GRAVEL: return Color("827c79")
 	if y>0.4 and ny>0.85: return Color(0x87bc57ff)
 	if y > -5: return Color(0xa66843ff)
 	if y >= -11: return Color(0x695772ff)

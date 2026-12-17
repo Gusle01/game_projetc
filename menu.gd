@@ -219,6 +219,7 @@ func leave_motion():
 	transition.tween_callback(exit_shade.hide)
 
 func show_page(index):
+	game.blasting.cancel()
 	var opening = not visible
 	if not get_tree().paused:
 		paused_here = true
@@ -364,7 +365,7 @@ func refresh():
 		balance.text = "발굴한 광물을 조준하면 이름과 줍기 안내가 보여요."
 		var controls = [
 			"WASD  이동     ·     마우스  둘러보기     ·     Space  점프",
-			"좌클릭  채굴     ·     1–4  장비 교체     ·     F  줍기",
+			"좌클릭  채굴     ·     1–4  장비     ·     F  줍기     ·     X  발파",
 			"Tab  가방과 제작 목표     ·     B  빵 먹기     ·     T  탐지기",
 			"E  대화와 거래     ·     R  지하에서 2초 눌러 귀환",
 			"J  도감     ·     Q  의뢰     ·     H  목표 표시     ·     M  소리",
@@ -555,6 +556,7 @@ func shop_page():
 			choice("공용 능력 강화",book.open.bind(4),nav).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			if not g.steel:
 				Offer.new().attach(choice("",steel),g,"강철 삽",tool_stats(1),g.PRICES.steel,1)
+			Offer.new().attach(choice("",g.blasting.buy),g,"폭약 1개","X  범위 확인   ·   보유 %d개" % g.blasting.stock,g.blasting.PRICE)
 			if not g.drill:
 				Offer.new().attach(action,g,"전동 드릴",tool_stats(2),g.PRICES.drill,2,true)
 			elif g.capacity<20:

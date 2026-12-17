@@ -4,6 +4,16 @@ Steam 출시를 목표로 하는 1인칭 채굴 탐험 게임. 지하 500m까지
 
 ![안전모를 쓴 토리와 시작 화면](docs/screenshots/title.png)
 
+## v0.18 모래와 자갈, 폭약 채굴
+
+![주황색 발파 범위와 발파 직후 떨어지는 광물](docs/screenshots/blast.gif)
+
+1. [철물점](docs/screenshots/blast-shop.png)에서 폭약을 개당 **180원**에 구매하세요. 폭약은 가방 칸을 쓰지 않습니다.
+2. 지하에서 **X**를 누르고 7m 이내의 지형을 조준하세요. 지하 약 4m부터 [주황색 줄무늬](docs/screenshots/blast-aim.png)로 반경 3.2m의 발파 범위를 표시합니다. 보호된 바닥과 채굴 구역 밖은 그대로 남습니다.
+3. **좌클릭**하면 체력 소모 없이 한 번 발파하고 원래 장비로 돌아갑니다. **X**나 **우클릭**으로 취소할 수 있습니다. 메뉴를 열거나 귀환해도 취소됩니다. 발파로 떨어진 광물은 **F**로 주우세요.
+
+황토색 모래와 회색 자갈은 같은 깊이의 암석보다 빨리 파집니다. 아래를 파면 [위에 있던 모래와 자갈도 무너져 내립니다](docs/screenshots/sand-collapse.gif). 잔해는 잠시 뒤 사라지고 광물은 남습니다. **Esc → 효과 줄이기**를 켜면 잔해 수가 줄고 섬광과 균열 연출을 생략합니다.
+
 ## v0.17 광부의 일기와 숨겨진 방
 
 **Q**에서 광부의 집이 있는 깊이와 방향을 확인하세요. 입구와 깊이 차이가 3.2m 이내이면 화면 아래에 단서와 거리가 표시됩니다. 화살표는 바라보는 방향을 기준으로 합니다. ↑가 보이면 앞으로 파세요. **H**로 안내를 끄고 켤 수 있습니다.
@@ -309,7 +319,7 @@ Q로 진 박사의 의뢰와 단서를 확인하세요. 26m와 42m의 상자를 
 
 줍지 않은 광물과 가방에서 내려놓은 물건은 위치와 속도가 함께 저장됩니다. 저장 슬롯은 로컬 1개입니다. Godot 경로는 `user://yard_v8.save`이고 macOS 기본 위치는 `~/Library/Application Support/Godot/app_userdata/지구 반대편까지/yard_v8.save`입니다.
 
-yard_v8.save 파일이 없으면 `yard_v7.save`, `yard_v6.save`, `yard_v5.save`, `yard_v4.save`, `yard_v3.save`, `yard_v2.save` 순으로 기존 기록을 찾습니다. v0.7 이하의 파일은 유지하고, v0.8~v0.17은 같은 파일에 저장합니다. v0.12에서 구입한 기본 개조는 +1로 이어지고 부품과 장착 상태도 유지됩니다. 예전 버전으로 다시 열기 전에는 저장 파일을 백업하세요. 기존 월드에서는 이미 파낸 곳을 피해 최대 세 곳에 새 광맥을 만듭니다. 창고, 개조 상태와 광맥 위치도 저장합니다. 제작 목표, 보관 설정, 진행 중인 납품 의뢰도 함께 저장합니다. 시작 화면의 환경 설정은 별도로 `user://yard_preferences.cfg`에 기록합니다.
+yard_v8.save 파일이 없으면 `yard_v7.save`, `yard_v6.save`, `yard_v5.save`, `yard_v4.save`, `yard_v3.save`, `yard_v2.save` 순으로 기존 기록을 찾습니다. v0.7 이하의 파일은 유지하고, v0.8~v0.18은 같은 파일에 저장합니다. v0.12에서 구입한 기본 개조는 +1로 이어지고 부품과 장착 상태도 유지됩니다. 예전 버전으로 다시 열기 전에는 저장 파일을 백업하세요. 기존 월드에서는 이미 파낸 곳을 피해 최대 세 곳에 새 광맥을 만듭니다. 창고, 개조 상태와 광맥 위치도 저장합니다. 제작 목표, 보관 설정, 진행 중인 납품 의뢰도 함께 저장합니다. 시작 화면의 환경 설정은 별도로 `user://yard_preferences.cfg`에 기록합니다.
 
 ## 범위와 다음 개발
 
@@ -330,6 +340,7 @@ godot --headless --script test_guide.gd --fixed-fps 60 --quit-after 100
 godot --headless --script test_home.gd --fixed-fps 60 --quit-after 150
 godot --headless --script test_interaction.gd --fixed-fps 60 --quit-after 150
 godot --headless --script test_pickup.gd --fixed-fps 60 --quit-after 1000
+godot --headless --script test_blasting.gd --fixed-fps 60 --quit-after 240
 godot --headless --script test_sites.gd --fixed-fps 60 --quit-after 240
 godot --headless --script test_feedback.gd --fixed-fps 60 --quit-after 160
 godot --headless --script test_visual.gd --fixed-fps 60 --quit-after 100

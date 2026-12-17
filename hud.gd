@@ -123,6 +123,13 @@ func draw_hints():
 		var span = font.get_string_size(game.notice.text,HORIZONTAL_ALIGNMENT_LEFT,-1,size_px).x+42
 		draw_style_box(panel,Rect2(640-span/2,581,span,44))
 	if not game.hint.visible: return
+	if game.blasting.armed:
+		var blast = game.blasting
+		draw_style_box(panel,Rect2(350,640,580,54))
+		key_label("X",368,654,32,true)
+		caption(412,674,"폭약 %d개   ·   반경 3.2m" % blast.stock,"ffcf76",18)
+		caption(612,674,"좌클릭 발파   /   X 취소" if blast.ready_to_fire else blast.status,"fff2d8",18)
+		return
 	if not interaction.is_empty():
 		var width = font.get_string_size(interaction,HORIZONTAL_ALIGNMENT_LEFT,-1,19).x+80
 		var left = roundf(640-width/2)
@@ -182,7 +189,17 @@ func _draw():
 		caption(499,114,"희귀 광맥 발견",w.TINT[w.banner],19)
 		draw_line(Vector2(628,96),Vector2(628,118),Color("ffffff55"),1)
 		caption(645,114,w.SEAMS[w.banner],"fff4d6",20)
-	draw_reticle()
+	if game.blasting.armed:
+		var tint = Color("ffcb69" if game.blasting.ready_to_fire else "ffa78c")
+		draw_arc(Vector2(640,360),18,0,TAU,32,Color("16232c"),5,true)
+		draw_arc(Vector2(640,360),18,0,TAU,32,tint,2,true)
+		draw_circle(Vector2(640,360),3,tint)
+	else:
+		draw_reticle()
+		if game.blasting.stock>0 and not compact and not game.lodge.inside:
+			draw_style_box(panel,Rect2(1100,645,157,46))
+			key_label("X",1112,655,32,true)
+			caption(1155,674,"폭약 %d개" % game.blasting.stock,"ffdb95",17)
 	if game.recall>0:
 		var progress = clampf(game.recall/2,0,1)
 		draw_arc(Vector2(640,360),30,0,TAU,64,Color("102b36cc"),7,true)

@@ -1,6 +1,9 @@
 shader_type spatial;
 render_mode cull_disabled;
 varying vec3 world;
+uniform vec3 aim;
+uniform float blast_radius = 0.0;
+uniform float fracture = 0.0;
 
 void vertex() {
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -32,6 +35,23 @@ void fragment() {
 	base *= 0.82 + bed*0.19 + grain*0.16 + (grit-0.5)*0.085;
 	base += grass * vec3(0.07,0.042,0.0) * smoothstep(0.3,0.8,bed);
 	base *= 1.0 + seam * (0.09+rock*0.15) * (1.0-grass);
+	if (blast_radius > 0.0) {
+		float d = distance(world, aim);
+		float edge = 1.0 - smoothstep(0.025, 0.09, abs(d-blast_radius));
+		float zone = 1.0 - smoothstep(blast_radius-0.05, blast_radius, d);
+		float bands = step(0.87, fract((world.x+world.z-world.y)*2.3));
+		base = mix(base,vec3(0.96,0.32,0.05),zone*(0.24+0.16*bands));
+		EMISSION = vec3(1.0,0.51,0.08)*(edge+zone*0.09);
+	}
+	if (fracture > 0.0) {
+		vec3 offset = world-aim;
+		float d = length(offset);
+		vec2 uv = offset.xz + offset.y*vec2(0.72,-1.21);
+		float angle = atan(uv.y,uv.x+0.00001);
+		float fissure = abs(sin(3.0*angle + 0.95*noise2(uv*17.0) + sin(angle*5.0)*0.7));
+		float extent = fracture*(0.46+0.25*noise2(uv*4.0));
+		base *= 1.0 - 0.84*(1.0-smoothstep(0.008,0.027,fissure*d))*(1.0-smoothstep(extent*0.6,extent,d));
+	}
 	ALBEDO = base;
 	ROUGHNESS = 0.94;
 }
