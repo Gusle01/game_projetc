@@ -80,7 +80,7 @@ func setup():
 		if ore:
 			ore.position = Vector3(cell)+Vector3.BACK*0.73
 			ore.position.y += 0.16*sin(cell.x*11.0)
-			ore.material_override.emission = Color(game.Catalog.COLORS[veins[cell]])*0.38
+			if ore.material_override is StandardMaterial3D: ore.material_override.emission = Color(game.Catalog.COLORS[veins[cell]])*0.38
 	add_child(art)
 	art.build(self)
 

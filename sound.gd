@@ -100,6 +100,35 @@ func contact(layer):
 	sample.data = data
 	return sample
 
+# Synthesize the tool separately from the existing eight terrain textures.
+func tool_voice(index):
+	var sample = AudioStreamWAV.new()
+	sample.mix_rate = RATE
+	sample.format = AudioStreamWAV.FORMAT_16_BITS
+	var rng = RandomNumberGenerator.new()
+	rng.seed = 2300+index
+	var frames = int(RATE*[0.24,0.25,0.17,0.16][index])
+	var data = PackedByteArray()
+	data.resize(frames*2)
+	var low = 0.0
+	var phase = 0.0
+	for i in frames:
+		var t = float(i)/RATE
+		var noise = rng.randf_range(-1,1)
+		low = lerpf(low,noise,0.21)
+		var fundamental = [84,117,92,128][index]
+		phase += TAU*(fundamental+108*exp(-t*72))/RATE
+		var wave = 0.79*sin(phase)*exp(-t*27)+0.52*noise*exp(-t*120)
+		match index:
+			0: wave += (low*1.6+0.26*sin(phase*2.31))*exp(-t*18)
+			1: wave += (0.32*sin(TAU*687*t)+0.16*sin(TAU*1118*t)+0.38*noise)*exp(-t*16)
+			2: wave += (0.49*sin(phase*2.45)+0.55*noise)*pow(cos(PI*34*t),4)*exp(-t*9)
+			3: wave += (0.39*sin(phase*2.15)+0.18*sin(phase*3.23)+0.52*low)*exp(-t*12)
+		var envelope = minf(1.0,t*1250)*minf(1.0,(frames-1-i)/(RATE*0.028))
+		data.encode_s16(i*2,roundi(23100*tanh(wave)*envelope))
+	sample.data = data
+	return sample
+
 func _ready():
 	cave_bus = "Cavern_"+str(get_instance_id())
 	AudioServer.add_bus()
@@ -119,11 +148,11 @@ func _ready():
 	for note in [48,53,55,57,60,62,64,67,69,72]:
 		clips[note] = tone(440*pow(2.0,(note-69)/12.0),1.6)
 	clips.blast = tone(92,0.6,true)
-	clips.dig = tone(120,0.18,true)
-	clips.drill = tone(205,0.15,true)
+	clips.dig = tool_voice(0)
+	clips.drill = tool_voice(2)
 	clips.thud = tone(74,0.16)
-	clips.steel = tone(545,0.22)
-	clips.solar = tone(310,0.15)
+	clips.steel = tool_voice(1)
+	clips.solar = tool_voice(3)
 	clips.ring = tone(1244,0.16)
 	for i in 3: clips["signal%d" % i] = tone([523,659,784][i],0.48)
 	clips.find = tone(988,0.26)
@@ -245,12 +274,14 @@ func ambience(dt,depth,daylight):
 
 func impact(tool_index,y,ore=false,layer_index=-1):
 	var body = ["dig","steel","drill","solar"][tool_index]
-	var surface = Mining.SURFACES[Mining.surface(y) if layer_index<0 else layer_index]
+	var layer_id = Mining.surface(y) if layer_index<0 else layer_index
+	var surface = Mining.SURFACES[layer_id]
+	var pitch = 0.87+0.13*Mining.hardness(layer_id,ore)
 	var layers = [body,surface]
 	if ore: layers.append("ring")
 	for key in layers:
-		players[key].pitch_scale = randf_range(0.91,1.09)
-		base_db[key] = -11 if key==body else -15
+		players[key].pitch_scale = pitch*randf_range(0.96,1.04)
+		base_db[key] = -11 if key==body else (-19 if key=="ring" else -14)
 		update_level(key)
 		play(key)
 

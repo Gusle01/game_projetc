@@ -31,7 +31,10 @@ func run():
 	assert(g.deposits.ores[cell]==3)
 	g.dig(Vector3(cell))
 	assert(g.deposits.loose.has(cell) and g.bag.is_empty())
-	g.player.position = Vector3(cell)
+	# Aim directly at the test ingot even when the same strike released other ore.
+	g.player.position = Vector3(cell)+Vector3(0,-0.6,0.55)
+	g.camera.look_at(Vector3(cell))
+	assert(g.nearest_item()==cell)
 	press(g,KEY_F)
 	assert(g.bag.has(3) and t.current.count==1)
 	g.stamina = 40

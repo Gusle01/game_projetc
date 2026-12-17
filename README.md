@@ -4,6 +4,20 @@ Steam 출시를 목표로 하는 1인칭 채굴 탐험 게임. 지하 500m까지
 
 ![안전모를 쓴 토리와 시작 화면](docs/screenshots/title.png)
 
+## v0.23 채굴 동작과 광물 표현
+
+[장비 네 종류의 채굴 동작과 소리 보기 · 약 10초](docs/screenshots/mining-v023.mp4)
+
+같은 30m 시험 갱도에서 금괴와 자수정, 수정을 비교했습니다. 바위 안에 가려졌던 광물을 깎인 벽면에 맞춰 배치하고, 랜턴을 비추는 각도에 따라 금속과 결정의 반사가 달라지게 했습니다.
+
+| v0.22 | v0.23 |
+| --- | --- |
+| ![광물이 일부 가려진 벽면](docs/screenshots/minerals-v022.png) | ![금괴와 결정이 드러난 벽면](docs/screenshots/minerals-v023.png) |
+
+- 삽은 찍고 튕겨 나오는 동작, 드릴은 회전하며 밀고 들어가는 동작을 강조했습니다. 흙과 암석, 광물에 따라 손에 전해지는 반동과 타격음이 달라집니다.
+- 흙에서는 먼지가 오래 퍼지고, 광물을 캐면 결정 조각과 짧은 반사광이 나타납니다. 조준 방향과 채굴 속도는 유지됩니다.
+- **Esc** 환경 설정에서 **효과 줄이기**를 켜면 채굴 반동과 드릴 진동, 먼지와 순간 조명을 줄일 수 있습니다. 광물은 **F**로 줍습니다.
+
 ## v0.22 숨은 보물방과 귀환 정산
 
 첫 황금 광맥은 **7~8m** 부근에 있습니다. 깊이에 가까워지면 방향 화살표와 거리가 표시됩니다. **H**로 안내를 다시 켤 수 있습니다. 기둥 사이의 상자에 다가가 **E**로 보너스를 받고, 상자 뒤 벽을 직접 캐세요. 바닥에 떨어진 광물은 **F**로 줍습니다.
@@ -396,7 +410,7 @@ Q로 진 박사의 의뢰와 단서를 확인하세요. 26m와 42m의 상자를 
 
 줍지 않은 광물과 가방에서 내려놓은 물건은 위치와 속도가 함께 저장됩니다. 저장 슬롯은 로컬 1개입니다. Godot 경로는 `user://yard_v8.save`이고 macOS 기본 위치는 `~/Library/Application Support/Godot/app_userdata/지구 반대편까지/yard_v8.save`입니다.
 
-yard_v8.save 파일이 없으면 `yard_v7.save`, `yard_v6.save`, `yard_v5.save`, `yard_v4.save`, `yard_v3.save`, `yard_v2.save` 순으로 기존 기록을 찾습니다. v0.7 이하의 파일은 유지하고, v0.8부터 v0.22까지는 같은 파일에 저장합니다. v0.12에서 구입한 기본 개조는 +1로 이어지고 부품과 장착 상태도 유지됩니다. 예전 버전으로 다시 열기 전에는 저장 파일을 백업하세요. 기존 월드에서는 이미 파낸 곳을 피해 최대 세 곳에 새 광맥을 만듭니다. 창고, 개조 상태와 광맥 위치도 저장합니다. 제작 목표, 보관 설정, 진행 중인 납품 의뢰도 함께 저장합니다. 시작 화면의 환경 설정은 별도로 `user://yard_preferences.cfg`에 기록합니다.
+yard_v8.save 파일이 없으면 `yard_v7.save`, `yard_v6.save`, `yard_v5.save`, `yard_v4.save`, `yard_v3.save`, `yard_v2.save` 순으로 기존 기록을 찾습니다. v0.7 이하의 파일은 유지하고, v0.8부터 v0.23까지는 같은 파일에 저장합니다. v0.12에서 구입한 기본 개조는 +1로 이어지고 부품과 장착 상태도 유지됩니다. 예전 버전으로 다시 열기 전에는 저장 파일을 백업하세요. 기존 월드에서는 이미 파낸 곳을 피해 최대 세 곳에 새 광맥을 만듭니다. 창고, 개조 상태와 광맥 위치도 저장합니다. 제작 목표, 보관 설정, 진행 중인 납품 의뢰도 함께 저장합니다. 시작 화면의 환경 설정은 별도로 `user://yard_preferences.cfg`에 기록합니다.
 
 ## 범위와 다음 개발
 
@@ -411,6 +425,7 @@ macOS와 Linux에서는 프로젝트 루트에서 `./run_tests.sh`로 전체 검
 ```sh
 godot --headless --script test.gd --fixed-fps 60 --quit-after 700
 godot --headless --script test_expedition.gd --fixed-fps 60 --quit-after 3600
+godot --headless --script test_impact.gd --fixed-fps 60 --quit-after 150
 godot --headless --script test_trail.gd --fixed-fps 60 --quit-after 200
 godot --headless --script test_town.gd --fixed-fps 60 --quit-after 200
 godot --headless --script test_village.gd --fixed-fps 60 --quit-after 100

@@ -197,6 +197,7 @@ func _ready():
 	add_child(workshop)
 	workshop.game = self
 	add_child(terrain)
+	deposits.terrain = terrain
 	add_child(deposits)
 	add_child(expedition)
 	add_child(sites)
@@ -449,6 +450,7 @@ func equip(index):
 	blasting.cancel()
 	equipped = index
 	swing = 0.0
+	tool.resistance = 1.0
 	tool.equip(index,forge.ranks[index],workshop.selected[index],engraving.tiers[index])
 
 func buy_steel():
@@ -614,6 +616,7 @@ func dig(hit,normal=Vector3.UP,blast=false):
 		guide.strike(ore>=0)
 		master_strike(hit,normal)
 		var layer = mining.surface(hit.y) if bed==terrain.ROCK else (0 if bed==terrain.SAND else 3)
+		tool.resistance = mining.hardness(layer,ore>=0)
 		sound.impact(equipped,hit.y,ore>=0,layer)
 		mining.burst(hit,normal,layer,terrain.strata(hit.y,normal.y),equipped,ore,tool.reduced)
 	if bag.size()>=capacity and not (timer>0 and (notice.text.begins_with("타임캡슐") or notice.text.begins_with("탐험 사건") or notice.text.begins_with("비밀 상자"))):

@@ -36,6 +36,24 @@ void fragment() {
 	base *= 0.82 + bed*0.19 + grain*0.16 + (grit-0.5)*0.085;
 	base += grass * vec3(0.07,0.042,0.0) * smoothstep(0.3,0.8,bed);
 	base *= 1.0 + seam * (0.09+rock*0.15) * (1.0-grass);
+	// Broken strata with a narrow sunlit lip. Attenuate fine detail in the distance.
+	float near_wall = (1.0-grass)*(1.0-smoothstep(3.0,10.0,length(VERTEX)));
+	float relief = 0.0;
+	if (near_wall > 0.0) {
+		float fault = noise2(p*3.7 + bed*1.35);
+		float vein = abs(fault-0.49 + (grain-0.5)*0.075);
+		float cut = (1.0-smoothstep(0.008,0.041,vein))*smoothstep(0.37,0.72,bed);
+		float lip = 1.0-smoothstep(0.0,0.026,abs(vein-0.047));
+		base *= 1.0+near_wall*(0.22*(fault-0.5)+rock*(0.085*lip-0.25*cut));
+		relief = near_wall*(0.011*fault+0.003*grain+rock*(0.005*seam-0.0025*cut));
+	}
+	vec3 dx = dFdx(VERTEX);
+	vec3 dy = dFdy(VERTEX);
+	vec3 r1 = cross(dy,NORMAL);
+	vec3 r2 = cross(NORMAL,dx);
+	float determinant = dot(dx,r1);
+	vec3 slope = r1*dFdx(relief)+r2*dFdy(relief);
+	NORMAL = normalize(NORMAL-sign(determinant)*slope/max(abs(determinant),0.000001));
 	if (blast_radius > 0.0) {
 		float d = distance(world, aim);
 		float edge = 1.0 - smoothstep(0.025, 0.09, abs(d-blast_radius));
@@ -55,11 +73,11 @@ void fragment() {
 	}
 	// A soft central hotspot keeps rock faces readable in the compatibility renderer.
 	if (lamp_power>0.0) {
-		float cone = smoothstep(0.78,0.98,VIEW.z);
+		float cone = 0.65*smoothstep(0.72,0.98,VIEW.z)+0.35*smoothstep(0.94,1.0,VIEW.z);
 		float reach = 1.0-smoothstep(2.0,10.0,length(VERTEX));
 		float diffuse = max(0.0,dot(NORMAL,VIEW));
 		EMISSION += (base*vec3(0.48,0.40,0.32)+vec3(0.036,0.026,0.016))*cone*reach*lamp_power*(0.35+0.65*diffuse);
 	}
 	ALBEDO = base;
-	ROUGHNESS = 0.94;
+	ROUGHNESS = 0.94 - rock*near_wall*(0.14+0.12*seam);
 }

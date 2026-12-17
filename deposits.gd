@@ -11,6 +11,7 @@ var aim_shapes := {}
 var next_id = 1
 var collected := {}
 var world_seed: int
+var terrain
 
 func generate(seed_value: int):
 	world_seed = seed_value
@@ -78,16 +79,16 @@ func reveal(removed,flash=false):
 					remove_child(obj)
 					visible_ores.erase(p)
 				else:
-					obj = model(ores[p])
+					obj = loot_model(ores[p])
 				release(p,ores[p],obj,Vector3(p))
 				if richest<0 or Catalog.VALUES[ores[p]]>Catalog.VALUES[richest]:
 					richest = ores[p]
 				if flash: sparkle(Vector3(p))
 			elif not visible_ores.has(p):
-				var obj = model(ores[p])
+				var obj = loot_model(ores[p])
 				add_child(obj)
 				visible_ores[p] = obj
-				obj.position = Vector3(p) - Vector3(offset)*0.37
+				obj.position = exposed_position(cell,p)
 				if flash: sparkle(obj.position - Vector3(offset)*0.17)
 	# Rebuilding a chunk can remove the resting surface of a sleeping body.
 	if not removed.is_empty():
@@ -115,7 +116,7 @@ func release(key,kind,obj,pos):
 	return body
 
 func drop(kind,pos):
-	var body = release(next_id,kind,model(kind),pos)
+	var body = release(next_id,kind,loot_model(kind),pos)
 	next_id += 1
 	return body
 
@@ -129,7 +130,7 @@ func restore_drops(saved):
 		var data = saved[key]
 		if key is int: next_id = maxi(next_id,key+1)
 		elif not ores.has(key) or collected.has(key): continue
-		var body = release(key,data[0],model(data[0]),data[1].origin)
+		var body = release(key,data[0],loot_model(data[0]),data[1].origin)
 		body.restore(data)
 
 func location(cell):
@@ -195,11 +196,6 @@ func model(kind):
 			gem.height = 0.72
 			gem.top_radius = 0.0
 			gem.radial_segments = 5
-		3:
-			gem.radial_segments = 4
-			gem.height = 0.23
-			gem.top_radius = 0.18
-			obj.scale.z = 1.65
 	if kind>=8:
 		gem.radial_segments = 4+kind%5
 		gem.height = 0.22+0.08*(kind%4)
@@ -208,8 +204,12 @@ func model(kind):
 			gem.radial_segments = 4
 			gem.top_radius = 0.23
 			gem.height = 0.35
-	obj.mesh = gem
+	obj.mesh = ingot() if kind==3 else gem
 	match kind:
+		3:
+			var stamp = BoxMesh.new()
+			stamp.size = Vector3(0.082,0.012,0.082)
+			detail(obj,stamp,Vector3.UP*0.094,"ffdc74").rotate_y(PI/4)
 		8,9,10,11,14,16,24,25,42:
 			var stone = SphereMesh.new()
 			stone.radial_segments = 7
@@ -374,3 +374,55 @@ func crystal(kind):
 			surface.add_vertex(point)
 	surface.generate_normals()
 	return surface.commit()
+
+# Decorative copies have independently animated materials. Only real loot
+# shares these finishes, including when a dropped item is restored.
+var finishes = {}
+
+func loot_model(kind):
+	var obj = model(kind)
+	var gem = kind in [2,4,5,13,32,34,35,37,38,41,44,46]
+	if not gem and kind not in [0,1,3,9,10,11,45]: return obj
+	if not finishes.has(kind):
+		var finish = ShaderMaterial.new()
+		finish.shader = preload("res://mineral.gdshader")
+		finish.set_shader_parameter("tint",Color(COLORS[kind]))
+		finish.set_shader_parameter("crystal",gem)
+		finishes[kind] = finish
+	obj.material_override = finishes[kind]
+	for child in obj.get_children():
+		if gem: child.material_override = finishes[kind]
+		else:
+			child.material_override.metallic = 0.48
+			child.material_override.roughness = 0.34
+	return obj
+
+# The diagonal shared by both triangles is on the smoothed terrain surface.
+func exposed_position(cell,rock):
+	var middle = (Vector3(cell)+Vector3(rock))*0.5
+	if terrain:
+		var quad = terrain.boundaries.get(terrain.section(cell.y),{}).get(cell+rock)
+		if quad: middle = (terrain.points[quad[0]]+terrain.points[quad[2]])*0.5
+	return middle-Vector3(cell-rock)*0.045
+
+static var ingot_mesh: ArrayMesh
+
+static func ingot():
+	if ingot_mesh: return ingot_mesh
+	var st = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_smooth_group(-1)
+	var rim = [Vector3(-0.215,0,-0.105),Vector3(-0.175,0,-0.145),Vector3(0.175,0,-0.145),Vector3(0.215,0,-0.105),
+		Vector3(0.215,0,0.105),Vector3(0.175,0,0.145),Vector3(-0.175,0,0.145),Vector3(-0.215,0,0.105)]
+	for j in 8:
+		var a = rim[j]
+		var b = rim[(j+1)%8]
+		var top = Vector3.UP*0.093
+		var lo = Vector3.DOWN*0.093
+		var u = a*0.78+top
+		var v = b*0.78+top
+		for p in [top,u,v,lo,b+lo,a+lo,u,a+lo,b+lo,u,b+lo,v]:
+			st.add_vertex(p)
+	st.generate_normals()
+	ingot_mesh = st.commit()
+	return ingot_mesh

@@ -4,6 +4,7 @@ var grip = Node3D.new()
 var sleeve = Node3D.new()
 var bit: Node3D
 var age = 0.0
+var resistance = 1.0
 var kind = 0
 var grade = 0
 var rank = 0
@@ -38,6 +39,9 @@ func part(parent, pos, mesh, tint):
 	var mat = StandardMaterial3D.new()
 	mat.albedo_color = Color(tint)
 	mat.roughness = 0.56
+	if tint in ["bed0d8","57718b","748da4","335270","d5e4ea","69e3dd","efac49","ffce48","36445a"]:
+		mat.metallic = 0.47
+		mat.roughness = 0.27
 	mat.emission_enabled = true
 	mat.emission = Color(tint)*0.13
 	node.material_override = mat
@@ -120,6 +124,12 @@ func shovel(steel):
 	blade(false,"335270" if steel else "748da4")
 	blade(true,rim)
 	tube(grip,Vector3(0,0.34,0.021),0.17,0.018,0.04,"4a6171")
+	# Rolled shoulders and rivets catch the light on the back of the blade.
+	for side in [-1,1]:
+		var lip = block(grip,Vector3(side*0.136,0.43,0.053),Vector3(0.017,0.16,0.021),rim)
+		lip.rotate_z(side*0.034)
+		for h in [0.36,0.47]:
+			block(grip,Vector3(side*0.083,h,0.021),Vector3(0.017,0.017,0.012),"efac49")
 	if rank>0: reinforce_blade()
 	for h in [0.32,0.38]:
 		block(grip,Vector3(0,h,0.052),Vector3.ONE*0.013,rim)
@@ -171,6 +181,18 @@ func drill(solar):
 		var r = 0.094-j*0.012
 		tube(bit,Vector3.UP*(0.236+0.045*j),0.054,r*0.65,r,"bed0d8" if j%2 else "57718b").rotation.y = j*0.25
 
+	# Two helical cutting edges make the bit rotation legible.
+	for j in 12:
+		var a = j*0.79
+		var r = 0.099-j*0.0068
+		for side in [-1,1]:
+			var tooth = block(bit,Vector3(side*cos(a)*r,0.227+0.025*j,side*sin(a)*r),Vector3(0.018,0.029,r*0.89),"ffce48" if solar else "bed0d8")
+			tooth.rotation.y = -a
+			tooth.rotate_object_local(Vector3.RIGHT,side*0.42)
+	for side in [-1,1]:
+		for j in 3:
+			var lamp = block(motor,Vector3(side*0.065,0.093,-0.13+j*0.038),Vector3(0.026,0.022,0.022),accent)
+			lamp.material_override.emission = Color(accent)*0.66
 	if rank>0: reinforce_motor(motor)
 
 func reinforce_blade():
@@ -257,9 +279,13 @@ func animate(dt, swing, speed):
 	if display_only: return
 	# swing counts down from 1 to 0 within one strike, even with speed upgrades.
 	var t = 1.0-swing
-	var reach = [0.23,0.16,0.19,0.13][kind]
-	var hit = smoothstep(0,reach,t)*(1.0-smoothstep(reach,0.84,t))
-	var lift = sin(PI*smoothstep(reach,1,t))
+	# Reach the material on the first frames, hold briefly, recoil, then settle.
+	var reach = [0.115,0.105,0.14,0.12][kind]
+	var drive = 1.0-pow(1.0-clampf(t/reach,0,1),2)
+	var hit = drive*(1.0-smoothstep(0.22,0.63 if kind<2 else 0.76,t))
+	var rebound = sin(PI*smoothstep(0.22,0.58,t))*resistance
+	var lift = sin(PI*smoothstep(0.42,1,t))
+	if reduced: rebound = 0.0
 	var strength = 0.32 if reduced else 1.0
 	hit *= strength
 	lift *= strength
@@ -267,18 +293,19 @@ func animate(dt, swing, speed):
 	grip.position = Vector3(0.48,-0.408+sway,-0.62)
 	if kind<2:
 		var steel = kind==1
-		grip.position += Vector3(-0.16,0.065,-0.13)*hit
-		grip.position += Vector3(0.018,0.038,0.058)*lift
-		grip.rotation = Vector3(-0.68-1.2*hit+0.15*lift,0.06,0.27-0.25*hit)
+		grip.position += Vector3(-0.224 if steel else -0.188,0.106,-0.22)*hit
+		grip.position += Vector3(0.026,-0.026,0.074)*rebound
+		grip.position += Vector3(0.018,0.055,0.071)*lift
+		grip.rotation = Vector3(-0.68-0.93*hit+0.18*lift+0.12*rebound,0.06+0.12*hit,0.27-0.25*hit)
 		# Scoop with the wooden handle, cut diagonally with the steel edge.
 		grip.rotation.z += 0.21*hit if steel else -0.18*lift
 		grip.position.x -= 0.046*lift if steel else 0.0
 	else:
 		var solar = kind==3
-		var pulse = 0.0 if reduced else sin(t*TAU*(2 if solar else 3))*hit
-		grip.position += Vector3(0.036,-0.024,-0.052)+Vector3(-0.06,0.018,-0.09)*hit
-		grip.position.z += 0.033*lift+0.018*pulse
-		grip.rotation = Vector3(-0.17+0.045*lift,0.48,0.075*hit if solar else 0.035*pulse)
+		var pulse = 0.0 if reduced else sin(t*TAU*(2 if solar else 3))*hit*resistance
+		grip.position += Vector3(0.036,-0.024,-0.052)+Vector3(-0.096,0.033,-0.15)*hit
+		grip.position.z += 0.033*lift+0.023*pulse+0.074*rebound
+		grip.rotation = Vector3(-0.17+0.045*lift+0.065*rebound,0.48-0.08*hit,0.075*hit if solar else 0.035*pulse)
 		if swing>0 and not reduced: bit.rotate_y(dt*(16+hit*(46 if solar else 27)))
 	var wrist = grip.position + Vector3(0.046,-0.015,0.045)
 	var elbow = Vector3(0.57,-0.56,-0.1)
