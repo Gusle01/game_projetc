@@ -34,7 +34,7 @@ static func greeting(g,i):
 			return "26m에서 이상한 빛을 봤네. Q로 내 기록을 읽어 보게."
 		4:
 			if not g.lift: return "개통비는 딱 한 번이에요. 돌아온 깊이까지 태워 드리죠."
-			if g.checkpoint==null: return "지하에서 R을 2초 누르세요. 출발 지점을 기록해 둘게요."
+			if g.checkpoint==null: return "지하에서 V로 정거장을 수리하면 지상과 연결돼요."
 			return "문 닫습니다! 이번 정차역은 지하 %.1fm예요." % (0.5-g.checkpoint.y)
 	return ""
 

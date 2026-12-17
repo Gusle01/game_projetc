@@ -50,7 +50,7 @@ func rect(x,y,w,h,c,r=12):
 	draw_style_box(box,Rect2(x,y,w,h))
 
 func words(x,y,s,c=PAPER,px=18):
-	draw_string(font,Vector2(x,y),s,HORIZONTAL_ALIGNMENT_LEFT,-1,px,c)
+	draw_string(font,Vector2(x,y),g.keys.text(s),HORIZONTAL_ALIGNMENT_LEFT,-1,px,c)
 
 func button(pos,dims,text,callback,bg="244957",disabled=false):
 	var b = menu.choice(text,callback,self)

@@ -6,6 +6,7 @@ const DEFAULT_SAVE = "user://yard_v8.save"
 
 static func capture(game):
 	return {
+		"bindings":game.keys.custom.duplicate(),
 		"headlamp":game.atmosphere.enabled,"brightness":game.atmosphere.brightness,"echo":game.sound.echo_level,
 		"fov":game.camera.fov,"sensitivity":game.sensitivity,
 		"compact":game.hud.compact,"muted":game.sound.muted,
@@ -14,6 +15,7 @@ static func capture(game):
 	}
 
 static func apply(game,data):
+	game.keys.restore(data.get("bindings",{}))
 	game.atmosphere.enabled = data.get("headlamp",true)
 	game.atmosphere.brightness = clampi(data.get("brightness",100),40,160)
 	game.sound.echo_level = clampi(data.get("echo",70),0,100)

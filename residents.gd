@@ -259,7 +259,7 @@ func update_party():
 	celebrating = open
 	garland.visible = open
 	if not open: return
-	banner.text = FESTIVALS[host()]+"   [N]"
+	banner.text = game.keys.text(FESTIVALS[host()]+"   [N]")
 	var color = Color(game.menu.dialogue.ACCENTS[host()])
 	lantern_color.emission = color*0.88
 	lantern_color.albedo_color = color

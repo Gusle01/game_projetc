@@ -127,8 +127,7 @@ func tick(dt,falling):
 	game.stamina = maxf(0,game.stamina-damage)
 	art.update_room(self)
 	if game.stamina>0: return false
-	game.home()
-	game.message("긴급 구조   ·   가방과 돈을 모두 지켰어요")
+	game.travel.rescue()
 	return true
 
 func chain(removed,fallen):
@@ -212,7 +211,7 @@ func panel(m):
 		tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		tab.disabled = map_open==(j==1)
 	if map_open:
-		m.info.text = "구역 안에서 5초 조사 후 E   ·   고대 봉인은 발판 3곳에서 E   ·   체력 소진 시 구조"
+		m.info.text = "구역 안에서 5초 조사 후 E   ·   고대 봉인은 발판 3곳에서 E   ·   구조비 10%"
 		for i in NAMES.size():
 			var label = "%dm" % DEPTHS[i]
 			var tip = EQUIP[GUARD[i]] if i!=7 else "발판"

@@ -21,6 +21,8 @@ var transition: Tween
 var exit_shade = ColorRect.new()
 var page = 0
 const PAGE_SIZE = 6
+const KEYS = -23
+const TRAVEL = -24
 const RISK = -22
 const LIFE = -21
 const REPORT = -20
@@ -265,7 +267,7 @@ func cheapest():
 func choice(text,callback,parent=null):
 	var b = Button.new()
 	(parent if parent!=null else options).add_child(b)
-	b.text = text
+	b.text = text if shop==DEEP else game.keys.text(text)
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	b.add_theme_font_size_override("font_size",19)
 	b.add_theme_stylebox_override("normal",style("245361"))
@@ -294,6 +296,14 @@ func clear_options():
 		child.queue_free()
 
 func refresh():
+	refresh_content()
+	if shop!=KEYS and shop!=DEEP:
+		for row in rows:
+			if row.visible and shop!=HELP: row.text = game.keys.text(row.text)
+		for label in [info,balance,close,action]:
+			label.text = game.keys.text(label.text)
+
+func refresh_content():
 	tip.clear()
 	clear_options()
 	for button in [action,express]:
@@ -312,7 +322,7 @@ func refresh():
 	workbench.overview.visible = shop==WORKSHOP and workbench.tab==0
 	card.custom_minimum_size.x = 728 if shop==-1 else (640 if shop>=0 else 570)
 	if shop in [-2,-7,-5,ORDERS]: card.custom_minimum_size.x = 690
-	if shop in [WORKSHOP,TOWN,REPORT,LIFE,RISK]: card.custom_minimum_size.x = 760
+	if shop in [WORKSHOP,TOWN,REPORT,LIFE,RISK,TRAVEL,KEYS,HELP]: card.custom_minimum_size.x = 760
 	panel.add_theme_constant_override("separation",4 if shop in [0,-2] else 6)
 	options.add_theme_constant_override("separation",6 if shop in [0,-2,WORKSHOP] else 10)
 	card.visible = shop!=BOOK
@@ -323,7 +333,7 @@ func refresh():
 		row.reset()
 		row.add_theme_color_override("font_color",Color("def1f3"))
 	dialogue.visible = shop>=0 or shop in [-8,ORDERS]
-	shade.material = backdrop if dialogue.visible or shop in [-1,-2,-4,-5,-7,BOOK,WORKSHOP,SITE,TOWN,REPORT,LIFE,RISK] else null
+	shade.material = backdrop if dialogue.visible or shop in [-1,-2,-4,-5,-7,BOOK,WORKSHOP,SITE,TOWN,REPORT,LIFE,RISK,TRAVEL,KEYS,HELP] else null
 	alternate = false
 	close.text = "대화 마치기   [Esc]" if dialogue.visible else "돌아가기   [Esc]"
 	close.visible = shop!=-3
@@ -353,6 +363,14 @@ func refresh():
 		return
 	if shop==WORKSHOP:
 		workbench.draw()
+		return
+	if shop==KEYS:
+		action.hide()
+		game.keys.draw(self)
+		return
+	if shop==TRAVEL:
+		action.hide()
+		game.travel.panel(self)
 		return
 	if shop==RISK:
 		action.hide()
@@ -385,15 +403,19 @@ func refresh():
 		balance.text = "L  헤드랜턴 켜기 / 끄기   ·   Esc에서 밝기와 동굴 울림 조절"
 		var controls = [
 			"WASD  이동     ·     마우스  둘러보기     ·     Space  점프",
-			"좌클릭  채굴     ·     1–4  장비     ·     F  줍기     ·     X  발파",
+			"좌클릭  채굴   ·   1–4  장비   ·   F  줍기   ·   X  발파   ·   우클릭  취소",
 			"Tab  가방과 제작 목표     ·     B  빵 먹기     ·     T  탐지기",
-			"E  대화와 거래     ·     R  지하에서 2초 눌러 귀환",
+			"E  대화   ·   R  귀환석 5초   ·   Z  사다리 설치 / 타기   ·   V  승강기와 구조",
 			"J 도감   ·   Y 탐험 정산   ·   Q 의뢰     ·     H  목표 표시     ·     M  소리",
 			"집에서 G  전시 교체     ·     R  마당     ·     V  지상 급행"
 		]
 		for i in controls.size():
 			rows[i].show()
-			rows[i].text = controls[i]
+			rows[i].text = game.keys.text(controls[i])
+			if i==1 and not game.keys.custom.is_empty():
+				var slots = []
+				for id in [KEY_1,KEY_2,KEY_3,KEY_4]: slots.append(game.keys.key(id))
+				rows[i].text = rows[i].text.replace("1–4"," / ".join(slots))
 		info.text = "K 도감 · I 탐험 · U 공방   ·   P 마을   ·   N 주민   ·   C 루미   ·   F5 저장   ·   Esc 설정"
 		action.hide()
 		close.text = "설정으로   [Esc]" if help_from_settings else "탐험으로   [F1 / Esc]"
@@ -408,7 +430,8 @@ func refresh():
 		var links = HBoxContainer.new()
 		links.add_theme_constant_override("separation",12)
 		options.add_child(links)
-		choice("조작법 보기   [F1]",show_page.bind(HELP),links).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		choice("키 설정",game.keys.open.bind(self),links).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		choice("조작법   [F1]",show_page.bind(HELP),links).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		if game.started:
 			var exit = choice("저장 후 종료",exit_game,links)
 			exit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -578,6 +601,13 @@ func shop_page():
 			if not g.steel:
 				Offer.new().attach(choice("",steel),g,"강철 삽",tool_stats(1),g.social.price(1,g.PRICES.steel),1)
 			Offer.new().attach(choice("",g.blasting.buy),g,"폭약 1개","X  범위 확인   ·   보유 %d개" % g.blasting.stock,g.social.price(1,g.blasting.PRICE))
+			var supplies = HBoxContainer.new()
+			options.add_child(supplies)
+			for stone in [false,true]:
+				var text = "귀환석 %d개   +1   300원" % g.travel.stones if stone else "사다리 %d개   +1   80원" % g.travel.stock
+				var buy = choice(text,g.travel.buy.bind(stone),supplies)
+				buy.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				buy.disabled = g.cash<(300 if stone else 80)
 			if not g.drill:
 				Offer.new().attach(action,g,"전동 드릴",tool_stats(2),g.social.price(1,g.PRICES.drill),2,true)
 			elif g.capacity<20:
@@ -605,6 +635,7 @@ func shop_page():
 			Offer.new().attach(action,g,"최대 체력 +%d" % boost,"체력 한도  %d  →  %d" % [g.maximum,g.maximum+boost],g.social.price(3,g.PRICES.stamina),-1,true)
 			info.text = "연구소에서 올린 능력은 장비를 바꿔도 유지됩니다."
 		4:
+			choice("승강기 노선   ·   개통 %d / 6" % g.travel.stations.size(),g.travel.open)
 			if not g.lift:
 				Offer.new().attach(action,g,"승강기 개통","마지막으로 귀환한 깊이까지 이동",g.social.price(4,g.PRICES.lift),-1,true)
 			else:
@@ -616,7 +647,7 @@ func shop_page():
 				else:
 					var deep = g.deepest
 					Offer.new().attach(express,g,"최심부로 이동","기록 없음" if deep==null else "지하 %.1fm" % (0.5-deep.y),0,-1,false,"귀환 기록 필요" if deep==null else "")
-			info.text = "지하에서 R을 2초 눌러 귀환하면 위치가 기록돼요."
+			info.text = "귀환석과 정거장 이용 시 지하 위치를 기록해요."
 
 func tool_stats(i):
 	return "간격 %.2f초    반경 %.2fm    체력 −%d" % [game.DELAYS[i],game.RADII[i],game.COSTS[i]]
@@ -670,6 +701,10 @@ func exit_game():
 	game.notification(NOTIFICATION_WM_CLOSE_REQUEST)
 
 func dismiss():
+	if shop==KEYS:
+		if game.keys.waiting: game.keys.select(0)
+		else: show_page(-4)
+		return
 	if shop==LIFE and game.social.panel.origin!=-1:
 		show_page(game.social.panel.origin)
 		return
@@ -689,8 +724,8 @@ func dismiss():
 	if paused_here:
 		get_tree().paused = false
 		paused_here = false
-	game.block_mouse = Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
-	game.recall_latched = Input.is_key_pressed(KEY_R)
+	game.block_mouse = game.keys.down(game.keys.DIG)
+	game.recall_latched = game.keys.down(KEY_R)
 	game.tool.visible = not game.lodge.inside
 	game.notice.show()
 	game.hint.show()

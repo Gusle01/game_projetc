@@ -127,7 +127,7 @@ func toggle(on,key):
 	refresh()
 
 func refresh():
-	lamp_label.text = "헤드랜턴 밝기   [L] "+("켜짐" if game.atmosphere.enabled else "꺼짐")
+	lamp_label.text = game.keys.text("헤드랜턴 밝기   [L] ")+("켜짐" if game.atmosphere.enabled else "꺼짐")
 	var data = game.Preferences.capture(game)
 	for key in sliders:
 		sliders[key][0].set_value_no_signal(data[key])

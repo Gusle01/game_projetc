@@ -63,7 +63,7 @@ func draw_stats():
 	draw_colored_polygon(PackedVector2Array([Vector2(41,43),Vector2(53,29),Vector2(50,40),Vector2(58,40),Vector2(45,56),Vector2(48,44)]),Color("ffce69"))
 	caption(66,50,"체력  %d / %d" % [game.stamina,game.maximum],"ffab8b" if low else "f6fffa")
 	right_label(286,50,"빵 %d" % game.bread,"ffdb8c",17)
-	if game.bread>0: key_label("B",205,31,26,false)
+	if game.bread>0: key_label(game.keys.key(KEY_B),204,31,28,false)
 	draw_style_box(track,Rect2(41,62,246,10))
 	if game.stamina>0:
 		draw_style_box(danger if low else energy,Rect2(41,62,maxf(4,246.0*game.stamina/game.maximum),10))
@@ -107,7 +107,9 @@ func draw_stats():
 
 func key_label(value,x,y,width,active):
 	draw_style_box(keycap if active else key_bg,Rect2(x,y,width,25))
-	draw_string(font,Vector2(x,y+18),value,HORIZONTAL_ALIGNMENT_CENTER,width,16,Color("162f39" if active else "ecfcff"))
+	var px = 16
+	while px>9 and font.get_string_size(value,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x>width-2: px -= 1
+	draw_string(font,Vector2(x,y+18),value,HORIZONTAL_ALIGNMENT_CENTER,width,px,Color("162f39" if active else "ecfcff"))
 
 func shortcuts():
 	if game.lodge.inside: return [["E","집 관리와 제작"],["G","전시 교체"],["N","주민"],["R","마당으로"]]
@@ -115,7 +117,7 @@ func shortcuts():
 	if game.player.position.y>=0:
 		return [["WASD","이동"],["좌클릭","채굴"],["Tab","가방"],["K","장비"],["U","공방"],["P","마을"],["N","축제" if game.social.festival() else "주민"],["F1","도움말"]]
 	var scan = game.lodge.made.has(0) or game.lodge.made.has(1)
-	return [["T","탐지기"] if scan else ["좌클릭","채굴"],["F","줍기"],["Tab","가방"],["L","랜턴" if game.atmosphere.enabled else "랜턴 켜기"],["R","2초 귀환"],["F1","도움말"]]
+	return [["T","탐지기"] if scan else ["좌클릭","채굴"],["F","줍기"],["Tab","가방"],["L","랜턴" if game.atmosphere.enabled else "랜턴 켜기"],["Z","사다리 %d" % game.travel.stock],["R","귀환석 %d" % game.travel.stones],["V","승강기"]]
 
 func draw_hints():
 	if game.notice.visible and not game.notice.text.is_empty():
@@ -126,16 +128,17 @@ func draw_hints():
 	if game.blasting.armed:
 		var blast = game.blasting
 		draw_style_box(panel,Rect2(350,640,580,54))
-		key_label("X",368,654,32,true)
+		key_label(game.keys.key(KEY_X),368,654,32,true)
 		caption(412,674,"폭약 %d개   ·   반경 3.2m" % blast.stock,"ffcf76",18)
-		caption(612,674,"좌클릭 발파   /   X 취소" if blast.ready_to_fire else blast.status,"fff2d8",18)
+		caption(612,674,game.keys.text("좌클릭 발파   /   X 취소") if blast.ready_to_fire else blast.status,"fff2d8",18)
 		return
 	if not interaction.is_empty():
-		var width = font.get_string_size(interaction,HORIZONTAL_ALIGNMENT_LEFT,-1,19).x+80
+		var key_size = maxf(32,font.get_string_size(game.keys.key(KEY_E),HORIZONTAL_ALIGNMENT_LEFT,-1,16).x+12)
+		var width = font.get_string_size(interaction,HORIZONTAL_ALIGNMENT_LEFT,-1,19).x+48+key_size
 		var left = roundf(640-width/2)
 		draw_style_box(panel,Rect2(left,645,width,46))
-		key_label("E",left+14,655,32,true)
-		caption(left+57,674,interaction,"fff1c8",19)
+		key_label(game.keys.key(KEY_E),left+14,655,key_size,true)
+		caption(left+25+key_size,674,interaction,"fff1c8",19)
 		return
 	if not game.hint.text.is_empty():
 		var width = font.get_string_size(game.hint.text,HORIZONTAL_ALIGNMENT_LEFT,-1,18).x+44
@@ -145,12 +148,18 @@ func draw_hints():
 	if pairs.is_empty(): return
 	var width = 16
 	for pair in pairs:
+		pair[0] = game.keys.text(pair[0])
 		var key_width = maxi(27,ceili(font.get_string_size(pair[0],HORIZONTAL_ALIGNMENT_LEFT,-1,16).x)+14)
 		var cell_width = key_width+30+ceili(font.get_string_size(pair[1],HORIZONTAL_ALIGNMENT_LEFT,-1,17).x)
 		pair.append(key_width)
 		pair.append(cell_width)
 		width += cell_width
-	var x = maxf(slots.position.x+slots.size.x+12 if slots.visible else 0.0,roundf(640-width*0.5))
+	var margin = slots.position.x+slots.size.x+12 if slots.visible else 0.0
+	var limit = (1090 if game.blasting.stock>0 else 1260)-margin
+	while width>limit and pairs.size()>1:
+		var dropped = pairs.pop_at(0)
+		width -= dropped[3]
+	var x = clampf(roundf(640-width*0.5),margin,margin+limit-width)
 	draw_style_box(panel,Rect2(x,645,width,46))
 	x += 18
 	for pair in pairs:
@@ -181,7 +190,7 @@ func _draw():
 		draw_style_box(panel,Rect2(22,top,284,42))
 		caption(41,top+28,"%s  ·  %s" % [game.Catalog.LABELS[e.tiers[game.equipped]],e.NAMES[e.options[game.equipped]]],game.Catalog.TINTS[e.tiers[game.equipped]],17)
 		right_label(286,top+28,"각인석 %d" % e.stones,"cfebe5",16)
-	var goal = game.guide.goal()
+	var goal = game.keys.text(game.guide.goal())
 	discovery.position.y = 330 if game.guide.learning() and game.guide.destination()>=0 else (264 if not compact and e.tiers[game.equipped]>0 else 214)
 	if game.guide.learning() and not compact:
 		draw_lesson(goal)
@@ -196,7 +205,7 @@ func _draw():
 		var w = game.workshop
 		draw_style_box(panel,Rect2(975,130,282,43))
 		caption(994,158,"창고   %d / %d" % [w.cargo.size(),w.CAPACITY[w.freight]],"ffce69" if w.cargo.size()==w.CAPACITY[w.freight] else "cdeae2",17)
-		caption(1135,158,"U  "+("자동" if w.automatic else "수동"),"ffce69",17)
+		caption(1135,158,game.keys.key(KEY_U)+"  "+("자동" if w.automatic else "수동"),"ffce69",17)
 	if game.workshop.banner_left>0 and not (game.guide.learning() and not compact):
 		var w = game.workshop
 		var accent = Color(w.TINT[w.banner])
@@ -217,10 +226,10 @@ func _draw():
 		draw_reticle()
 		if game.blasting.stock>0 and not compact and not game.lodge.inside:
 			draw_style_box(panel,Rect2(1100,645,157,46))
-			key_label("X",1112,655,32,true)
+			key_label(game.keys.key(KEY_X),1112,655,32,true)
 			caption(1155,674,"폭약 %d개" % game.blasting.stock,"ffdb95",17)
 	if game.recall>0:
-		var progress = clampf(game.recall/2,0,1)
+		var progress = clampf(game.recall/game.travel.CHARGE,0,1)
 		draw_arc(Vector2(640,360),30,0,TAU,64,Color("102b36cc"),7,true)
 		draw_arc(Vector2(640,360),30,-PI/2,TAU*progress-PI/2,64,Color("74ffdb"),5,true)
 	if game.lodge.scan_left>0:
@@ -293,17 +302,17 @@ func draw_reticle():
 	var kind = game.deposits.loose[game.pickup_target].kind
 	var item = game.LOOT[kind]
 	var tier = game.Catalog.TIERS[kind]
-	var key = "F"
+	var key = game.keys.key(KEY_F)
 	var verb = "가방에 넣기"
 	if not game.pickup_in_reach:
 		key = ""
 		verb = "조금 더 가까이"
 	elif game.bag.size()>=game.capacity:
-		key = "Tab"
+		key = game.keys.key(KEY_TAB)
 		verb = "가방 가득 참"
 	var name_width = font.get_string_size(item,HORIZONTAL_ALIGNMENT_LEFT,-1,19).x
 	var verb_width = font.get_string_size(verb,HORIZONTAL_ALIGNMENT_LEFT,-1,18).x
-	var cap_width = 0 if key.is_empty() else (32 if key=="F" else 48)
+	var cap_width = 0 if key.is_empty() else maxf(32,font.get_string_size(key,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x+12)
 	var width = name_width+verb_width+cap_width+84
 	var left = roundf(640-width/2)
 	var distance = game.camera.global_position.distance_to(game.deposits.loose[game.pickup_target].position)

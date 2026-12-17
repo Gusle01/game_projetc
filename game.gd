@@ -9,6 +9,8 @@ const LOOT = Catalog.NAMES
 const VALUES = Catalog.VALUES
 var engraving = preload("res://engraving.gd").new()
 var forge = preload("res://forge.gd").new()
+var keys = preload("res://bindings.gd").new()
+var travel = preload("res://travel.gd").new()
 var risk = preload("res://risk.gd").new()
 var trail = preload("res://trail.gd").new()
 var social = preload("res://residents.gd").new()
@@ -202,6 +204,7 @@ func _ready():
 	add_child(sites)
 	add_child(trail)
 	add_child(risk)
+	add_child(travel)
 	add_child(social)
 	add_child(sound)
 	add_child(menu)
@@ -299,46 +302,62 @@ func eat():
 	else: message("빵이 없거나 이미 체력이 가득 찼어요")
 
 func message(s):
-	notice.text = s
+	notice.text = keys.text(s)
 	timer = 3.5
 
 func _input(event):
 	if closing: return
+	var raw = 0
+	if event is InputEventKey and event.pressed and not event.echo: raw = event.keycode
+	if event is InputEventMouseButton and event.pressed: raw = -event.button_index
+	var code = keys.action(raw)
 	if menu.visible:
+		if menu.shop==menu.KEYS:
+			if keys.waiting and raw!=0 and (not keys.conflict or raw>0):
+				keys.capture(raw)
+				get_viewport().set_input_as_handled()
+			elif raw==KEY_ESCAPE:
+				menu.dismiss()
+				get_viewport().set_input_as_handled()
+			return
+		if raw<0: return
+		if menu.shop==menu.DEEP and raw in [KEY_1,KEY_2,KEY_3,KEY_R]: code = raw
+		if raw in [KEY_LEFT,KEY_RIGHT] and (menu.page_count>1 or menu.shop==menu.BOOK): code = raw
 		if event is InputEventKey and event.pressed and not event.echo:
-			if event.keycode==KEY_N and menu.shop>=0:
+			if code==KEY_N and menu.shop>=0:
 				social.panel.open(menu.shop,menu.shop)
-			elif event.keycode==KEY_I and menu.shop==menu.BOOK:
+			elif code==KEY_I and menu.shop==menu.BOOK:
 				menu.show_page(menu.RISK)
-			elif event.keycode==KEY_L and menu.shop==-4:
+			elif code==KEY_L and menu.shop==-4:
 				atmosphere.toggle()
 				menu.settings.refresh()
-			elif event.keycode==KEY_F1 and menu.shop==-4:
+			elif code==KEY_F1 and menu.shop==-4:
 				menu.show_page(menu.HELP)
-			elif event.keycode==KEY_F1 and menu.shop==menu.HELP:
+			elif code==KEY_F1 and menu.shop==menu.HELP:
 				menu.dismiss()
-			elif menu.page_count>1 and event.keycode in [KEY_LEFT,KEY_RIGHT]:
-				menu.turn_page(menu.page_count,1 if event.keycode==KEY_RIGHT else -1)
-			elif menu.shop==menu.BOOK and menu.book.etching and event.keycode==KEY_ESCAPE:
+			elif menu.page_count>1 and code in [KEY_LEFT,KEY_RIGHT]:
+				menu.turn_page(menu.page_count,1 if code==KEY_RIGHT else -1)
+			elif menu.shop==menu.BOOK and menu.book.etching and code==KEY_ESCAPE:
 				menu.book.close_etching()
-			elif menu.shop==menu.BOOK and menu.book.confirming and event.keycode==KEY_ESCAPE:
+			elif menu.shop==menu.BOOK and menu.book.confirming and code==KEY_ESCAPE:
 				menu.book.cancel()
-			elif menu.shop==menu.BOOK and menu.book.inspecting and event.keycode in [KEY_ESCAPE,KEY_LEFT,KEY_RIGHT]:
-				if event.keycode==KEY_ESCAPE: menu.book.inspect(false)
-				else: menu.book.preview(clampi(menu.book.sample+(1 if event.keycode==KEY_RIGHT else -1),0,5))
-			elif (event.keycode in [KEY_ESCAPE,KEY_TAB,KEY_J,KEY_Q]
-					or (event.keycode==KEY_I and menu.shop==menu.RISK)
-					or (event.keycode==KEY_N and menu.shop==menu.LIFE)
-					or (event.keycode==KEY_Y and menu.shop==menu.REPORT)
-					or (event.keycode==KEY_P and menu.shop==menu.TOWN)
-					or (event.keycode==KEY_U and menu.shop==menu.WORKSHOP)
-					or (event.keycode==KEY_K and menu.shop==menu.BOOK)):
+			elif menu.shop==menu.BOOK and menu.book.inspecting and code in [KEY_ESCAPE,KEY_LEFT,KEY_RIGHT]:
+				if code==KEY_ESCAPE: menu.book.inspect(false)
+				else: menu.book.preview(clampi(menu.book.sample+(1 if code==KEY_RIGHT else -1),0,5))
+			elif (code in [KEY_ESCAPE,KEY_TAB,KEY_J,KEY_Q]
+					or (code==KEY_V and menu.shop==menu.TRAVEL)
+					or (code==KEY_I and menu.shop==menu.RISK)
+					or (code==KEY_N and menu.shop==menu.LIFE)
+					or (code==KEY_Y and menu.shop==menu.REPORT)
+					or (code==KEY_P and menu.shop==menu.TOWN)
+					or (code==KEY_U and menu.shop==menu.WORKSHOP)
+					or (code==KEY_K and menu.shop==menu.BOOK)):
 				menu.dismiss()
-			elif menu.shop==menu.DEEP and event.keycode in [KEY_1,KEY_2,KEY_3,KEY_R]:
-				expedition.deep.shortcut(event.keycode)
-			elif event.keycode==KEY_ENTER and get_viewport().gui_get_focus_owner() is Button:
+			elif menu.shop==menu.DEEP and code in [KEY_1,KEY_2,KEY_3,KEY_R]:
+				expedition.deep.shortcut(code)
+			elif code==KEY_ENTER and get_viewport().gui_get_focus_owner() is Button:
 				return
-			elif event.keycode in [KEY_E,KEY_ENTER]:
+			elif code in [KEY_E,KEY_ENTER]:
 				menu.confirm()
 			else: return
 			get_viewport().set_input_as_handled()
@@ -351,15 +370,15 @@ func _input(event):
 			block_mouse = true
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 		return
-	if blasting.armed and event is InputEventMouseButton and event.pressed:
-		if event.button_index==MOUSE_BUTTON_RIGHT: blasting.cancel()
-		elif event.button_index==MOUSE_BUTTON_LEFT and not block_mouse: blasting.pending = true
+	if blasting.armed and code in [keys.DIG,keys.CANCEL]:
+		if code==keys.CANCEL: blasting.cancel()
+		elif not block_mouse: blasting.pending = true
 		return
 	if event is InputEventMouseMotion:
 		player.rotate_y(-event.relative.x*0.0025*sensitivity)
 		camera.rotation.x = clamp(camera.rotation.x-event.relative.y*0.0025*sensitivity,-1.56,1.45)
-	if event is InputEventKey and event.pressed and not event.echo:
-		match event.keycode:
+	if code!=0:
+		match code:
 			KEY_E:
 				if lodge.inside: menu.show_page(-9)
 				elif player.position.distance_to(lodge.DOOR)<2.4: lodge.enter()
@@ -384,9 +403,11 @@ func _input(event):
 			KEY_U: menu.workbench.open(menu)
 			KEY_C: workshop.scan()
 			KEY_T: lodge.scan()
+			KEY_Z: travel.ladder()
 			KEY_V:
-				if lodge.expanded.has(4) and not lodge.inside and player.position.y>=0:
+				if lodge.expanded.has(4) and not lodge.inside and player.position.y>=0 and nearby()!=4:
 					express_lift()
+				elif not lodge.inside: travel.open()
 			KEY_R:
 				if lodge.inside:
 					recall_latched = true
@@ -394,7 +415,7 @@ func _input(event):
 			KEY_H: guide.toggle()
 			KEY_F1: menu.show_page(menu.HELP)
 			KEY_Q: menu.show_page(-5)
-			KEY_1,KEY_2,KEY_3,KEY_4: equip(event.keycode-KEY_1)
+			KEY_1,KEY_2,KEY_3,KEY_4: equip(code-KEY_1)
 			KEY_J: menu.show_page(-2)
 			KEY_TAB: menu.show_page(-1)
 			KEY_L: atmosphere.toggle()
@@ -521,7 +542,7 @@ func trade(i):
 			elif checkpoint != null:
 				player.position = checkpoint
 				player.velocity = Vector3.ZERO
-			else: message("지하에서 R로 귀환하면 위치가 기록됩니다")
+			else: message("귀환석이나 승강기로 돌아오면 위치가 기록됩니다")
 
 	if cash != before: sound.play("sale")
 	SaveData.write(self)
@@ -577,7 +598,7 @@ func pickup():
 		message("가까이에 주울 물건이 없어요")
 		return
 	if bag.size()>=capacity:
-		message("가방이 가득 찼어요   ·   Tab 가방   /   R 귀환")
+		message("가방이 가득 찼어요   ·   Tab 가방   /   R 귀환석")
 		return
 	var kind = deposits.take(key)
 	if key is Vector3i: trail.record(kind)
@@ -589,7 +610,7 @@ func pickup():
 	pickup_target = null
 	if bag.size()==capacity and workshop.automatic: workshop.send()
 	if bag.size()==capacity and timer<=0:
-		message("가방이 가득 찼어요   ·   Tab 가방   /   R 귀환")
+		message("가방이 가득 찼어요   ·   Tab 가방   /   R 귀환석")
 
 func pickup_hint():
 	var reach = pickup_range()
@@ -610,7 +631,7 @@ func dig(hit,normal=Vector3.UP,blast=false):
 	var fallen = []
 	var removed = terrain.excavate(hit,radius,fallen)
 	if removed.is_empty():
-		message("500m 도달!  R로 귀환하세요" if hit.y<=-terrain.LIMIT else "채굴 구역 끝입니다")
+		message("500m 도달!  V 승강기 확인" if hit.y<=-terrain.LIMIT else "채굴 구역 끝입니다")
 		return
 	risk.chain(removed,fallen)
 	var ore = deposits.reveal(removed,not tool.reduced and not blast)
@@ -648,6 +669,8 @@ func dig(hit,normal=Vector3.UP,blast=false):
 	if blast: SaveData.write(self)
 
 func home(show_report=false):
+	travel.climbing = -1
+	travel.docked = false
 	risk.reset()
 	var completed = trail.finish()
 	blasting.cancel()
@@ -704,12 +727,13 @@ func _physics_process(dt):
 		hud.queue_redraw()
 		hint.text = "클릭하여 계속하기"
 		return
-	var dir = Vector3(int(Input.is_key_pressed(KEY_D))-int(Input.is_key_pressed(KEY_A)),0,int(Input.is_key_pressed(KEY_S))-int(Input.is_key_pressed(KEY_W)))
+	var dir = Vector3(int(keys.down(KEY_D))-int(keys.down(KEY_A)),0,int(keys.down(KEY_S))-int(keys.down(KEY_W)))
 	var vel = player.basis*dir.normalized()*5*(1+progress.levels[4]*0.08)
 	player.velocity.x = vel.x
 	player.velocity.z = vel.z
-	if player.is_on_floor() and Input.is_key_pressed(KEY_SPACE): player.velocity.y = 6.5
+	if player.is_on_floor() and keys.down(KEY_SPACE): player.velocity.y = 6.5
 	player.velocity.y -= 18*dt
+	travel.move(dir,keys.down(KEY_SPACE))
 	var falling = player.velocity.y
 	player.move_and_slide()
 	sound.walk(player,falling)
@@ -721,25 +745,20 @@ func _physics_process(dt):
 	player.position.x = clamp(player.position.x,-14,14)
 	player.position.z = clamp(player.position.z,-14,14)
 	if player.position.y < -terrain.LIMIT-6:
-		player.position = SPAWN
-		home()
+		travel.rescue(true)
+		return
 	expedition.enter(expedition.room())
 	progress.cross(0.5-player.position.y)
 	trail.tick(dt)
 	if risk.tick(dt,falling): return
-	if not Input.is_key_pressed(KEY_R): recall_latched = false
-	recall = recall+dt if Input.is_key_pressed(KEY_R) and not recall_latched else 0.0
-	if recall >= 2:
-		recall_latched = true
-		home(true)
-		return
-	if not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+	if travel.charge(dt,keys.down(KEY_R),dir!=Vector3.ZERO or keys.down(KEY_SPACE) or keys.down(keys.DIG)): return
+	if not keys.down(keys.DIG):
 		release_to_dig = false
 		block_mouse = false
 	blasting.clear_cracks()
 	if blasting.armed:
 		blasting.tick()
-	elif not block_mouse and not release_to_dig and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+	elif not block_mouse and not release_to_dig and keys.down(keys.DIG):
 		if cooldown<=0:
 			var hit = blasting.trace(4)
 			if hit: dig(hit.position-hit.normal*0.35,hit.normal)
@@ -776,10 +795,13 @@ func _physics_process(dt):
 	elif room>=0:
 		hint.text = expedition.NAMES[room] + ("   ·   상자 개봉 완료   /   J 도감" if expedition.opened.has(room) else "   ·   금빛 상자를 찾으세요")
 	else:
-		hint.text = risk.hint()
+		hint.text = travel.hint()
+		if hint.text.is_empty(): hint.text = risk.hint()
 		if hint.text.is_empty(): hint.text = sites.hint()
 		if hint.text.is_empty(): hint.text = trail.hint()
 	pickup_hint()
+	if travel.climbing>=0 and hud.interaction.is_empty(): hint.text = travel.hint()
 	if release_to_dig or recall>0:
 		hud.interaction = ""
-		hint.text = "귀환 중   %d%%" % (recall*50) if recall>0 else "동굴 발견   ·   채굴을 계속하려면 왼쪽 버튼을 놓고 다시 누르세요"
+		hint.text = "귀환석 사용 중   %d%%   ·   움직이면 취소" % (recall*20) if recall>0 else "동굴 발견   ·   채굴을 계속하려면 채굴 키를 놓고 다시 누르세요"
+	hint.text = keys.text(hint.text)

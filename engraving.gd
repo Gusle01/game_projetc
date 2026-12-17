@@ -25,7 +25,7 @@ func restore(data):
 		if data.has(key): set(key,data[key])
 
 func announce(text):
-	banner = text
+	banner = game.keys.text(text)
 	remaining = 1.6
 
 func collect(key):

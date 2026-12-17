@@ -75,6 +75,8 @@ func run():
 	var before = t.holes.size()
 	# A buried chest can restore stamina independently of the blast.
 	g.lodge.buried.clear()
+	# A spring in the first 20 m can also heal on the same strike.
+	g.trail.spent[0] = true
 	var stamina = g.stamina
 	var target = Vector3i(0,-11,4)
 	assert(t.solid(target))

@@ -23,7 +23,7 @@ func buy():
 	stock += 1
 	game.sound.play("sale")
 	game.menu.refresh()
-	game.menu.info.text = "폭약 %d개 보유   ·   지하에서 X로 범위 확인" % stock
+	game.menu.info.text = game.keys.text("폭약 %d개 보유   ·   지하에서 X로 범위 확인" % stock)
 	game.SaveData.write(game)
 
 func toggle():
@@ -37,7 +37,7 @@ func toggle():
 		game.message("폭약은 지하에서만 사용할 수 있어요")
 		return
 	armed = true
-	game.block_mouse = Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+	game.block_mouse = game.keys.down(game.keys.DIG)
 	clear_cracks()
 
 func cancel():

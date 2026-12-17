@@ -88,12 +88,12 @@ func first_steps():
 	if not game.bag.is_empty() and value==0: return "Tab에서 보관을 해제하면 판매할 수 있어요"
 	if sold and game.cash>=steel_cost:
 		if shop==1 and game.cash<drill_cost: return "E로 철물점을 열고 강철 삽 %d원 버튼을 누르세요" % steel_cost
-		return "철물점에서 E   ·   강철 삽 %d원 또는 드릴 %d원" % [steel_cost,drill_cost] if game.player.position.y>=0 else "R을 2초 눌러 귀환한 뒤 철물점으로 가세요"
+		return "철물점에서 E   ·   강철 삽 %d원 또는 드릴 %d원" % [steel_cost,drill_cost] if game.player.position.y>=0 else "지상에 돌아온 뒤 철물점으로 가세요"
 	if not game.bag.is_empty():
 		if shop==0: return "매입소에서 E로 대화하고 한 번 더 눌러 판매하세요"
-		if game.player.position.y>=0: return "금화 간판의 매입소로 가거나 R을 2초 눌러 귀환하세요"
-		if value+game.cash>=steel_cost or game.bag.size()>=game.capacity: return "R을 2초 눌러 매입소로 귀환하세요"
-		return "강철 삽까지 %d원   ·   더 줍거나 R을 2초 눌러 귀환" % (steel_cost-game.cash-value)
+		if game.player.position.y>=0: return "금화 간판의 매입소로 가세요"
+		if value+game.cash>=steel_cost or game.bag.size()>=game.capacity: return "Z 사다리   ·   R 귀환석 5초   ·   V 승강기와 구조"
+		return "강철 삽까지 %d원   ·   더 줍거나 Z 사다리로 오르기" % (steel_cost-game.cash-value)
 	if game.pickup_target!=null: return "조준한 광물을 F로 주우세요" if game.pickup_in_reach else "광물에 조금 더 가까이 가세요"
 	if not game.deposits.loose.is_empty() and game.nearest_item()!=null: return "떨어진 광물을 조준하고 F로 주우세요"
 	if sold: return "발밑을 파서 강철 삽 구입비 %d원 더 모으세요" % (steel_cost-game.cash)
@@ -106,8 +106,8 @@ func goal():
 	if game.forge.target>=0: return game.forge.goal()
 	if game.orders.active>=0:
 		if game.orders.ready():
-			return "납품 준비 완료   ·   매입소에서 납품 의뢰 열기" if game.nearby()==0 else "납품 준비 완료   ·   R로 매입소에 귀환하세요"
-		if game.bag.size()>=game.capacity: return "가방 가득 참   ·   Tab 가방 정리 또는 R 귀환"
+			return "납품 준비 완료   ·   매입소에서 납품 의뢰 열기" if game.nearby()==0 else "납품 준비 완료   ·   지상 매입소로 가세요"
+		if game.bag.size()>=game.capacity: return "가방 가득 참   ·   Tab 가방 정리 또는 R 귀환석"
 		return "납품   /   "+game.orders.requirements(game.orders.active)+"   ·   Q 의뢰"
 	var room = game.expedition.room()
 	if room>=7 and not game.expedition.opened.has(room): return "금빛 상자에서 E   ·   강화 장신구 획득"
@@ -117,7 +117,7 @@ func goal():
 		var index = game.lodge.tracked
 		if game.lodge.ready_to_craft(index):
 			return "%s 재료 준비 완료   ·   집 제작대에서 만들기" % game.lodge.GOODS[index]
-		if game.bag.size()>=game.capacity: return "가방 가득 참   ·   R 귀환 또는 Tab 가방 정리"
+		if game.bag.size()>=game.capacity: return "가방 가득 참   ·   R 귀환석 또는 Tab 가방 정리"
 		return game.lodge.GOODS[index]+"   /   "+game.lodge.materials(index)
 	if game.discovered.size()>=3 and not game.lodge.adopted and (game.steel or game.drill):
 		return "상점 맞은편 집에서 두더지 토리 만나기"

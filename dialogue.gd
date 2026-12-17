@@ -72,7 +72,7 @@ func present(id,who,words):
 	more.text = "다른 이야기 듣기"
 	bond.visible = game.menu.shop>=0 and id<5
 	if bond.visible:
-		bond.text = "선물과 부탁  [N]    ·    %s  %d" % [game.social.RANKS[game.social.rank(id)],game.social.points[id]]
+		bond.text = game.keys.text("선물과 부탁  [N]    ·    %s  %d") % [game.social.RANKS[game.social.rank(id)],game.social.points[id]]
 	custom_minimum_size.y = 510 if bond.visible else (458 if more.visible else 395)
 	if current!=id:
 		current = id
@@ -85,7 +85,7 @@ func present(id,who,words):
 	say(words)
 
 func say(words):
-	speech.text = format_line(words)
+	speech.text = format_line(game.keys.text(words))
 	actor.quiet = game.tool.reduced
 	actor.speak(0 if actor.quiet else minf(2.8,words.length()*0.06))
 

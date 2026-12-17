@@ -80,7 +80,10 @@ func restore(data):
 
 func placard(parent,text,pos,scale_value=0.005,angle=0.0):
 	var label = Label3D.new()
-	label.text = text
+	label.text = game.keys.text(text)
+	if text.contains("["):
+		label.add_to_group("binding_sign")
+		label.set_meta("original",text)
 	label.font_size = 48
 	label.pixel_size = scale_value
 	label.outline_size = 10

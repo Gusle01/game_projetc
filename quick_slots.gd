@@ -60,8 +60,10 @@ func _draw():
 		frame.border_color = GOLD if active else Color("64949d" if available else "38545f")
 		draw_style_box(frame,Rect2(x,0,53,62))
 		key.bg_color = GOLD if active else Color("365865" if available else "253f4a")
-		draw_style_box(key,Rect2(x+5,5,17,17))
-		label(x+9,18,"B" if i==4 else str(i+1),Color("152834") if active else (Color.WHITE if available else DIM),13)
+		var binding = get_parent().game.keys.key(KEY_B if i==4 else KEY_1+i)
+		var px = 13 if binding.length()==1 else 10
+		draw_style_box(key,Rect2(x+5,5,17 if px==13 else 34,17))
+		label(x+7,18,binding.left(3),Color("152834") if active else (Color.WHITE if available else DIM),px)
 		if i==4:
 			var c = Color("ffbd66" if bread else "889ba1")
 			draw_circle(Vector2(x+26,37),11,c)

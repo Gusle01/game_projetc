@@ -59,4 +59,4 @@ func _draw():
 	for y in [101,109]: draw_line(Vector2(423,y),Vector2(441,y),MINT,3)
 	text(492,43,"탐사 로봇 루미",PAPER,21)
 	text(492,75,"희귀 광맥을 15초간 추적",STEEL,17)
-	text(492,109,"C 키로 탐사 시작" if w.robot else "구입 전",MINT if w.robot else STEEL,17)
+	text(492,109,w.game.keys.text("C 키로 탐사 시작") if w.robot else "구입 전",MINT if w.robot else STEEL,17)

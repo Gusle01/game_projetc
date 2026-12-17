@@ -11,7 +11,9 @@ func run():
 	root.add_child(g)
 	assert(g.guide.goal().contains("발밑"))
 	g.bag = [0,0,0,0,0,0,0,0,0,0]
-	assert(g.guide.goal().contains("2초"))
+	assert(g.guide.goal().contains("매입소"))
+	g.player.position.y = -5
+	assert(g.guide.goal().contains("사다리") and g.guide.goal().contains("귀환석 5초"))
 	g.home()
 	assert(g.guide.goal().contains("매입소"))
 	g.trade(0)

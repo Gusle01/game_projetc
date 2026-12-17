@@ -149,8 +149,9 @@ func unlock():
 	current.coins += amount
 	current.chests += 1
 	game.cash += amount
+	game.travel.stones += 1
 	game.sound.play("legend")
-	game.message("숨겨진 보물   +%s   ·   뒤쪽 광맥도 캐 보세요" % game.hud.money(amount))
+	game.message("숨겨진 보물   +%s   ·   귀환석 1개 획득" % game.hud.money(amount))
 	game.SaveData.write(game)
 
 func burst(pos):
@@ -242,7 +243,7 @@ func report(m):
 	m.title.text = "탐험 중간 기록" if active else "귀환 정산"
 	if run.is_empty():
 		m.balance.text = "아직 탐험 기록이 없어요"
-		m.info.text = "지하를 탐험하고 R을 2초간 눌러 돌아오세요"
+		m.info.text = "지하에서 R 귀환석 또는 V 승강기를 이용하세요"
 		return
 	m.balance.text = "최대 깊이  %.1fm     ·     획득  %d개     ·     숨은 상자  %d개" % [run.depth,run.count,run.chests]
 	var best = game.LOOT[run.best] if run.best>=0 else "없음"

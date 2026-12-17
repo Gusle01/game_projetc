@@ -7,6 +7,7 @@ var price = ""
 var status = ""
 var shortfall = false
 var primary = false
+var shortcut_key = "E"
 var symbol = -1
 var inset = 19
 
@@ -14,9 +15,11 @@ func attach(button,g,label,description,cost,id=-1,shortcut=false,blocked=""):
 	name = "Offer"
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	title = label
-	detail = description
+	detail = g.keys.text(description)
 	symbol = id
 	primary = shortcut
+	shortcut_key = g.keys.key(KEY_E)
+	if g.keys.code_for(KEY_E)<0: shortcut_key = "↵"
 	shortfall = cost>g.cash and blocked.is_empty()
 	price = g.hud.money(cost) if cost>0 else ""
 	if not blocked.is_empty():
@@ -55,7 +58,7 @@ func _draw():
 		chip.bg_color = Color("b6cbd1" if get_parent().disabled else "ffda87")
 		chip.set_corner_radius_all(6)
 		draw_style_box(chip,Rect2(left,12,26,24))
-		draw_string(font,Vector2(left,30),"E",HORIZONTAL_ALIGNMENT_CENTER,26,16,Color("152e38"))
+		draw_string(font,Vector2(left,30),shortcut_key,HORIZONTAL_ALIGNMENT_CENTER,26,16 if shortcut_key.length()==1 else 10,Color("152e38"))
 	draw_string(font,Vector2(left+(35 if primary else 0),31),title,HORIZONTAL_ALIGNMENT_LEFT,-1,20,ink)
 	draw_string(font,Vector2(left,56),detail,HORIZONTAL_ALIGNMENT_LEFT,-1,16,muted)
 	draw_string(font,Vector2(size.x-205,31),price,HORIZONTAL_ALIGNMENT_RIGHT,186,20,Color("ffdc8b"))

@@ -7,6 +7,7 @@ static func write(game):
 		"social": game.social.state(),
 		"trail": game.trail.state(),
 		"risk": game.risk.state(),
+		"travel": game.travel.state(),
 		"town": game.town.state(),
 		"engraving": game.engraving.state(),
 		"version": 8, "charges": game.blasting.stock, "sites": game.sites.state(), "forge": game.forge.state(), "workshop": game.workshop.state(), "orders": game.orders.state(), "held": game.held, "lodge": game.lodge.state(), "sold": game.guide.sold, "guide": game.guide.enabled,
@@ -55,6 +56,7 @@ static func restore(game):
 		game.message("저장 파일을 읽지 못했습니다. 원본을 보호하려고 자동 저장을 껐어요.")
 		return false
 	for key in fields: game.set(key,data[key])
+	game.travel.restore(data.get("travel",{}))
 	game.blasting.stock = data.get("charges",0)
 	game.progress.record = data.get("record",maxf(0,0.5-game.deepest.y) if game.deepest!=null else 0.0)
 	game.guide.sold = data.get("sold",game.drill or data.get("steel",false))
