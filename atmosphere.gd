@@ -106,9 +106,10 @@ func update(dt):
 	town.sun.light_energy = town.surface_sun*(1.0-blend)
 	env.ambient_light_color = town.surface_tint.lerp(Color("bbcaff").lerp(palette,0.22),blend)
 	env.ambient_light_energy = lerpf(town.surface_ambient,0.19,blend)
-	env.fog_enabled = blend>0.01
-	env.fog_density = blend*0.037
-	env.fog_light_color = palette
+	var haze = town.weather.surface_fog()
+	env.fog_enabled = blend>0.01 or haze>0.0001
+	env.fog_density = blend*0.037+haze
+	env.fog_light_color = Color("7086b1").lerp(Color("c5d9e4"),town.daylight) if haze>0 else palette
 	beam.visible = enabled and blend>0.01
 	beam.light_energy = blend*brightness*0.01*(1.42 if room>=0 or inside else 2.25)
 	fill.light_energy = blend*0.31

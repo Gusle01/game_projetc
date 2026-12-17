@@ -105,11 +105,8 @@ func yard():
 	env.environment = Environment.new()
 	env.environment.background_mode = Environment.BG_SKY
 	env.environment.sky = Sky.new()
-	var sky = ProceduralSkyMaterial.new()
-	sky.ground_horizon_color = Color("a8dced")
-	sky.ground_bottom_color = Color("83ab90")
-	sky.sky_top_color = Color("3788ce")
-	sky.sky_horizon_color = Color("9ae0fa")
+	var sky = ShaderMaterial.new()
+	sky.shader = preload("res://village_sky.gdshader")
 	env.environment.sky.sky_material = sky
 	env.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.environment.ambient_light_color = Color("fff4df")
@@ -132,9 +129,8 @@ func yard():
 	for i in SHOPS.size():
 		var p = Vector3((i-2)*4,0.5,-10)
 		shops.append(p)
-		box(self,p+Vector3.UP*1.4,Vector3(3.6,2.8,2.6),"f6dfae",true)
-		box(self,p+Vector3(0,1.54,1.31),Vector3(2.9,1.5,0.1),"324057")
-		box(self,p+Vector3(0,0.85,1.5),Vector3(3.2,0.2,0.6),"995435",true)
+		box(self,p+Vector3(0,1.4,-0.3),Vector3(3.6,2.8,2.0),"f6dfae",true)
+		box(self,p+Vector3(0,0.85,1.61),Vector3(3.2,0.2,0.38),"995435",true)
 		box(self,p+Vector3.UP*2.95,Vector3(3.95,0.45,3.7),COLORS[i])
 		for side in [-1,1]:
 			box(self,p+Vector3(side*1.65,1.35,1.32),Vector3(0.21,2.7,0.22),COLORS[i])
@@ -149,7 +145,7 @@ func yard():
 		signboard.outline_size = 18
 		add_child(signboard)
 		signboard.position = p+Vector3(0,2.98,2.12)
-		keeper(p+Vector3(0,0,1.54),i)
+		keeper(p+Vector3(0,0,1.15),i)
 	for i in range(-6,7,2):
 		for side in [-1,1]:
 			box(self,Vector3(side*6.95,0.8,i),Vector3(0.2,0.8,0.2),"b47343")
@@ -173,6 +169,7 @@ func keeper(p,i):
 	add_child(npc)
 	npc.position = p
 	npc.build(i)
+	npc.settings = tool
 
 func label(node, pos, size):
 	add_child(node)
@@ -670,13 +667,16 @@ func _physics_process(dt):
 	wave_delay = maxf(0,wave_delay-dt)
 	swing = max(0,swing-dt/stroke_time)
 	tool.animate(dt,swing,Vector2(player.velocity.x,player.velocity.z).length())
+	if day_time+dt/DAY_SECONDS>=1.0:
+		village.weather.cycle = (village.weather.cycle+1)%4
 	day_time = fposmod(day_time+dt/DAY_SECONDS,1.0)
+	village.weather.tick(dt)
 	lighting_timer -= dt
 	if lighting_timer<=0 or abs(village.daylight-smoothstep(-0.17,0.32,sin(TAU*(day_time-0.25))))>0.1:
 		village.update(day_time)
 		lighting_timer = 0.1
 	atmosphere.update(dt)
-	sound.ambience(dt,0.5-player.position.y,village.daylight)
+	sound.ambience(dt,0.5-player.position.y,village.daylight,village.weather.rain if village.weather.outdoors() else 0.0)
 	if DisplayServer.get_name() != "headless" and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		pickup_target = null
 		hud.queue_redraw()

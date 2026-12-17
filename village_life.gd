@@ -9,10 +9,14 @@ var puffs = []
 var bugs = []
 var flags = []
 var glow = StandardMaterial3D.new()
+var string_lights = StandardMaterial3D.new()
 
 func build(village):
 	town = village
 	game = town.game
+	string_lights.emission_enabled = true
+	string_lights.albedo_color = Color("ffde8d")
+	string_lights.emission = Color("ffca65")
 	glow.emission_enabled = true
 	glow.albedo_color = Color("ffe281")
 	glow.emission = Color("ffd770")
@@ -33,6 +37,11 @@ func build(village):
 		var b = knot(j+1)
 		var rope = game.box(self,(a+b)/2,Vector3(a.distance_to(b)+0.01,0.031,0.03),"754935")
 		rope.rotation.z = atan2(b.y-a.y,b.x-a.x)
+		if j%2==1:
+			game.box(self,a+Vector3.DOWN*0.16,Vector3(0.045,0.32,0.045),"563b35")
+			var bead = Parts.ball(self,a+Vector3.DOWN*0.38,Vector3(0.19,0.24,0.19),"ffd892")
+			bead.material_override = string_lights
+			bead.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var banner = MeshInstance3D.new()
 		var st = SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -88,6 +97,7 @@ func _process(dt):
 	animate()
 
 func animate():
+	string_lights.emission_energy_multiplier = 1.45*(1.0-town.daylight)+0.34*town.weather.rain
 	glow.emission_energy_multiplier = 1.8-1.68*town.daylight
 	for i in clouds.size(): clouds[i].position.x = 22*sin(TAU*i/7)+3.5*sin(age*0.042+i)
 	for i in flags.size(): flags[i].rotation.x = 0.14+0.22*sin(age*2.1-i*0.74)
@@ -97,6 +107,6 @@ func animate():
 		puffs[i].scale = Vector3.ONE*(0.05+0.62*sin(PI*t))
 	for i in bugs.size():
 		var pair = bugs[i]
-		pair[0].visible = town.daylight<0.45
+		pair[0].visible = town.daylight<0.45 and town.weather.rain<0.1
 		if pair[0].visible:
 			pair[0].position = pair[1]+Vector3(sin(age+i),cos(age*1.3+i*4),sin(age*0.76+i))*0.41

@@ -10,7 +10,7 @@ static func write(game):
 		"version": 8, "charges": game.blasting.stock, "sites": game.sites.state(), "forge": game.forge.state(), "workshop": game.workshop.state(), "orders": game.orders.state(), "held": game.held, "lodge": game.lodge.state(), "sold": game.guide.sold, "guide": game.guide.enabled,
 		"encounters": game.guide.completed, "levels": game.progress.levels, "events": game.progress.events,
 		"appraisals": game.progress.appraisals, "record": game.progress.record,
-		"day_time": game.day_time, "steel": game.steel, "equipped": game.equipped,
+		"weather_cycle": game.village.weather.cycle, "day_time": game.day_time, "steel": game.steel, "equipped": game.equipped,
 		"solved": game.solved, "rewarded": game.rewarded,
 		"deep_solved": game.expedition.deep.solved, "opened": game.expedition.opened, "visited": game.expedition.visited,
 		"discovered": game.discovered, "seed": game.deposits.world_seed,
@@ -86,6 +86,7 @@ static func restore(game):
 	game.player.position = data.position
 	game.player.rotation.y = data.yaw
 	game.camera.rotation.x = data.pitch
+	game.village.weather.cycle = clampi(data.get("weather_cycle",0),0,3)
 	game.day_time = data.get("day_time",0.4)
 	game.steel = data.get("steel",false)
 	game.solved = data.get("solved",false)

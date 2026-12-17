@@ -138,6 +138,7 @@ func _ready():
 	reverb.predelay_msec = 38
 	reverb.wet = 0.0
 	AudioServer.add_bus_effect(slot,reverb)
+	clips.rain = rainfall()
 	clips.lamp_on = tone(650,0.095)
 	clips.lamp_off = tone(350,0.085)
 	clips.foot = tone(115,0.115,true)
@@ -263,10 +264,37 @@ func call_sample(kind):
 	return wav
 
 var next_call = 2.0
-func ambience(dt,depth,daylight):
+func rainfall():
+	var wav = AudioStreamWAV.new()
+	wav.format = AudioStreamWAV.FORMAT_16_BITS
+	wav.mix_rate = RATE
+	wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	wav.loop_end = RATE*2
+	var data = PackedByteArray()
+	data.resize(wav.loop_end*2)
+	var rng = RandomNumberGenerator.new()
+	rng.seed = 2424
+	var low = 0.0
+	var tap = 0.0
+	for i in wav.loop_end:
+		var noise = rng.randf_range(-1,1)
+		low = lerpf(low,noise,0.19)
+		tap *= 0.992
+		if rng.randf()<0.002: tap = rng.randf_range(0.18,0.58)
+		data.encode_s16(i*2,int(14600*(low+noise*(0.16+tap))))
+	wav.data = data
+	return wav
+
+func ambience(dt,depth,daylight,rain=0.0):
+	if rain>0.001 and not muted and effects>0:
+		base_db.rain = -17.0+linear_to_db(rain)
+		update_level("rain")
+		if not players.rain.playing: play("rain")
+	elif players.rain.playing:
+		players.rain.stop()
 	region = layer(depth)
 	next_call -= dt
-	if next_call>0 or muted: return
+	if next_call>0 or muted or rain>0.3: return
 	next_call = randf_range(3.2,7.1)
 	var key = "cricket" if region==0 and daylight<=0.5 else AMBIENT[region]
 	players[key].pitch_scale = randf_range(0.87,1.1)

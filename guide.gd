@@ -27,6 +27,7 @@ func setup():
 		actor.position = pos
 		actors.append(actor)
 		actor.build(5+i)
+		actor.settings = game.tool
 		var title = Label3D.new()
 		title.text = NAMES[i]
 		title.font_size = 42

@@ -4,6 +4,20 @@ Steam 출시를 목표로 하는 1인칭 채굴 탐험 게임. 지하 500m까지
 
 ![안전모를 쓴 토리와 시작 화면](docs/screenshots/title.png)
 
+## v0.24 지상 마을과 박물관
+
+[마을 둘러보기 · 약 15초](docs/screenshots/village-v024.mp4)에서 낮과 비, 노을과 밤이 이어집니다. 영상에서는 시간 변화를 빠르게 보여 줍니다. 실제 게임에서는 플레이 시간 12분이 마을의 하루입니다.
+
+| 노을이 지는 상점가 | 초승달과 별이 뜬 밤 |
+| --- | --- |
+| ![노을과 상점 간판](docs/screenshots/v024-evening.png) | ![밤하늘과 마을 조명](docs/screenshots/v024-night.png) |
+| ![가게별 진열대](docs/screenshots/v024-shops.png) | ![집 안 박물관](docs/screenshots/v024-museum.png) |
+
+- 다섯 상점의 진열대와 차양, 간판을 바꿨습니다. 가까이 다가가면 상인이 손을 흔듭니다. **E**로 [대화](docs/screenshots/v024-npc.png)를 시작하면 표정과 손짓이 말에 맞춰 바뀝니다.
+- 아침 안개가 걷히고 날마다 다른 시간에 [비](docs/screenshots/v024-rain.png)가 내리거나 맑은 하루가 이어집니다. 비가 오면 바람이 강해지고 상점 불이 켜집니다. 날씨는 채굴 속도와 체력에 영향을 주지 않습니다.
+- 집에서 **G**를 누르면 박물관 전시가 바뀝니다. 전시품이 있는 받침대에만 청록색 조명이 켜집니다.
+- **Esc → 효과 줄이기**로 빗줄기와 바람, 캐릭터와 전시품의 움직임을 줄일 수 있습니다. 빗소리는 효과음과 환경음 설정을 따릅니다.
+
 ## v0.23 채굴 동작과 광물 표현
 
 [장비 네 종류의 채굴 동작과 소리 보기 · 약 10초](docs/screenshots/mining-v023.mp4)
@@ -410,7 +424,7 @@ Q로 진 박사의 의뢰와 단서를 확인하세요. 26m와 42m의 상자를 
 
 줍지 않은 광물과 가방에서 내려놓은 물건은 위치와 속도가 함께 저장됩니다. 저장 슬롯은 로컬 1개입니다. Godot 경로는 `user://yard_v8.save`이고 macOS 기본 위치는 `~/Library/Application Support/Godot/app_userdata/지구 반대편까지/yard_v8.save`입니다.
 
-yard_v8.save 파일이 없으면 `yard_v7.save`, `yard_v6.save`, `yard_v5.save`, `yard_v4.save`, `yard_v3.save`, `yard_v2.save` 순으로 기존 기록을 찾습니다. v0.7 이하의 파일은 유지하고, v0.8부터 v0.23까지는 같은 파일에 저장합니다. v0.12에서 구입한 기본 개조는 +1로 이어지고 부품과 장착 상태도 유지됩니다. 예전 버전으로 다시 열기 전에는 저장 파일을 백업하세요. 기존 월드에서는 이미 파낸 곳을 피해 최대 세 곳에 새 광맥을 만듭니다. 창고, 개조 상태와 광맥 위치도 저장합니다. 제작 목표, 보관 설정, 진행 중인 납품 의뢰도 함께 저장합니다. 시작 화면의 환경 설정은 별도로 `user://yard_preferences.cfg`에 기록합니다.
+yard_v8.save 파일이 없으면 `yard_v7.save`, `yard_v6.save`, `yard_v5.save`, `yard_v4.save`, `yard_v3.save`, `yard_v2.save` 순으로 기존 기록을 찾습니다. v0.7 이하의 파일은 유지하고, v0.8부터 v0.24까지는 같은 파일에 저장합니다. v0.12에서 구입한 기본 개조는 +1로 이어지고 부품과 장착 상태도 유지됩니다. 예전 버전으로 다시 열기 전에는 저장 파일을 백업하세요. 기존 월드에서는 이미 파낸 곳을 피해 최대 세 곳에 새 광맥을 만듭니다. 창고, 개조 상태와 광맥 위치도 저장합니다. 제작 목표, 보관 설정, 진행 중인 납품 의뢰도 함께 저장합니다. 시작 화면의 환경 설정은 별도로 `user://yard_preferences.cfg`에 기록합니다.
 
 ## 범위와 다음 개발
 
@@ -428,6 +442,7 @@ godot --headless --script test_expedition.gd --fixed-fps 60 --quit-after 3600
 godot --headless --script test_impact.gd --fixed-fps 60 --quit-after 150
 godot --headless --script test_trail.gd --fixed-fps 60 --quit-after 200
 godot --headless --script test_town.gd --fixed-fps 60 --quit-after 200
+godot --headless --script test_weather.gd --fixed-fps 60 --quit-after 150
 godot --headless --script test_village.gd --fixed-fps 60 --quit-after 100
 godot --headless --script test_depth.gd --fixed-fps 60 --quit-after 16000
 godot --headless --script test_guide.gd --fixed-fps 60 --quit-after 100

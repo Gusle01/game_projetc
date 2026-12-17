@@ -21,6 +21,7 @@ var buried = {}
 var page = 0
 var room = Node3D.new()
 var display = Node3D.new()
+var gallery = preload("res://gallery_art.gd").new()
 var pet = Node3D.new()
 var furniture = []
 var age = 0.0
@@ -34,6 +35,8 @@ func setup(owner):
 	add_child(room)
 	room.position = ORIGIN
 	room.add_child(display)
+	room.add_child(gallery)
+	gallery.setup(game)
 	build()
 	add_child(pet)
 	make_mole()
@@ -113,7 +116,7 @@ func build():
 	box(Vector3(0,1.35,5.77),Vector3(1.9,2.7,0.23),"824736")
 	placard(room,"마당으로",Vector3(0,2,5.59),0.006,PI)
 	box(Vector3(0,3.32,-5.55),Vector3(6.7,0.95,0.21),"643821")
-	placard(room,"지 하   발 굴   박 물 관",Vector3(0,3.32,-5.41),0.009)
+	placard(room,"지 하   발 굴   박 물 관",Vector3(0,3.43,-5.36),0.009)
 	for i in 6:
 		var p = Vector3((i-2.5)*2,0,-4.2)
 		box(p+Vector3.UP*0.5,Vector3(1.4,1,1.18),"753c2a",true)
@@ -144,6 +147,7 @@ func build():
 	for z in [-1,0,1]: game.box(furniture[2],Vector3(-5.5,0.83,z),Vector3(1.23,0.23,0.95),"4da698")
 
 func refresh_gallery():
+	gallery.exhibited.clear()
 	for child in display.get_children(): child.queue_free()
 	var ids = game.discovered.keys()
 	ids.sort()
@@ -151,19 +155,21 @@ func refresh_gallery():
 	for i in 6:
 		var p = Vector3((i-2.5)*2,0,-4.2)
 		var index = page*6+i
+		gallery.lights[i].emission = Color("61dad1")*0.57 if index<ids.size() else Color.BLACK
 		if index>=ids.size():
-			placard(display,"미발견",p+Vector3(0,0.63,0.61),0.004)
+			placard(display,"미발견",p+Vector3(0,0.55,0.69),0.004)
 			continue
 		var id = ids[index]
 		var model = replica(id)
 		display.add_child(model)
+		gallery.exhibited.append(model)
 		model.position = p+Vector3.UP*1.8
 		model.scale *= 1.55
-		placard(display,game.LOOT[id],p+Vector3(0,0.63,0.61),0.004)
-	placard(display,"도감 복제품   ·   %d종    /    G  다음 전시" % ids.size(),Vector3(0,2.72,-5.39),0.0048)
+		placard(display,game.LOOT[id],p+Vector3(0,0.55,0.69),0.004)
+	placard(display,"도감 복제품   ·   %d종    /    G  다음 전시" % ids.size(),Vector3(0,2.98,-5.32),0.0048)
 
 func replica(id):
-	if not id in game.Catalog.CHESTS: return game.deposits.model(id)
+	if not id in game.Catalog.CHESTS: return game.deposits.loot_model(id)
 	var obj = Node3D.new()
 	match id:
 		47,48,49:

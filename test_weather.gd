@@ -1,0 +1,71 @@
+extends SceneTree
+
+func _initialize(): run.call_deferred()
+
+func run():
+	var scene = load("res://main.tscn")
+	var path = "user://weather_%d.save" % Time.get_ticks_usec()
+	var g = scene.instantiate()
+	g.save_path = path
+	root.add_child(g)
+	var town = g.village
+	var w = town.weather
+	assert(w.foliage.size()>0 and w.flowers.size()>0)
+	assert(w.rain==0 and w.mist==0)
+	g.day_time = 0.56
+	town.update(g.day_time)
+	w.tick(0.1)
+	g.atmosphere.update(0)
+	assert(w.rain==1 and w.surface_fog()>0 and town.env.fog_enabled)
+	assert(town.lights[0].visible and town.sun.light_energy<0.2)
+	var phase = w.breeze
+	g.menu.show_page(2)
+	for tick in 5: await physics_frame
+	assert(phase==w.breeze)
+	var actor = g.menu.dialogue.actor
+	assert(actor.brows.size()==2 and actor.speaking>0)
+	g.tool.reduced = true
+	g.menu.dialogue.say("안녕하세요")
+	assert(actor.quiet and actor.gesture==0 and actor.mouth.scale.y>0)
+	g.menu.dismiss()
+	w.tick(0.1)
+	assert(w.breeze==phase and not w.shower.visible)
+	g.tool.reduced = false
+	g.player.position.y = -52
+	g.atmosphere.update(0)
+	w.tick(0.1)
+	assert(w.surface_fog()==0 and not w.shower.visible)
+	assert(is_equal_approx(town.env.fog_density,0.037))
+	g.discovered[2] = true
+	g.lodge.enter()
+	g.atmosphere.update(0)
+	w.tick(0.1)
+	assert(not town.env.fog_enabled and not w.shower.visible)
+	var gallery = g.lodge.gallery
+	assert(gallery.exhibited.size()==1 and gallery.panes.size()==4)
+	gallery.update_light()
+	var day = gallery.panes[0].albedo_color
+	town.update(0.89)
+	gallery.update_light()
+	assert(day!=gallery.panes[0].albedo_color and w.rain==0)
+	g.lodge.leave()
+	town.update(0.26)
+	assert(w.mist==1 and w.surface_fog()>0.02)
+	g.day_time = 0.999999
+	for tick in 4: await physics_frame
+	assert(w.cycle==1 and g.day_time<0.01)
+	g.day_time = 0.84
+	g.SaveData.write(g)
+	g.free()
+	g = scene.instantiate()
+	g.save_path = path
+	root.add_child(g)
+	w = g.village.weather
+	assert(w.cycle==1 and w.rain==1)
+	w.cycle = 2
+	w.forecast(0.84)
+	assert(w.rain==0)
+	g.free()
+	DirAccess.remove_absolute(path)
+	print("WEATHER PASS")
+	quit()

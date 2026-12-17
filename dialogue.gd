@@ -72,12 +72,7 @@ func present(id,who,words):
 func say(words):
 	speech.text = format_line(words)
 	actor.quiet = game.tool.reduced
-	actor.speaking = 0 if actor.quiet else minf(2.8,words.length()*0.06)
-	if actor.quiet:
-		actor.head.rotation = Vector3.ZERO
-		actor.mouth.scale.y = 0.038
-		actor.arms[1].rotation.z = 0.18
-		for eye in actor.eyes: eye.scale.y = 1.0
+	actor.speak(0 if actor.quiet else minf(2.8,words.length()*0.06))
 
 func format_line(words):
 	# Keep Korean particles attached to the word before them.
