@@ -4,6 +4,26 @@ Steam 출시를 목표로 하는 1인칭 채굴 탐험 게임. 지하 500m까지
 
 ![안전모를 쓴 토리와 시작 화면](docs/screenshots/title.png)
 
+## v0.17 광부의 일기와 숨겨진 방
+
+**Q**에서 광부의 집이 있는 깊이와 방향을 확인하세요. 입구와 깊이 차이가 3.2m 이내이면 화면 아래에 단서와 거리가 표시됩니다. 화살표는 바라보는 방향을 기준으로 합니다. ↑가 보이면 앞으로 파세요. **H**로 안내를 끄고 켤 수 있습니다.
+
+| 등불이 걸린 광부의 집 | 일기장과 황동 금고 |
+| --- | --- |
+| ![묻힌 나무문](docs/screenshots/site-house.png) | ![지도 아래 펼쳐진 일기장](docs/screenshots/site-study.png) |
+
+1. **13~16m**에서 나무 냄새를 따라가세요. 문 앞에서 **E**를 누르고 안쪽 책상에 다가가 **E**로 일기를 읽으세요.
+2. 오른쪽 [황동 금고](docs/screenshots/site-safe.png)에서 각 숫자를 클릭해 다이얼을 돌리세요. **E**로 확인합니다. 틀려도 비용이 들지 않으며 **Q**로 단서를 다시 읽을 수 있습니다.
+3. 별빛 열쇠를 찾았다면 **32~35m**에서 [별빛 보물방](docs/screenshots/site-vault.png)을 찾아보세요. 보물함을 열면 가방이 영구적으로 2칸 늘어납니다. 열쇠는 가방이 가득 차도 얻을 수 있습니다.
+
+| 별빛 보물방 | 멈춰 선 광차 |
+| --- | --- |
+| ![푸른 결정과 별 문양](docs/screenshots/site-vault.png) | ![폐광의 화물](docs/screenshots/site-cart.png) |
+
+**55~60m**에서는 일기와 별개로 광차를 발견할 수 있습니다. **E**로 [화물표](docs/screenshots/site-choice.png)를 열고 운송료 480원을 받거나 화물 3개를 꺼내세요. 꺼낸 물건은 **F**로 줍습니다. 선택은 한 번만 할 수 있습니다.
+
+방 위치, 금고 암호와 광차 화물은 월드마다 달라집니다. 기존 저장에서도 파낸 통로와 묻힌 보물을 피해서 배치합니다. 온전한 공간이 부족한 월드에는 연결된 두 방이나 광차가 생기지 않을 수 있습니다.
+
 ## v0.16 화면과 조작 안내
 
 | 퀵슬롯 | 아이템 설명 |
@@ -289,7 +309,7 @@ Q로 진 박사의 의뢰와 단서를 확인하세요. 26m와 42m의 상자를 
 
 줍지 않은 광물과 가방에서 내려놓은 물건은 위치와 속도가 함께 저장됩니다. 저장 슬롯은 로컬 1개입니다. Godot 경로는 `user://yard_v8.save`이고 macOS 기본 위치는 `~/Library/Application Support/Godot/app_userdata/지구 반대편까지/yard_v8.save`입니다.
 
-yard_v8.save 파일이 없으면 `yard_v7.save`, `yard_v6.save`, `yard_v5.save`, `yard_v4.save`, `yard_v3.save`, `yard_v2.save` 순으로 기존 기록을 찾습니다. v0.7 이하의 파일은 유지하고, v0.8~v0.16는 같은 파일에 저장합니다. v0.12에서 구입한 기본 개조는 +1로 이어지고 부품과 장착 상태도 유지됩니다. 예전 버전으로 다시 열기 전에는 저장 파일을 백업하세요. 기존 월드에서는 이미 파낸 곳을 피해 최대 세 곳에 새 광맥을 만듭니다. 창고, 개조 상태와 광맥 위치도 저장합니다. 제작 목표, 보관 설정, 진행 중인 납품 의뢰도 함께 저장합니다. 시작 화면의 환경 설정은 별도로 `user://yard_preferences.cfg`에 기록합니다.
+yard_v8.save 파일이 없으면 `yard_v7.save`, `yard_v6.save`, `yard_v5.save`, `yard_v4.save`, `yard_v3.save`, `yard_v2.save` 순으로 기존 기록을 찾습니다. v0.7 이하의 파일은 유지하고, v0.8~v0.17은 같은 파일에 저장합니다. v0.12에서 구입한 기본 개조는 +1로 이어지고 부품과 장착 상태도 유지됩니다. 예전 버전으로 다시 열기 전에는 저장 파일을 백업하세요. 기존 월드에서는 이미 파낸 곳을 피해 최대 세 곳에 새 광맥을 만듭니다. 창고, 개조 상태와 광맥 위치도 저장합니다. 제작 목표, 보관 설정, 진행 중인 납품 의뢰도 함께 저장합니다. 시작 화면의 환경 설정은 별도로 `user://yard_preferences.cfg`에 기록합니다.
 
 ## 범위와 다음 개발
 
@@ -310,6 +330,7 @@ godot --headless --script test_guide.gd --fixed-fps 60 --quit-after 100
 godot --headless --script test_home.gd --fixed-fps 60 --quit-after 150
 godot --headless --script test_interaction.gd --fixed-fps 60 --quit-after 150
 godot --headless --script test_pickup.gd --fixed-fps 60 --quit-after 1000
+godot --headless --script test_sites.gd --fixed-fps 60 --quit-after 240
 godot --headless --script test_feedback.gd --fixed-fps 60 --quit-after 160
 godot --headless --script test_visual.gd --fixed-fps 60 --quit-after 100
 godot --headless --script test_clock.gd --fixed-fps 60 --quit-after 100

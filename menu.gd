@@ -21,6 +21,7 @@ var transition: Tween
 var exit_shade = ColorRect.new()
 var page = 0
 const PAGE_SIZE = 6
+const SITE = -18
 const HELP = -13
 const ORDERS = -14
 const DEEP = -15
@@ -317,7 +318,7 @@ func refresh():
 		row.reset()
 		row.add_theme_color_override("font_color",Color("def1f3"))
 	dialogue.visible = shop>=0 or shop in [-8,ORDERS]
-	shade.material = backdrop if dialogue.visible or shop in [-1,-2,-4,-5,-7,BOOK,WORKSHOP] else null
+	shade.material = backdrop if dialogue.visible or shop in [-1,-2,-4,-5,-7,BOOK,WORKSHOP,SITE] else null
 	alternate = false
 	close.text = "대화 마치기   [Esc]" if dialogue.visible else "돌아가기   [Esc]"
 	close.visible = shop!=-3
@@ -347,6 +348,9 @@ func refresh():
 		return
 	if shop==WORKSHOP:
 		workbench.draw()
+		return
+	if shop==SITE:
+		game.sites.panel(self)
 		return
 	if shop==DEEP:
 		action.hide()
@@ -414,6 +418,16 @@ func refresh():
 		var reward = "의뢰 보기  →" if o.active<0 else game.hud.money(o.price(o.active))
 		var progress = "완료 %d건" % o.completed if o.active<0 else ("납품 준비 완료" if o.ready() else "재료 수집 중")
 		Offer.new().summary(task,game,title_line,description,reward,progress)
+		if game.sites.sites.has(game.sites.CABIN):
+			var note = "광부의 일기   ·   "+game.sites.objective()
+			if game.sites.done.has(game.sites.DIARY) and not game.sites.done.has(game.sites.SAFE):
+				note += "\n"+game.sites.clue()
+			var label = Label.new()
+			options.add_child(label)
+			label.text = note
+			label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			label.add_theme_color_override("font_color",Color("ffda83"))
+			label.add_theme_font_size_override("font_size",17)
 		action.hide()
 		return
 	if shop==-8:
@@ -592,6 +606,9 @@ func confirm():
 		return
 	if shop==-4:
 		dismiss()
+		return
+	if shop==SITE:
+		game.sites.claim()
 		return
 	if shop==-6:
 		game.expedition.solve(hour,minute)

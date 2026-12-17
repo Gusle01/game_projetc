@@ -59,6 +59,7 @@ var recall_latched = false
 var closing = false
 var block_mouse = false
 var discovered = {}
+var sites = preload("res://buried_sites.gd").new()
 var expedition = preload("res://expedition.gd").new()
 var deposits = preload("res://deposits.gd").new()
 var menu = preload("res://menu.gd").new()
@@ -190,6 +191,7 @@ func _ready():
 	add_child(terrain)
 	add_child(deposits)
 	add_child(expedition)
+	add_child(sites)
 	add_child(sound)
 	add_child(menu)
 	add_child(guide)
@@ -238,6 +240,7 @@ func _ready():
 		deposits.generate(randi())
 		workshop.generate(true)
 	progress.setup(self)
+	sites.generate(self)
 	expedition.generate()
 	guide.setup()
 	lodge.setup(self)
@@ -321,6 +324,7 @@ func _input(event):
 			KEY_E:
 				if lodge.inside: menu.show_page(-9)
 				elif player.position.distance_to(lodge.DOOR)<2.4: lodge.enter()
+				elif sites.nearby()>=0: sites.interact()
 				elif guide.nearby()>=0: menu.show_page(-8)
 				elif expedition.nearby()>=0: expedition.unlock()
 				elif expedition.at_clock(): menu.show_page(-6)
@@ -542,6 +546,9 @@ func dig_interval(depth):
 	return progress.delay(depth)*workshop.delay_factor()*(0.9 if lodge.expanded.has(1) else 1.0)
 
 func dig(hit,normal=Vector3.UP):
+	if terrain.protected_cells.has(Vector3i(hit.round())) and sites.indoors():
+		message("방 바닥은 튼튼해요   ·   입구로 나가 옆에서 더 내려가세요")
+		return
 	var removed = terrain.excavate(hit,RADII[equipped]+0.15*progress.levels[2]+workshop.radius_bonus())
 	if removed.is_empty():
 		message("500m 도달!  R로 귀환하세요" if hit.y<=-terrain.LIMIT else "채굴 구역 끝입니다")
@@ -593,7 +600,9 @@ func _physics_process(dt):
 		SaveData.write(self)
 	lodge.step(dt)
 	workshop.observe(dt)
-	lamp.light_energy = 0.36 if expedition.room()>=0 else clamp(-player.position.y*0.35,0,0.86)
+	var indoors = sites.indoors()
+	tool.position.y = -0.095 if indoors else 0.0
+	lamp.light_energy = 0.36 if indoors or expedition.room()>=0 else clamp(-player.position.y*0.35,0,0.86)
 	timer -= dt
 	if timer <= 0: notice.text = ""
 	cooldown = max(0,cooldown-dt)
@@ -650,9 +659,12 @@ func _physics_process(dt):
 	hint.text = ""
 	var room = expedition.room()
 	var resident = guide.nearby()
+	var site = sites.nearby()
 	# Use the same priority as E so the prompt always describes the selected action.
 	if player.position.distance_to(lodge.DOOR)<2.4:
 		hud.interaction = "내 집  ·  박물관과 제작대"
+	elif site>=0:
+		hud.interaction = sites.prompt(site)
 	elif resident>=0:
 		hud.interaction = guide.NAMES[resident]+"와 대화하기"
 	elif expedition.nearby()>=0:
@@ -665,6 +677,8 @@ func _physics_process(dt):
 		hud.interaction = menu.PEOPLE[i]+"와 대화하기   ·   "+SHOPS[i]
 	elif room>=0:
 		hint.text = expedition.NAMES[room] + ("   ·   상자 개봉 완료   /   J 도감" if expedition.opened.has(room) else "   ·   금빛 상자를 찾으세요")
+	else:
+		hint.text = sites.hint()
 	pickup_hint()
 	if release_to_dig or recall>0:
 		hud.interaction = ""
