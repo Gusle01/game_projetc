@@ -6,6 +6,7 @@ const DEFAULT_SAVE = "user://yard_v8.save"
 
 static func capture(game):
 	return {
+		"headlamp":game.atmosphere.enabled,"brightness":game.atmosphere.brightness,"echo":game.sound.echo_level,
 		"fov":game.camera.fov,"sensitivity":game.sensitivity,
 		"compact":game.hud.compact,"muted":game.sound.muted,
 		"music":game.sound.music,"effects":game.sound.effects,
@@ -13,6 +14,9 @@ static func capture(game):
 	}
 
 static func apply(game,data):
+	game.atmosphere.enabled = data.get("headlamp",true)
+	game.atmosphere.brightness = clampi(data.get("brightness",100),40,160)
+	game.sound.echo_level = clampi(data.get("echo",70),0,100)
 	game.camera.fov = clampf(data.get("fov",75),65,95)
 	game.sensitivity = clampf(data.get("sensitivity",1.0),0.5,2.0)
 	game.tool.reduced = data.get("reduced",false)

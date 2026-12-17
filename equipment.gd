@@ -34,6 +34,7 @@ func collar(parent,h,length,r,tint):
 func part(parent, pos, mesh, tint):
 	var node = MeshInstance3D.new()
 	node.mesh = mesh
+	if not display_only: node.layers = 2
 	var mat = StandardMaterial3D.new()
 	mat.albedo_color = Color(tint)
 	mat.roughness = 0.56

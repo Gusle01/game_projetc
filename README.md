@@ -4,6 +4,20 @@ Steam 출시를 목표로 하는 1인칭 채굴 탐험 게임. 지하 500m까지
 
 ![안전모를 쓴 토리와 시작 화면](docs/screenshots/title.png)
 
+## v0.20 헤드랜턴과 동굴의 울림
+
+지하로 내려가면 헤드랜턴이 조준 방향을 비춥니다. **L**로 켜고 끌 수 있습니다. [랜턴을 꺼도](docs/screenshots/headlamp-off.png) 발밑과 발광 광물은 희미하게 보입니다. [랜턴을 켠 모습](docs/screenshots/headlamp.png)과 비교해 보세요.
+
+| 72m 잊힌 폐광 | 126m 빛나는 지하 정글 |
+| --- | --- |
+| ![선로 옆의 주황빛 등불](docs/screenshots/lantern-mine.png) | ![푸른색과 분홍색으로 빛나는 버섯](docs/screenshots/lantern-jungle.png) |
+| 226m 울림 수정 동굴 | 402m 붉은 용암 협곡 |
+| ![발광 수정과 공명 장치](docs/screenshots/lantern-crystal.png) | ![용암이 흐르는 협곡](docs/screenshots/lantern-lava.png) |
+
+- **Esc → [환경 설정](docs/screenshots/settings.png)**에서 헤드랜턴 밝기를 40~160%, 동굴 울림을 0~100%로 조절하세요. 지하에서 울림 슬라이더를 놓으면 타격음으로 미리 들을 수 있습니다. 설정 화면에서도 **L**을 사용할 수 있습니다.
+- [지상과 동굴 타격음 비교 듣기](docs/audio/cavern.wav)에서 같은 소리가 지상과 동굴 순서로 들립니다. 좁은 갱도보다 큰 동굴에서 채굴음과 발걸음이 더 길게 울립니다. 배경 음악과 메뉴 소리에는 울림이 적용되지 않습니다.
+- 열린 상자는 자물쇠와 빛이 사라집니다. **효과 줄이기**를 켜면 공중의 먼지가 사라지고 [지하 호수](docs/screenshots/lantern-lake.png)와 용암의 표면 움직임이 멈춥니다. 회복과 열기 효과는 유지됩니다.
+
 ## v0.19 장비 각인과 희귀 장비
 
 **F**로 새로 캐낸 발굴품 8개를 주우면 각인석 1개를 얻습니다. 각인석은 가방 칸을 쓰지 않습니다. 내려놓은 물건, 광차 화물, 옵션으로 얻은 추가 광물은 수집 횟수에 포함되지 않습니다.
@@ -350,7 +364,7 @@ Q로 진 박사의 의뢰와 단서를 확인하세요. 26m와 42m의 상자를 
 
 줍지 않은 광물과 가방에서 내려놓은 물건은 위치와 속도가 함께 저장됩니다. 저장 슬롯은 로컬 1개입니다. Godot 경로는 `user://yard_v8.save`이고 macOS 기본 위치는 `~/Library/Application Support/Godot/app_userdata/지구 반대편까지/yard_v8.save`입니다.
 
-yard_v8.save 파일이 없으면 `yard_v7.save`, `yard_v6.save`, `yard_v5.save`, `yard_v4.save`, `yard_v3.save`, `yard_v2.save` 순으로 기존 기록을 찾습니다. v0.7 이하의 파일은 유지하고, v0.8~v0.19는 같은 파일에 저장합니다. v0.12에서 구입한 기본 개조는 +1로 이어지고 부품과 장착 상태도 유지됩니다. 예전 버전으로 다시 열기 전에는 저장 파일을 백업하세요. 기존 월드에서는 이미 파낸 곳을 피해 최대 세 곳에 새 광맥을 만듭니다. 창고, 개조 상태와 광맥 위치도 저장합니다. 제작 목표, 보관 설정, 진행 중인 납품 의뢰도 함께 저장합니다. 시작 화면의 환경 설정은 별도로 `user://yard_preferences.cfg`에 기록합니다.
+yard_v8.save 파일이 없으면 `yard_v7.save`, `yard_v6.save`, `yard_v5.save`, `yard_v4.save`, `yard_v3.save`, `yard_v2.save` 순으로 기존 기록을 찾습니다. v0.7 이하의 파일은 유지하고, v0.8~v0.20은 같은 파일에 저장합니다. v0.12에서 구입한 기본 개조는 +1로 이어지고 부품과 장착 상태도 유지됩니다. 예전 버전으로 다시 열기 전에는 저장 파일을 백업하세요. 기존 월드에서는 이미 파낸 곳을 피해 최대 세 곳에 새 광맥을 만듭니다. 창고, 개조 상태와 광맥 위치도 저장합니다. 제작 목표, 보관 설정, 진행 중인 납품 의뢰도 함께 저장합니다. 시작 화면의 환경 설정은 별도로 `user://yard_preferences.cfg`에 기록합니다.
 
 ## 범위와 다음 개발
 
@@ -371,6 +385,7 @@ godot --headless --script test_guide.gd --fixed-fps 60 --quit-after 100
 godot --headless --script test_home.gd --fixed-fps 60 --quit-after 150
 godot --headless --script test_interaction.gd --fixed-fps 60 --quit-after 150
 godot --headless --script test_pickup.gd --fixed-fps 60 --quit-after 1000
+godot --headless --script test_atmosphere.gd --fixed-fps 60 --quit-after 140
 godot --headless --script test_engraving.gd --fixed-fps 60 --quit-after 240
 godot --headless --script test_blasting.gd --fixed-fps 60 --quit-after 240
 godot --headless --script test_sites.gd --fixed-fps 60 --quit-after 240

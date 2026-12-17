@@ -83,7 +83,7 @@ func temple(base):
 
 func _process(dt):
 	if game.menu.visible or game.player.position.y> -320: return
-	age += dt
+	if not game.tool.reduced: age += dt
 	for j in rings.size(): rings[j].rotation.y = sin(age*(0.45+j*0.2))*0.75
 	for m in motes: m[0].position.y = m[1]+0.2+fposmod(age*0.55+m[2]*0.8,2.3)
 	for p in pools:

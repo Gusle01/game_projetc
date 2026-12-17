@@ -1,6 +1,12 @@
 extends Node
 
 const RATE = 22050
+var echo_level = 70
+var cave_bus = ""
+var reverb = AudioEffectReverb.new()
+var stride = 0.0
+var last_mix = -1.0
+var last_room = false
 var muted = false
 var music = 100
 var effects = 100
@@ -95,6 +101,18 @@ func contact(layer):
 	return sample
 
 func _ready():
+	cave_bus = "Cavern_"+str(get_instance_id())
+	AudioServer.add_bus()
+	var slot = AudioServer.bus_count-1
+	AudioServer.set_bus_name(slot,cave_bus)
+	reverb.damping = 0.62
+	reverb.predelay_msec = 38
+	reverb.wet = 0.0
+	AudioServer.add_bus_effect(slot,reverb)
+	clips.lamp_on = tone(650,0.095)
+	clips.lamp_off = tone(350,0.085)
+	clips.foot = tone(115,0.115,true)
+	clips.boot = tone(84,0.165,true)
 	for layer in Mining.SURFACES.size():
 		clips[Mining.SURFACES[layer]] = contact(layer)
 	clips.vein = chime([392,587,784,1175])
@@ -120,7 +138,10 @@ func _ready():
 	for key in clips:
 		var player = AudioStreamPlayer.new()
 		player.stream = clips[key]
+		if key in Mining.SURFACES or key in AMBIENT or key in ["foot","boot","dig","blast","steel","solar","drill","ring"]:
+			player.bus = cave_bus
 		base_db[key] = -22 if key is int or key in AMBIENT else -10
+		if key in ["foot","boot"]: base_db[key] = -24
 		player.volume_db = base_db[key]
 		add_child(player)
 		players[key] = player
@@ -133,6 +154,7 @@ func set_mix(music_level,effects_level):
 	music = clampi(roundi(music_level),0,100)
 	effects = clampi(roundi(effects_level),0,100)
 	for key in players: update_level(key)
+	sync_echo()
 
 func update_level(key):
 	var percent = music if key is int else effects
@@ -161,6 +183,7 @@ func play(key):
 
 func toggle():
 	muted = not muted
+	sync_echo()
 	if muted:
 		for player in players.values(): player.stop()
 	return not muted
@@ -230,3 +253,35 @@ func impact(tool_index,y,ore=false,layer_index=-1):
 		base_db[key] = -11 if key==body else -15
 		update_level(key)
 		play(key)
+
+func _exit_tree():
+	var slot = AudioServer.get_bus_index(cave_bus)
+	if slot>0: AudioServer.remove_bus(slot)
+
+func space(amount,room):
+	var wet = amount*(0.44 if room else 0.23)*echo_level/100.0
+	if is_equal_approx(last_mix,wet) and room==last_room: return
+	last_mix = wet
+	last_room = room
+	reverb.room_size = 0.82 if room else 0.46
+	reverb.wet = wet
+	sync_echo()
+
+func sync_echo():
+	var slot = AudioServer.get_bus_index(cave_bus)
+	var active = reverb.wet>0 and effects>0 and not muted
+	if slot>0 and AudioServer.is_bus_effect_enabled(slot,0)!=active:
+		AudioServer.set_bus_effect_enabled(slot,0,active)
+
+func walk(player,falling):
+	if not player.is_on_floor():
+		stride = 0.0
+		return
+	stride += player.get_position_delta().slide(Vector3.UP).length()
+	if falling> -6.0 and stride<1.85: return
+	stride = 0.0
+	var key = "foot" if player.position.y> -5 else "boot"
+	players[key].pitch_scale = randf_range(0.88,1.10) if falling> -6 else 0.7
+	base_db[key] = -24 if falling> -6 else -17
+	update_level(key)
+	play(key)

@@ -99,6 +99,8 @@ func build_chest(i,base):
 	add_child(root)
 	root.position = base
 	game.box(root,Vector3(0,0.32,0),Vector3(1.48,0.64,0.84),"a0502e")
+	for y in [0.08,0.3,0.56]:
+		game.box(root,Vector3(0,y,0.428),Vector3(1.44,0.026,0.018),"542923")
 	var lid = Node3D.new()
 	root.add_child(lid)
 	lid.position = Vector3(0,0.64,-0.42)
@@ -106,9 +108,16 @@ func build_chest(i,base):
 	for side in [-1,1]:
 		game.box(root,Vector3(side*0.57,0.32,0),Vector3(0.12,0.67,0.88),"ffd15b")
 		game.box(lid,Vector3(side*0.57,0.14,0.42),Vector3(0.12,0.3,0.89),"ffd15b")
+		for y in [0.105,0.49]:
+			game.box(root,Vector3(0.57*side,y,0.446),Vector3(0.055,0.055,0.025),"8b4a24")
+	game.box(lid,Vector3(0,0.04,0.868),Vector3(1.54,0.09,0.046),"7b381d")
 	var latch = game.box(lid,Vector3(0,0.01,0.89),Vector3(0.24,0.29,0.08),"ffd572")
 	latch.material_override.emission_enabled = true
-	latch.material_override.emission = Color("ffc251")
+	latch.material_override.emission = Color("ffc251")*0.65
+	game.box(latch,Vector3(0,0.026,0.05),Vector3(0.087,0.087,0.025),"352430").rotation.z = PI/4
+	game.box(latch,Vector3(0,-0.038,0.05),Vector3(0.044,0.09,0.025),"352430")
+	latch.visible = not opened.has(i)
+	latch.name = "Lock"
 	if opened.has(i): lid.rotation.x = -1.9
 	chests.append(lid)
 
@@ -152,7 +161,9 @@ func unlock():
 	var kind = game.Catalog.CHESTS[i]
 	game.bag.append(kind)
 	game.discover(kind,"sale")
-	chests[i].create_tween().tween_property(chests[i],"rotation:x",-1.9,0.35)
+	chests[i].get_node("Lock").hide()
+	if game.tool.reduced: chests[i].rotation.x = -1.9
+	else: chests[i].create_tween().tween_property(chests[i],"rotation:x",-1.9,0.35)
 	game.message("%s 획득!   %s" % [game.LOOT[kind],["‘시계는 3시에 멈췄다.’","‘세 시에 문이 열린다.’","다음 목적지 · 126m 정글","다음 목적지 · 184m 화석 지대","다음 목적지 · 226m 수정 동굴","다음 목적지 · 276m 발전소","다음 목적지 · 336m 지하 호수","강화 성공률 +5%p   ·   다음은 402m","강화 하락 방지   ·   다음은 472m","강화 성공률 +5%p   ·   최종 목표 500m"][i]])
 	game.SaveData.write(game)
 

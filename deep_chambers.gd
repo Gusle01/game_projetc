@@ -53,12 +53,6 @@ func cavern(base):
 				obj.position = Vector3(side*(3.5+k*0.34),floor_y+h*0.38,j*1.12+k*0.17)
 				obj.scale = Vector3(1.45,h*1.45,1.45)
 				obj.rotation = Vector3(0.1,j,side*(k-1)*0.32)
-		for j in 3:
-			var tip = game.deposits.model(35)
-			add_child(tip)
-			tip.scale = Vector3(1.2,3+j,1.2)
-			tip.position = Vector3(side*(1.5+j*0.4),floor_y+4.85,j-1)
-			tip.rotation = Vector3(PI,0,side*0.14)
 	for i in 3:
 		var p = base+Vector3((i-1)*1.21,2.22+0.47*(1-abs(i-1)),-0.65)
 		var rim = ring(self,p,0.63,0.065,"eec778")
@@ -98,7 +92,7 @@ func station(base):
 			beam(p+Vector3.UP*0.055,Vector3(0.23,0.025,0.44),"ff922c",0.65)
 
 func _process(dt):
-	if game.menu.visible or game.player.position.y > -210: return
+	if game.menu.visible or game.tool.reduced or game.player.position.y > -210: return
 	phase += dt
 	if abs(game.player.position.y+225)<10:
 		for i in resonators.size():

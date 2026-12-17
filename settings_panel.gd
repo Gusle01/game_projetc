@@ -3,6 +3,7 @@ extends VBoxContainer
 var game
 var sliders = {}
 var switches = {}
+var lamp_label
 
 func setup(owner):
 	game = owner
@@ -14,8 +15,10 @@ func setup(owner):
 	var audio = section(groups,"소리")
 	slider(display,"fov","시야각",65,95,1)
 	slider(display,"sensitivity","마우스 감도",0.5,2.0,0.05)
+	slider(display,"brightness","헤드랜턴 밝기   [L] 켜기 / 끄기",40,160,5)
 	slider(audio,"music","배경 음악",0,100,5)
 	slider(audio,"effects","효과음과 환경음",0,100,5)
+	slider(audio,"echo","동굴 울림",0,100,5)
 	var grid = GridContainer.new()
 	grid.columns = 2
 	grid.add_theme_constant_override("h_separation",14)
@@ -83,13 +86,24 @@ func slider(parent,key,text,low,high,step):
 	row.add_child(result)
 	sliders[key] = [bar,result]
 	bar.value_changed.connect(change.bind(key))
+	if key=="brightness": lamp_label = name_label
 	if key=="effects": bar.drag_ended.connect(preview)
+	if key=="echo": bar.drag_ended.connect(preview_echo)
+
+func preview_echo(changed):
+	if changed and game.atmosphere.blend>0: game.sound.play("rock")
 
 func preview(changed):
 	if changed: game.sound.play("find")
 
 func change(value,key):
 	match key:
+		"brightness":
+			game.atmosphere.brightness = roundi(value)
+			game.atmosphere.update(0)
+		"echo":
+			game.sound.echo_level = roundi(value)
+			game.atmosphere.update(0)
 		"fov": game.camera.fov = value
 		"sensitivity": game.sensitivity = value
 		"music": game.sound.set_mix(value,game.sound.effects)
@@ -97,7 +111,7 @@ func change(value,key):
 	show_value(key,value)
 
 func show_value(key,value):
-	var format = {"fov":"%d°","sensitivity":"%.2f배","music":"%d%%","effects":"%d%%"}
+	var format = {"brightness":"%d%%","echo":"%d%%","fov":"%d°","sensitivity":"%.2f배","music":"%d%%","effects":"%d%%"}
 	sliders[key][1].text = format[key] % value
 
 func toggle(on,key):
@@ -107,11 +121,13 @@ func toggle(on,key):
 		"compact": game.hud.compact = on
 		"reduced":
 			game.tool.reduced = on
+			game.atmosphere.update(0)
 			if on: game.menu.reset_motion()
 		"vsync": game.set_vsync(on)
 	refresh()
 
 func refresh():
+	lamp_label.text = "헤드랜턴 밝기   [L] "+("켜짐" if game.atmosphere.enabled else "꺼짐")
 	var data = game.Preferences.capture(game)
 	for key in sliders:
 		sliders[key][0].set_value_no_signal(data[key])

@@ -1,0 +1,126 @@
+extends Node3D
+
+const HAZE = ["263454","213659","522e26","123b36","524037","242452","512734","0c3754","551a22","332950"]
+var game
+var beam = SpotLight3D.new()
+var fill = OmniLight3D.new()
+var dust = CPUParticles3D.new()
+var enabled = true
+var brightness = 100
+var blend = 0.0
+var zone = -1
+var palette = Color("253454")
+var art = preload("res://cave_art.gd").new()
+var last_quiet = null
+
+func setup(owner):
+	game = owner
+	process_mode = Node.PROCESS_MODE_PAUSABLE
+	game.camera.add_child(beam)
+	beam.position = Vector3(0,0.14,0.06)
+	beam.light_color = Color("ffedce")
+	beam.light_cull_mask = 1
+	beam.spot_range = 12.0
+	beam.spot_angle = 38
+	beam.spot_angle_attenuation = 1.1
+	beam.spot_attenuation = 0.6
+	# The headlamp shares the camera view. Avoid self-shadowing on tunnel walls.
+	game.camera.add_child(fill)
+	fill.position = Vector3(-0.18,0.24,-0.22)
+	fill.light_cull_mask = 2
+	fill.light_color = Color("e5eeff")
+	fill.omni_range = 1.25
+	beam.visible = false
+	game.lamp.light_cull_mask = 1
+	game.lamp.light_color = Color("a5cdff")
+	game.lamp.omni_range = 5
+	var env = game.village.env
+	env.fog_sky_affect = 0.0
+	env.fog_aerial_perspective = 0.0
+	env.fog_light_energy = 0.65
+	env.fog_sun_scatter = 0.0
+	art.build(game,self)
+	setup_dust()
+	update(0.0)
+
+func setup_dust():
+	add_child(dust)
+	dust.emitting = false
+	dust.amount = 115
+	dust.lifetime = 5.5
+	dust.preprocess = 3
+	dust.local_coords = false
+	dust.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	dust.emission_box_extents = Vector3(3.6,2.2,3.6)
+	dust.direction = Vector3(0.4,1,0)
+	dust.gravity = Vector3.ZERO
+	dust.spread = 74
+	dust.initial_velocity_min = 0.06
+	dust.initial_velocity_max = 0.32
+	dust.scale_amount_min = 0.28
+	dust.scale_amount_max = 1.15
+	dust.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var mesh = QuadMesh.new()
+	mesh.size = Vector2.ONE*0.045
+	var mat = ShaderMaterial.new()
+	mat.shader = preload("res://dust.gdshader")
+	mesh.material = mat
+	dust.mesh = mesh
+	var gradient = Gradient.new()
+	gradient.offsets = PackedFloat32Array([0,0.28,0.76,1])
+	gradient.colors = PackedColorArray([Color.TRANSPARENT,Color.WHITE,Color.WHITE,Color.TRANSPARENT])
+	dust.color_ramp = gradient
+
+func toggle():
+	enabled = not enabled
+	update(0.0)
+	game.sound.play("lamp_on" if enabled else "lamp_off")
+	game.message(("헤드랜턴 켜짐   ·   밝기 %d%%" % brightness if blend>0 else "헤드랜턴 켜짐   ·   지하에서 자동 점등") if enabled else "헤드랜턴 꺼짐   ·   L로 켜기")
+	if not game.Preferences.save_local(game): game.message("헤드랜턴 설정을 저장하지 못했어요")
+
+func layer(depth):
+	for i in 9:
+		if depth<[34,49,100,150,201,251,301,370,440][i]: return i
+	return 9
+
+func update(dt):
+	var depth = 0.5-game.player.position.y if not game.lodge.inside else 0.0
+	blend = smoothstep(0.8,6.5,depth)
+	var next = layer(depth)
+	var room = game.expedition.room()
+	var inside = game.sites.indoors()
+	if room>=0: next = room
+	if next!=zone:
+		zone = next
+		dust.color = Color(game.expedition.HUES[zone]).lightened(0.24)
+		dust.direction = Vector3(0.2,1,0.15) if zone in [3,6,8] else Vector3(0.2,-1,0)
+	var quiet = game.tool.reduced
+	if last_quiet!=quiet:
+		last_quiet = quiet
+		for pool in game.expedition.abyss.pools:
+			pool.material_override.set_shader_parameter("quiet",quiet)
+	var target = Color(HAZE[zone])
+	palette = target if quiet or dt==0 else palette.lerp(target,1.0-exp(-dt*5))
+	var town = game.village
+	var env = town.env
+	town.sun.light_energy = town.surface_sun*(1.0-blend)
+	env.ambient_light_color = town.surface_tint.lerp(Color("bbcaff").lerp(palette,0.22),blend)
+	env.ambient_light_energy = lerpf(town.surface_ambient,0.19,blend)
+	env.fog_enabled = blend>0.01
+	env.fog_density = blend*0.037
+	env.fog_light_color = palette
+	beam.visible = enabled and blend>0.01
+	beam.light_energy = blend*brightness*0.01*(1.42 if room>=0 or inside else 2.25)
+	fill.light_energy = blend*0.31
+	game.lamp.light_energy = blend*(0.31 if enabled else 0.14)
+	game.terrain.mat.set_shader_parameter("lamp_power",blend*brightness*0.01 if enabled else 0.0)
+	var floating = blend>0.7 and not quiet and not inside and DisplayServer.get_name()!="headless"
+	if floating:
+		var pos = game.camera.global_position-game.camera.global_basis.z*2.0
+		var jumped = dust.global_position.distance_squared_to(pos)>100
+		dust.global_position = pos
+		if jumped or not dust.emitting: dust.restart()
+	dust.visible = floating
+	dust.emitting = floating
+	art.show_room(room)
+	game.sound.space(blend,room>=0)

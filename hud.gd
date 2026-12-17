@@ -115,7 +115,7 @@ func shortcuts():
 	if game.player.position.y>=0:
 		return [["WASD","이동"],["좌클릭","채굴"],["Tab","가방"],["K","장비"],["U","공방"],["F1","도움말"]]
 	var scan = game.lodge.made.has(0) or game.lodge.made.has(1)
-	return [["T","탐지기"] if scan else ["좌클릭","채굴"],["F","줍기"],["Tab","가방"],["R","2초 귀환"],["F1","도움말"]]
+	return [["T","탐지기"] if scan else ["좌클릭","채굴"],["F","줍기"],["Tab","가방"],["L","랜턴" if game.atmosphere.enabled else "랜턴 켜기"],["R","2초 귀환"],["F1","도움말"]]
 
 func draw_hints():
 	if game.notice.visible and not game.notice.text.is_empty():

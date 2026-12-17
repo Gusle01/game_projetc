@@ -6,6 +6,9 @@ var env
 var sky
 var lights = []
 var windows = []
+var surface_sun = 0.0
+var surface_ambient = 0.0
+var surface_tint = Color.WHITE
 var daylight = 1.0
 
 func glow(pos, dimensions):
@@ -101,6 +104,9 @@ func update(t):
 	sun.light_color = Color("fff6e6").lerp(Color("ff9960"),sunset)
 	env.ambient_light_color = Color("92b7ff").lerp(Color("fff4e0"),daylight)
 	env.ambient_light_energy = lerp(0.21,0.34,daylight)
+	surface_sun = sun.light_energy
+	surface_tint = env.ambient_light_color
+	surface_ambient = env.ambient_light_energy
 	sky.sky_top_color = Color("0e1538").lerp(Color("3185cd"),daylight)
 	sky.sky_horizon_color = Color("27355b").lerp(Color("ade6fd"),daylight).lerp(Color("ffa66c"),sunset)
 	sky.ground_horizon_color = sky.sky_horizon_color

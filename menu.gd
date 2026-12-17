@@ -362,7 +362,7 @@ func refresh():
 		return
 	if shop==HELP:
 		title.text = "탐험 조작법"
-		balance.text = "발굴한 광물을 조준하면 이름과 줍기 안내가 보여요."
+		balance.text = "L  헤드랜턴 켜기 / 끄기   ·   Esc에서 밝기와 동굴 울림 조절"
 		var controls = [
 			"WASD  이동     ·     마우스  둘러보기     ·     Space  점프",
 			"좌클릭  채굴     ·     1–4  장비     ·     F  줍기     ·     X  발파",

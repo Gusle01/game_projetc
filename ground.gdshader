@@ -4,6 +4,7 @@ varying vec3 world;
 uniform vec3 aim;
 uniform float blast_radius = 0.0;
 uniform float fracture = 0.0;
+uniform float lamp_power = 0.0;
 
 void vertex() {
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -51,6 +52,13 @@ void fragment() {
 		float fissure = abs(sin(3.0*angle + 0.95*noise2(uv*17.0) + sin(angle*5.0)*0.7));
 		float extent = fracture*(0.46+0.25*noise2(uv*4.0));
 		base *= 1.0 - 0.84*(1.0-smoothstep(0.008,0.027,fissure*d))*(1.0-smoothstep(extent*0.6,extent,d));
+	}
+	// A soft central hotspot keeps rock faces readable in the compatibility renderer.
+	if (lamp_power>0.0) {
+		float cone = smoothstep(0.78,0.98,VIEW.z);
+		float reach = 1.0-smoothstep(2.0,10.0,length(VERTEX));
+		float diffuse = max(0.0,dot(NORMAL,VIEW));
+		EMISSION += (base*vec3(0.48,0.40,0.32)+vec3(0.036,0.026,0.016))*cone*reach*lamp_power*(0.35+0.65*diffuse);
 	}
 	ALBEDO = base;
 	ROUGHNESS = 0.94;

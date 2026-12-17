@@ -310,6 +310,7 @@ func detail(parent,mesh,pos,color):
 	return node
 
 const LUMINOUS = [2,4,5,13,15,19,25,32,34,35,37,38,41,42,44,46]
+var glow_art
 var pool = []
 var light_timer = 0.0
 
@@ -338,9 +339,12 @@ func illuminate(eye):
 			add_child(lamp)
 			lamp.omni_range = 1.65
 			lamp.light_energy = 0.85
+			if glow_art: glow_art.halo(lamp,Vector3.ZERO,1.05,"ffffff",0.46)
 			pool.append(lamp)
 		pool[i].position = nearest[i][1]
 		pool[i].light_color = Color(COLORS[nearest[i][2]])
+		if pool[i].get_child_count()>0:
+			pool[i].get_child(0).mesh.material.albedo_color = Color(pool[i].light_color,0.45)
 		pool[i].show()
 
 func consider(nearest,eye,kind,pos,light_pos):

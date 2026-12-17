@@ -16,6 +16,7 @@ var progress = preload("res://progression.gd").new()
 var terrain = preload("res://terrain.gd").new()
 var player = CharacterBody3D.new()
 var camera = Camera3D.new()
+var atmosphere = preload("res://atmosphere.gd").new()
 var lamp = OmniLight3D.new()
 var tool = preload("res://equipment.gd").new()
 var village = preload("res://village.gd").new()
@@ -252,6 +253,8 @@ func _ready():
 	workshop.setup()
 	tool.visible = not lodge.inside
 	village.update(day_time)
+	add_child(atmosphere)
+	atmosphere.setup(self)
 	started = get_tree().current_scene != self
 	if not started: menu.show_page(-3)
 
@@ -291,7 +294,10 @@ func _input(event):
 	if closing: return
 	if menu.visible:
 		if event is InputEventKey and event.pressed and not event.echo:
-			if event.keycode==KEY_F1 and menu.shop==-4:
+			if event.keycode==KEY_L and menu.shop==-4:
+				atmosphere.toggle()
+				menu.settings.refresh()
+			elif event.keycode==KEY_F1 and menu.shop==-4:
 				menu.show_page(menu.HELP)
 			elif event.keycode==KEY_F1 and menu.shop==menu.HELP:
 				menu.dismiss()
@@ -362,6 +368,7 @@ func _input(event):
 			KEY_1,KEY_2,KEY_3,KEY_4: equip(event.keycode-KEY_1)
 			KEY_J: menu.show_page(-2)
 			KEY_TAB: menu.show_page(-1)
+			KEY_L: atmosphere.toggle()
 			KEY_X: blasting.toggle()
 			KEY_F: pickup()
 			KEY_B: eat()
@@ -635,7 +642,6 @@ func _physics_process(dt):
 	workshop.observe(dt)
 	var indoors = sites.indoors()
 	tool.position.y = -0.095 if indoors else 0.0
-	lamp.light_energy = 0.36 if indoors or expedition.room()>=0 else clamp(-player.position.y*0.35,0,0.86)
 	timer -= dt
 	if timer <= 0: notice.text = ""
 	cooldown = max(0,cooldown-dt)
@@ -647,6 +653,7 @@ func _physics_process(dt):
 	if lighting_timer<=0 or abs(village.daylight-smoothstep(-0.17,0.32,sin(TAU*(day_time-0.25))))>0.1:
 		village.update(day_time)
 		lighting_timer = 0.1
+	atmosphere.update(dt)
 	sound.ambience(dt,0.5-player.position.y,village.daylight)
 	if DisplayServer.get_name() != "headless" and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		pickup_target = null
@@ -659,7 +666,9 @@ func _physics_process(dt):
 	player.velocity.z = vel.z
 	if player.is_on_floor() and Input.is_key_pressed(KEY_SPACE): player.velocity.y = 6.5
 	player.velocity.y -= 18*dt
+	var falling = player.velocity.y
 	player.move_and_slide()
+	sound.walk(player,falling)
 	if lodge.inside:
 		hint.text = ""
 		pickup_hint()
