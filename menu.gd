@@ -21,6 +21,7 @@ var transition: Tween
 var exit_shade = ColorRect.new()
 var page = 0
 const PAGE_SIZE = 6
+const RISK = -22
 const LIFE = -21
 const REPORT = -20
 const TOWN = -19
@@ -311,7 +312,7 @@ func refresh():
 	workbench.overview.visible = shop==WORKSHOP and workbench.tab==0
 	card.custom_minimum_size.x = 728 if shop==-1 else (640 if shop>=0 else 570)
 	if shop in [-2,-7,-5,ORDERS]: card.custom_minimum_size.x = 690
-	if shop in [WORKSHOP,TOWN,REPORT,LIFE]: card.custom_minimum_size.x = 760
+	if shop in [WORKSHOP,TOWN,REPORT,LIFE,RISK]: card.custom_minimum_size.x = 760
 	panel.add_theme_constant_override("separation",4 if shop in [0,-2] else 6)
 	options.add_theme_constant_override("separation",6 if shop in [0,-2,WORKSHOP] else 10)
 	card.visible = shop!=BOOK
@@ -322,7 +323,7 @@ func refresh():
 		row.reset()
 		row.add_theme_color_override("font_color",Color("def1f3"))
 	dialogue.visible = shop>=0 or shop in [-8,ORDERS]
-	shade.material = backdrop if dialogue.visible or shop in [-1,-2,-4,-5,-7,BOOK,WORKSHOP,SITE,TOWN,REPORT,LIFE] else null
+	shade.material = backdrop if dialogue.visible or shop in [-1,-2,-4,-5,-7,BOOK,WORKSHOP,SITE,TOWN,REPORT,LIFE,RISK] else null
 	alternate = false
 	close.text = "대화 마치기   [Esc]" if dialogue.visible else "돌아가기   [Esc]"
 	close.visible = shop!=-3
@@ -352,6 +353,10 @@ func refresh():
 		return
 	if shop==WORKSHOP:
 		workbench.draw()
+		return
+	if shop==RISK:
+		action.hide()
+		game.risk.panel(self)
 		return
 	if shop==LIFE:
 		action.hide()
@@ -389,7 +394,7 @@ func refresh():
 		for i in controls.size():
 			rows[i].show()
 			rows[i].text = controls[i]
-		info.text = "K 장비 도감   ·   U 공방   ·   P 마을   ·   N 주민   ·   C 루미   ·   F5 저장   ·   Esc 설정"
+		info.text = "K 도감 · I 탐험 · U 공방   ·   P 마을   ·   N 주민   ·   C 루미   ·   F5 저장   ·   Esc 설정"
 		action.hide()
 		close.text = "설정으로   [Esc]" if help_from_settings else "탐험으로   [F1 / Esc]"
 		return

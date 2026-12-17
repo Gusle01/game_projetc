@@ -6,6 +6,7 @@ static func write(game):
 	var data = {
 		"social": game.social.state(),
 		"trail": game.trail.state(),
+		"risk": game.risk.state(),
 		"town": game.town.state(),
 		"engraving": game.engraving.state(),
 		"version": 8, "charges": game.blasting.stock, "sites": game.sites.state(), "forge": game.forge.state(), "workshop": game.workshop.state(), "orders": game.orders.state(), "held": game.held, "lodge": game.lodge.state(), "sold": game.guide.sold, "guide": game.guide.enabled,
@@ -80,6 +81,7 @@ static func restore(game):
 	game.forge.restore(data.get("forge",{}))
 	game.workshop.generate(not data.has("workshop"))
 	game.trail.layout(data.get("trail",{}))
+	game.risk.layout(data.get("risk",{}))
 	game.deposits.restore_drops(data.get("drops",{}))
 	for cell in data.collected:
 		if game.deposits.ores.has(cell):

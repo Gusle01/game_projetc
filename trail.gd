@@ -231,8 +231,9 @@ func tick(dt):
 	var top = target+Vector3.UP*2.0
 	game.blasting.collapse([top,top+Vector3.LEFT*0.4,top+Vector3.RIGHT*0.4])
 	if exposed():
-		game.stamina = maxf(0,game.stamina-12)
-		game.message("낙석에 맞았어요   ·   체력 −12")
+		var damage = 3 if game.risk.gear.has(0) else 12
+		game.stamina = maxf(0,game.stamina-damage)
+		game.message("낙석에 맞았어요   ·   체력 −%d" % damage)
 	else: game.message("낙석을 피했어요!")
 
 func report(m):
@@ -250,6 +251,8 @@ func report(m):
 		["보물방 보너스","낙석 %d회    ·    지하수 %d회" % [run.rocks,run.water],game.hud.money(run.coins),"이미 지급됨"],
 		["현재 가방   %d / %d" % [game.bag.size(),game.capacity],"보관 %d개와 운송 창고 제외" % game.reserved_count(),game.hud.money(game.total()),"매입소 판매 예상액"]
 	]
+	if run.get("survey",0)>0:
+		rows.insert(2,["위험 지역 조사","누적 조사 %d / %d" % [game.risk.paid.size(),game.risk.rooms.size()],game.hud.money(run.survey),"이미 지급됨"])
 	for row in rows:
 		var b = Button.new()
 		m.options.add_child(b)

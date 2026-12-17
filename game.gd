@@ -9,6 +9,7 @@ const LOOT = Catalog.NAMES
 const VALUES = Catalog.VALUES
 var engraving = preload("res://engraving.gd").new()
 var forge = preload("res://forge.gd").new()
+var risk = preload("res://risk.gd").new()
 var trail = preload("res://trail.gd").new()
 var social = preload("res://residents.gd").new()
 var town = preload("res://town.gd").new()
@@ -200,6 +201,7 @@ func _ready():
 	add_child(expedition)
 	add_child(sites)
 	add_child(trail)
+	add_child(risk)
 	add_child(social)
 	add_child(sound)
 	add_child(menu)
@@ -249,10 +251,12 @@ func _ready():
 		deposits.generate(randi())
 		workshop.generate(true)
 		trail.layout({})
+		risk.layout({})
 	progress.setup(self)
 	sites.generate(self)
 	expedition.generate()
 	trail.build()
+	risk.build()
 	guide.setup()
 	lodge.setup(self)
 	workshop.setup()
@@ -304,6 +308,8 @@ func _input(event):
 		if event is InputEventKey and event.pressed and not event.echo:
 			if event.keycode==KEY_N and menu.shop>=0:
 				social.panel.open(menu.shop,menu.shop)
+			elif event.keycode==KEY_I and menu.shop==menu.BOOK:
+				menu.show_page(menu.RISK)
 			elif event.keycode==KEY_L and menu.shop==-4:
 				atmosphere.toggle()
 				menu.settings.refresh()
@@ -321,6 +327,7 @@ func _input(event):
 				if event.keycode==KEY_ESCAPE: menu.book.inspect(false)
 				else: menu.book.preview(clampi(menu.book.sample+(1 if event.keycode==KEY_RIGHT else -1),0,5))
 			elif (event.keycode in [KEY_ESCAPE,KEY_TAB,KEY_J,KEY_Q]
+					or (event.keycode==KEY_I and menu.shop==menu.RISK)
 					or (event.keycode==KEY_N and menu.shop==menu.LIFE)
 					or (event.keycode==KEY_Y and menu.shop==menu.REPORT)
 					or (event.keycode==KEY_P and menu.shop==menu.TOWN)
@@ -356,6 +363,7 @@ func _input(event):
 			KEY_E:
 				if lodge.inside: menu.show_page(-9)
 				elif player.position.distance_to(lodge.DOOR)<2.4: lodge.enter()
+				elif risk.active>=0: risk.claim()
 				elif trail.nearby()>=0: trail.unlock()
 				elif sites.nearby()>=0: sites.interact()
 				elif guide.nearby()>=0: menu.show_page(-8)
@@ -369,6 +377,7 @@ func _input(event):
 					lodge.page = (lodge.page+1)%maxi(1,ceili(discovered.size()/6.0))
 					lodge.refresh_gallery()
 			KEY_K: menu.book.open(forge.target if forge.target>=0 else equipped)
+			KEY_I: menu.show_page(menu.RISK)
 			KEY_Y: menu.show_page(menu.REPORT)
 			KEY_N: social.panel.open()
 			KEY_P: town.open()
@@ -603,6 +612,7 @@ func dig(hit,normal=Vector3.UP,blast=false):
 	if removed.is_empty():
 		message("500m 도달!  R로 귀환하세요" if hit.y<=-terrain.LIMIT else "채굴 구역 끝입니다")
 		return
+	risk.chain(removed,fallen)
 	var ore = deposits.reveal(removed,not tool.reduced and not blast)
 	workshop.observe(0,removed)
 	blasting.collapse(fallen)
@@ -614,6 +624,7 @@ func dig(hit,normal=Vector3.UP,blast=false):
 		var bed = terrain.bed(roundi(hit.y))
 		var resistance = [1.0,0.72,0.88][bed]
 		cooldown = dig_interval(-hit.y)*resistance*(2 if stamina<=0 else 1)
+		if risk.active==2 and not risk.gear.has(2): cooldown *= 1.6
 		engraving.spend_stamina()
 		engraving.after_dig(removed,ore,burst)
 		stroke_time = minf(cooldown,[0.36,0.28,0.22,0.17][equipped])
@@ -633,10 +644,11 @@ func dig(hit,normal=Vector3.UP,blast=false):
 
 	lodge.dig_pose(hit)
 	lodge.uncover(removed)
-	trail.strike(removed)
+	if risk.active<0: trail.strike(removed)
 	if blast: SaveData.write(self)
 
 func home(show_report=false):
+	risk.reset()
 	var completed = trail.finish()
 	blasting.cancel()
 	workshop.banner_left = 0.0
@@ -714,6 +726,7 @@ func _physics_process(dt):
 	expedition.enter(expedition.room())
 	progress.cross(0.5-player.position.y)
 	trail.tick(dt)
+	if risk.tick(dt,falling): return
 	if not Input.is_key_pressed(KEY_R): recall_latched = false
 	recall = recall+dt if Input.is_key_pressed(KEY_R) and not recall_latched else 0.0
 	if recall >= 2:
@@ -731,7 +744,7 @@ func _physics_process(dt):
 			var hit = blasting.trace(4)
 			if hit: dig(hit.position-hit.normal*0.35,hit.normal)
 		else: blasting.cracks()
-	elif cooldown<=0: stamina = min(maximum,stamina+dt*1.5)
+	elif cooldown<=0 and risk.active<0: stamina = min(maximum,stamina+dt*1.5)
 	var i = nearby()
 	hud.queue_redraw()
 	hint.text = ""
@@ -741,6 +754,9 @@ func _physics_process(dt):
 	# Use the same priority as E so the prompt always describes the selected action.
 	if player.position.distance_to(lodge.DOOR)<2.4:
 		hud.interaction = "내 집  ·  박물관과 제작대"
+	elif risk.active>=0:
+		hud.interaction = risk.prompt()
+		if hud.interaction.is_empty(): hint.text = risk.hint()
 	elif trail.nearby()>=0:
 		hud.interaction = "숨겨진 보물 상자 열기"
 	elif site>=0:
@@ -760,7 +776,8 @@ func _physics_process(dt):
 	elif room>=0:
 		hint.text = expedition.NAMES[room] + ("   ·   상자 개봉 완료   /   J 도감" if expedition.opened.has(room) else "   ·   금빛 상자를 찾으세요")
 	else:
-		hint.text = sites.hint()
+		hint.text = risk.hint()
+		if hint.text.is_empty(): hint.text = sites.hint()
 		if hint.text.is_empty(): hint.text = trail.hint()
 	pickup_hint()
 	if release_to_dig or recall>0:

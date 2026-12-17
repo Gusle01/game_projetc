@@ -168,6 +168,9 @@ func _draw():
 		var prompt = "낙석 경고   ·   1.6m 벗어나세요" if danger_zone else "안전 거리 확보"
 		caption(488,199,prompt,"ffad84" if danger_zone else "82f1c6",18)
 		right_label(792,199,"%.1f초" % game.trail.warning,"fff3ce")
+	elif game.risk.active>=0:
+		draw_style_box(panel,Rect2(396,169,488,47))
+		caption(414,199,game.risk.status(),"ffda99",18)
 	var e = game.engraving
 	if e.remaining>0:
 		var span = font.get_string_size(e.banner,HORIZONTAL_ALIGNMENT_LEFT,-1,18).x+44

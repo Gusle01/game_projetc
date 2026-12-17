@@ -127,7 +127,8 @@ func refresh():
 			mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			b.add_child(mark)
 			b.tooltip_text = "재료 추적 및 자동 보관 중"
-	button(Vector2(22,580),Vector2(255,46),"도감 닫기    [K]" if inspecting or confirming or etching else "닫기    [Esc / K]",menu.dismiss)
+	button(Vector2(22,580),Vector2(147,46),"탐험 장비  [I]",menu.show_page.bind(menu.RISK),"19665a")
+	button(Vector2(176,580),Vector2(101,46),"닫기  [K]",menu.dismiss)
 	if etching:
 		etch.build()
 		queue_redraw()
