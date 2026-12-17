@@ -113,7 +113,7 @@ func shortcuts():
 	if game.lodge.inside: return [["E","집 관리와 제작"],["G","전시 교체"],["R","마당으로"]]
 	if compact or game.pickup_target!=null: return []
 	if game.player.position.y>=0:
-		return [["WASD","이동"],["좌클릭","채굴"],["Tab","가방"],["K","장비"],["U","공방"],["F1","도움말"]]
+		return [["WASD","이동"],["좌클릭","채굴"],["Tab","가방"],["K","장비"],["U","공방"],["P","마을"],["F1","도움말"]]
 	var scan = game.lodge.made.has(0) or game.lodge.made.has(1)
 	return [["T","탐지기"] if scan else ["좌클릭","채굴"],["F","줍기"],["Tab","가방"],["L","랜턴" if game.atmosphere.enabled else "랜턴 켜기"],["R","2초 귀환"],["F1","도움말"]]
 

@@ -4,6 +4,26 @@ Steam 출시를 목표로 하는 1인칭 채굴 탐험 게임. 지하 500m까지
 
 ![안전모를 쓴 토리와 시작 화면](docs/screenshots/title.png)
 
+## v0.21 마을 성장과 자동화
+
+지상에서 **P**를 누르면 [시설 건설 화면](docs/screenshots/build.png)이 열립니다. 집 안에서는 집 관리 메뉴를 이용해도 됩니다. 시설 앞에서는 **E**로 생산과 판매를 확인하세요. 지하에서는 **P**로 진행 상황만 볼 수 있습니다.
+
+| 발전한 집과 생산 시설 | 마을 관리 |
+| --- | --- |
+| ![왼쪽 채굴기와 오른쪽 정제소, 집 위의 다락 창고](docs/screenshots/yard.png) | ![구리와 완제품 판매, 정제와 자동화](docs/screenshots/town.png) |
+
+| 시설 | 건설비 | 효과 |
+| --- | ---: | --- |
+| 광물 정제소 | 800원 | 기본 25초 동안 같은 광물 3개를 정제합니다. 완제품은 구리 주괴 300원, 수정 렌즈 510원, 강철 주괴 720원에 판매합니다. |
+| 자동 채굴기 | 1,200원 | 기본 45초마다 전용 보관함에 구리 1개를 생산합니다. 구리는 바로 팔거나 정제할 수 있습니다. |
+| 집 확장 | 1,800원 | 다락 창고를 지어 구리 한도를 6개에서 15개로, 완제품 한도를 3개에서 8개로 늘립니다. |
+
+처음에는 정제소를 짓고 직접 주운 광물로 정제해 보세요. 구리는 채굴기 재고부터 사용하고, 모자란 수량만 가방에서 가져옵니다. 보관 설정과 제작·납품·강화 목표에 필요한 수량은 지켜집니다. 운송 창고와 바닥에 떨어진 아이템은 그대로 남습니다.
+
+두 생산 시설을 지은 뒤 **자동 정제**를 켜면 채굴기 구리만 3개씩 사용합니다. 보관함이 가득 차면 해당 작업이 멈춥니다. **생산과 판매**에서 판매해 자리를 비우세요. 메뉴를 열거나 게임을 종료하면 생산이 멈추고 다음 플레이에서 이어집니다.
+
+기존 상점 확장 5곳과 새 시설 3곳이 모두 마을 발전에 반영됩니다. 2곳, 5곳, 8곳을 완성하면 집 앞에 깃발이 늘고 생산 속도가 각각 기본 대비 10%, 20%, 30% 빨라집니다.
+
 ## v0.20 헤드랜턴과 동굴의 울림
 
 지하로 내려가면 헤드랜턴이 조준 방향을 비춥니다. **L**로 켜고 끌 수 있습니다. [랜턴을 꺼도](docs/screenshots/headlamp-off.png) 발밑과 발광 광물은 희미하게 보입니다. [랜턴을 켠 모습](docs/screenshots/headlamp.png)과 비교해 보세요.
@@ -364,7 +384,7 @@ Q로 진 박사의 의뢰와 단서를 확인하세요. 26m와 42m의 상자를 
 
 줍지 않은 광물과 가방에서 내려놓은 물건은 위치와 속도가 함께 저장됩니다. 저장 슬롯은 로컬 1개입니다. Godot 경로는 `user://yard_v8.save`이고 macOS 기본 위치는 `~/Library/Application Support/Godot/app_userdata/지구 반대편까지/yard_v8.save`입니다.
 
-yard_v8.save 파일이 없으면 `yard_v7.save`, `yard_v6.save`, `yard_v5.save`, `yard_v4.save`, `yard_v3.save`, `yard_v2.save` 순으로 기존 기록을 찾습니다. v0.7 이하의 파일은 유지하고, v0.8~v0.20은 같은 파일에 저장합니다. v0.12에서 구입한 기본 개조는 +1로 이어지고 부품과 장착 상태도 유지됩니다. 예전 버전으로 다시 열기 전에는 저장 파일을 백업하세요. 기존 월드에서는 이미 파낸 곳을 피해 최대 세 곳에 새 광맥을 만듭니다. 창고, 개조 상태와 광맥 위치도 저장합니다. 제작 목표, 보관 설정, 진행 중인 납품 의뢰도 함께 저장합니다. 시작 화면의 환경 설정은 별도로 `user://yard_preferences.cfg`에 기록합니다.
+yard_v8.save 파일이 없으면 `yard_v7.save`, `yard_v6.save`, `yard_v5.save`, `yard_v4.save`, `yard_v3.save`, `yard_v2.save` 순으로 기존 기록을 찾습니다. v0.7 이하의 파일은 유지하고, v0.8~v0.21은 같은 파일에 저장합니다. v0.12에서 구입한 기본 개조는 +1로 이어지고 부품과 장착 상태도 유지됩니다. 예전 버전으로 다시 열기 전에는 저장 파일을 백업하세요. 기존 월드에서는 이미 파낸 곳을 피해 최대 세 곳에 새 광맥을 만듭니다. 창고, 개조 상태와 광맥 위치도 저장합니다. 제작 목표, 보관 설정, 진행 중인 납품 의뢰도 함께 저장합니다. 시작 화면의 환경 설정은 별도로 `user://yard_preferences.cfg`에 기록합니다.
 
 ## 범위와 다음 개발
 
@@ -379,6 +399,7 @@ macOS와 Linux에서는 프로젝트 루트에서 `./run_tests.sh`로 전체 검
 ```sh
 godot --headless --script test.gd --fixed-fps 60 --quit-after 700
 godot --headless --script test_expedition.gd --fixed-fps 60 --quit-after 3600
+godot --headless --script test_town.gd --fixed-fps 60 --quit-after 200
 godot --headless --script test_village.gd --fixed-fps 60 --quit-after 100
 godot --headless --script test_depth.gd --fixed-fps 60 --quit-after 16000
 godot --headless --script test_guide.gd --fixed-fps 60 --quit-after 100

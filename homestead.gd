@@ -286,6 +286,7 @@ func expand(i):
 		game.lift = true
 		game.express = true
 	extend_shop(i)
+	game.town.art.decorate()
 	finish(game.SHOPS[i]+" 확장 완료")
 
 func extend_shop(i):

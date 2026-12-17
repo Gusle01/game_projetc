@@ -156,4 +156,4 @@ func _draw():
 	star(402,124,30,"fff4c0")
 	star(445,169,14,"fff4c0")
 	draw_start()
-	caption(104,682,"v0.20","ffdda3",17)
+	caption(104,682,"v0.21","ffdda3",17)

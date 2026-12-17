@@ -9,6 +9,7 @@ const LOOT = Catalog.NAMES
 const VALUES = Catalog.VALUES
 var engraving = preload("res://engraving.gd").new()
 var forge = preload("res://forge.gd").new()
+var town = preload("res://town.gd").new()
 var workshop = preload("res://workshop.gd").new()
 var lodge = preload("res://homestead.gd").new()
 var guide = preload("res://guide.gd").new()
@@ -251,6 +252,8 @@ func _ready():
 	guide.setup()
 	lodge.setup(self)
 	workshop.setup()
+	add_child(town)
+	town.setup(self)
 	tool.visible = not lodge.inside
 	village.update(day_time)
 	add_child(atmosphere)
@@ -310,7 +313,7 @@ func _input(event):
 			elif menu.shop==menu.BOOK and menu.book.inspecting and event.keycode in [KEY_ESCAPE,KEY_LEFT,KEY_RIGHT]:
 				if event.keycode==KEY_ESCAPE: menu.book.inspect(false)
 				else: menu.book.preview(clampi(menu.book.sample+(1 if event.keycode==KEY_RIGHT else -1),0,5))
-			elif event.keycode in [KEY_ESCAPE,KEY_TAB,KEY_J,KEY_Q] or (event.keycode==KEY_U and menu.shop==menu.WORKSHOP) or (event.keycode==KEY_K and menu.shop==menu.BOOK):
+			elif event.keycode in [KEY_ESCAPE,KEY_TAB,KEY_J,KEY_Q] or (event.keycode==KEY_P and menu.shop==menu.TOWN) or (event.keycode==KEY_U and menu.shop==menu.WORKSHOP) or (event.keycode==KEY_K and menu.shop==menu.BOOK):
 				menu.dismiss()
 			elif menu.shop==menu.DEEP and event.keycode in [KEY_1,KEY_2,KEY_3,KEY_R]:
 				expedition.deep.shortcut(event.keycode)
@@ -345,6 +348,7 @@ func _input(event):
 				elif guide.nearby()>=0: menu.show_page(-8)
 				elif expedition.nearby()>=0: expedition.unlock()
 				elif expedition.at_clock(): menu.show_page(-6)
+				elif town.nearby(): town.open()
 				elif workshop.at_crane(): menu.workbench.open(menu,2)
 				elif nearby()>=0: menu.show_page(nearby())
 			KEY_G:
@@ -352,6 +356,7 @@ func _input(event):
 					lodge.page = (lodge.page+1)%maxi(1,ceili(discovered.size()/6.0))
 					lodge.refresh_gallery()
 			KEY_K: menu.book.open(forge.target if forge.target>=0 else equipped)
+			KEY_P: town.open()
 			KEY_U: menu.workbench.open(menu)
 			KEY_C: workshop.scan()
 			KEY_T: lodge.scan()
@@ -640,6 +645,7 @@ func _physics_process(dt):
 		SaveData.write(self)
 	lodge.step(dt)
 	workshop.observe(dt)
+	town.tick(dt)
 	var indoors = sites.indoors()
 	tool.position.y = -0.095 if indoors else 0.0
 	timer -= dt
@@ -715,6 +721,8 @@ func _physics_process(dt):
 		hud.interaction = expedition.deep.prompt(room) if room in [5,6] else "보물상자 열기"
 	elif expedition.at_clock():
 		hud.interaction = "멈춘 시계 조사하기"
+	elif town.nearby():
+		hud.interaction = "마을 관리   ·   생산과 정산"
 	elif workshop.at_crane():
 		hud.interaction = "광물 운송소   ·   창고 관리"
 	elif i>=0:

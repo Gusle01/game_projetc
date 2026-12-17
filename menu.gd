@@ -21,6 +21,7 @@ var transition: Tween
 var exit_shade = ColorRect.new()
 var page = 0
 const PAGE_SIZE = 6
+const TOWN = -19
 const SITE = -18
 const HELP = -13
 const ORDERS = -14
@@ -308,7 +309,7 @@ func refresh():
 	workbench.overview.visible = shop==WORKSHOP and workbench.tab==0
 	card.custom_minimum_size.x = 728 if shop==-1 else (640 if shop>=0 else 570)
 	if shop in [-2,-7,-5,ORDERS]: card.custom_minimum_size.x = 690
-	if shop==WORKSHOP: card.custom_minimum_size.x = 760
+	if shop in [WORKSHOP,TOWN]: card.custom_minimum_size.x = 760
 	panel.add_theme_constant_override("separation",4 if shop in [0,-2] else 6)
 	options.add_theme_constant_override("separation",6 if shop in [0,-2,WORKSHOP] else 10)
 	card.visible = shop!=BOOK
@@ -319,7 +320,7 @@ func refresh():
 		row.reset()
 		row.add_theme_color_override("font_color",Color("def1f3"))
 	dialogue.visible = shop>=0 or shop in [-8,ORDERS]
-	shade.material = backdrop if dialogue.visible or shop in [-1,-2,-4,-5,-7,BOOK,WORKSHOP,SITE] else null
+	shade.material = backdrop if dialogue.visible or shop in [-1,-2,-4,-5,-7,BOOK,WORKSHOP,SITE,TOWN] else null
 	alternate = false
 	close.text = "대화 마치기   [Esc]" if dialogue.visible else "돌아가기   [Esc]"
 	close.visible = shop!=-3
@@ -350,6 +351,10 @@ func refresh():
 	if shop==WORKSHOP:
 		workbench.draw()
 		return
+	if shop==TOWN:
+		action.hide()
+		game.town.panel(self)
+		return
 	if shop==SITE:
 		game.sites.panel(self)
 		return
@@ -374,7 +379,7 @@ func refresh():
 		for i in controls.size():
 			rows[i].show()
 			rows[i].text = controls[i]
-		info.text = "K 장비 도감   ·   U 공방   ·   C 루미   ·   F5 저장   ·   Esc 설정"
+		info.text = "K 장비 도감   ·   U 공방   ·   P 마을   ·   C 루미   ·   F5 저장   ·   Esc 설정"
 		action.hide()
 		close.text = "설정으로   [Esc]" if help_from_settings else "탐험으로   [F1 / Esc]"
 		return
@@ -771,7 +776,10 @@ func house_page():
 			choice("두더지 토리   ·   "+("집에서 쉬기" if h.following else "함께 탐험하기"),house_do.bind(h.befriend))
 			choice("제작대   ·   탐지기와 장갑",show_page.bind(-10))
 			choice("집 꾸미기",show_page.bind(-11))
-			choice("마을 상점 확장",show_page.bind(-12))
+			var town_links = HBoxContainer.new()
+			options.add_child(town_links)
+			choice("마을 상점 확장",show_page.bind(-12),town_links).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			choice("마을 관리   [P]",game.town.open,town_links).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			choice("공방과 창고   [U]",workbench.open.bind(self))
 			choice("마당으로 나가기",leave_house)
 			info.text = "발견물 %d / 50종   ·   G로 전시 교체" % game.discovered.size()
