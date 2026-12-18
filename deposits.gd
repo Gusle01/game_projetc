@@ -11,9 +11,11 @@ var aim_shapes := {}
 var next_id = 1
 var collected := {}
 var world_seed: int
+var starter_seam = true
 var terrain
 
-func generate(seed_value: int):
+func generate(seed_value: int,starter=true):
+	starter_seam = starter
 	world_seed = seed_value
 	var rng = RandomNumberGenerator.new()
 	rng.seed = world_seed
@@ -27,6 +29,8 @@ func generate(seed_value: int):
 
 					if y < -18 and roll < 0.4:
 						ores[Vector3i(x,y,z)] = 5 if y <= -33 else 4
+
+	if starter_seam: balance_starter()
 
 	# Preserve the old RNG sequence and use sparser seams in the deeper layers.
 	for depth in range(49,201):
@@ -65,6 +69,23 @@ func generate(seed_value: int):
 					ores[Vector3i(x,-depth,z)] = base+int(rng.randf()<0.23)
 	for i in 6:
 		ores[Vector3i(i%2,-315-65*(i/2),-6)] = 41+i
+
+# Keep the first four guaranteed cells worth at least a steel spade.
+# Move a nearby quartz up when possible, without consuming another RNG draw.
+func balance_starter():
+	var value = 0
+	var copper = null
+	for depth in 4:
+		var p = Vector3i(0,-depth,4)
+		value += Catalog.VALUES[ores[p]]
+		if ores[p]==0: copper = p
+	if value>=220 or copper==null: return
+	for depth in range(4,10):
+		var p = Vector3i(0,-depth,4)
+		if ores[p]==2:
+			ores[p] = 0
+			break
+	ores[copper] = 2
 
 func reveal(removed,flash=false):
 	var richest = -1

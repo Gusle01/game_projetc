@@ -26,6 +26,8 @@ var actors = []
 var nameplates = []
 var impact = 0.0
 var hit_ore = false
+var hit_tier = 0
+var strike_interval = 0.0
 
 func reward_text(i):
 	var value = completed[i]
@@ -85,36 +87,56 @@ func toggle():
 func learning():
 	return enabled and not (game.steel or game.drill or game.rewarded or game.lodge.inside) and game.forge.target<0 and game.lodge.tracked<0 and game.orders.active<0 and game.expedition.room()<0
 
+func steel_price():
+	return game.social.price(1,game.PRICES.steel)
+
+func ready_to_sell():
+	var value = game.total()
+	return value>0 and (game.cash+value>=steel_price() or game.bag.size()>=game.capacity)
+
 func lesson():
-	if sold: return 3
-	if not game.bag.is_empty(): return 2
+	if game.cash>=steel_price(): return 3
+	if ready_to_sell(): return 2
 	if game.pickup_target!=null or (not game.deposits.loose.is_empty() and game.nearest_item()!=null): return 1
 	return 0
 
 func destination():
 	if game.player.position.y<0: return -1
-	if game.cash>=game.social.price(1,game.PRICES.steel) and sold: return 1
-	if not game.bag.is_empty() and game.total()>0: return 0
-	return -1
+	if game.cash>=steel_price(): return 1
+	return 0 if ready_to_sell() else -1
+
+func return_tip():
+	var t = game.travel
+	if t.climbing>=0: return Loc.t("W로 사다리 오르기   ·   지하에서 Z로 연장")
+	if t.near_ladder()>=0: return Loc.t("Z 사다리 타기")
+	if t.stock>0 and t.stones>0: return Loc.t("Z 사다리   ·   R 귀환석 5초   ·   V 승강기와 구조")
+	if t.stock>0: return Loc.t("Z 사다리 설치   ·   W 오르기   ·   V 구조")
+	if t.stones>0: return Loc.t("가만히 서서 R을 5초간 눌러 귀환석 사용   ·   고립 시 V 구조 요청")
+	return Loc.t("V 승강기와 구조   ·   구조비는 소지금의 10%")
+
+func starting_aim():
+	return not sold and game.cash==0 and game.discovered.is_empty() and game.bag.is_empty() and game.deposits.loose.is_empty() and game.player.position.distance_to(game.SPAWN)<0.8 and not game.terrain.holes.has(Vector3i(0,0,4))
 
 func first_steps():
-	var steel_cost = game.social.price(1,game.PRICES.steel)
-	var drill_cost = game.social.price(1,game.PRICES.drill)
+	var cost = steel_price()
 	var shop = game.nearby()
-	var value = game.total()
-	if not game.bag.is_empty() and value==0: return Loc.t("Tab에서 보관을 해제하면 판매할 수 있어요")
-	if sold and game.cash>=steel_cost:
-		if shop==1 and game.cash<drill_cost: return Loc.t("E로 철물점을 열고 강철 삽 %d원 버튼을 누르세요") % steel_cost
-		return Loc.t("철물점에서 E   ·   강철 삽 %d원 또는 드릴 %d원") % [steel_cost,drill_cost] if game.player.position.y>=0 else Loc.t("지상에 돌아온 뒤 철물점으로 가세요")
-	if not game.bag.is_empty():
-		if shop==0: return Loc.t("매입소에서 E로 대화하고 한 번 더 눌러 판매하세요")
-		if game.player.position.y>=0: return Loc.t("금화 간판의 매입소로 가세요")
-		if value+game.cash>=steel_cost or game.bag.size()>=game.capacity: return Loc.t("Z 사다리   ·   R 귀환석 5초   ·   V 승강기와 구조")
-		return Loc.t("강철 삽까지 %d원   ·   더 줍거나 Z 사다리로 오르기") % (steel_cost-game.cash-value)
+	var underground = game.player.position.y<0
+	if game.cash>=cost:
+		if underground: return return_tip()
+		return Loc.t("철물점에서 E   ·   강철 삽 %d원 또는 드릴 %d원") % [cost,game.social.price(1,game.PRICES.drill)]
+	if not game.bag.is_empty() and game.total()==0:
+		if underground and game.bag.size()>=game.capacity: return return_tip()
+		return Loc.t("Tab에서 보관을 해제하면 판매할 수 있어요")
+	if ready_to_sell():
+		if underground: return return_tip()
+		if shop==0:
+			if game.keys.code_for(KEY_E)<0: return Loc.t("매입소에서 E로 대화 후 Enter로 판매")
+			return Loc.t("매입소에서 E로 대화하고 한 번 더 눌러 판매하세요")
+		return Loc.t("금화 간판의 매입소로 가세요")
 	if game.pickup_target!=null: return Loc.t("조준한 광물을 F로 주우세요") if game.pickup_in_reach else Loc.t("광물에 조금 더 가까이 가세요")
 	if not game.deposits.loose.is_empty() and game.nearest_item()!=null: return Loc.t("떨어진 광물을 조준하고 F로 주우세요")
-	if sold: return Loc.t("발밑을 파서 강철 삽 구입비 %d원 더 모으세요") % (steel_cost-game.cash)
 	if abs(game.player.position.x)>6 or abs(game.player.position.z)>6: return Loc.t("울타리 안 잔디 마당으로 가세요")
+	if sold or not game.bag.is_empty(): return Loc.t("발밑을 파서 강철 삽 구입비 %d원 더 모으세요") % (cost-game.cash-game.total())
 	return Loc.t("발밑을 보고 좌클릭으로 땅을 파세요")
 
 func goal():
@@ -136,6 +158,14 @@ func goal():
 			return Loc.t("%s 재료 준비 완료   ·   집 제작대에서 만들기") % game.lodge.GOODS[index]
 		if game.bag.size()>=game.capacity: return Loc.t("가방 가득 참   ·   R 귀환석 또는 Tab 가방 정리")
 		return game.lodge.GOODS[index]+"   /   "+game.lodge.materials(index)
+	if (game.steel or game.drill) and not game.rewarded and room<2 and game.progress.record<50:
+		if game.solved: return Loc.t("마을 연구소에서 진 박사에게 보상 받기")
+		if game.discovered.has(6) and game.discovered.has(7): return Loc.t("42m 멈춘 시계 앞에서 E로 시간 맞추기")
+		if game.bag.size()>=game.capacity:
+			return return_tip() if game.player.position.y<0 else Loc.t("금화 간판의 매입소로 가세요")
+		if game.discovered.has(6): return Loc.t("42m 시계의 방에서 태양 나침반 찾기")
+		if not game.relic and game.progress.record<8: return Loc.t("연구소 의뢰 Q   ·   8m 타임캡슐 찾기")
+		return Loc.t("연구소 의뢰 Q   ·   26m 비취 동굴에서 황동 열쇠 찾기")
 	if game.discovered.size()>=3 and not game.lodge.adopted and (game.steel or game.drill):
 		return Loc.t("상점 맞은편 집에서 두더지 토리 만나기")
 	if learning(): return first_steps()
@@ -152,8 +182,10 @@ func goal():
 		if not game.expedition.opened.has(i): return Loc.t("%dm   ·   %s 탐사") % [1-game.expedition.FLOORS[i],game.expedition.NAMES[i]]
 	return Loc.t("500m 도달하기") if game.progress.record<500 else Loc.t("탐험 완료   ·   J로 도감 확인")
 
-func strike(ore=false):
-	hit_ore = ore
+func strike(ore,interval):
+	strike_interval = interval
+	hit_ore = ore>=0
+	hit_tier = game.Catalog.TIERS[ore] if hit_ore else 0
 	impact = 0.13
 
 func _process(dt):

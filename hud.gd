@@ -265,7 +265,7 @@ func _draw():
 
 func draw_lesson(goal):
 	var step = game.guide.lesson()
-	draw_style_box(panel,Rect2(356,20,568,94))
+	draw_style_box(panel,Rect2(356,20,568,122))
 	for i in 4:
 		var x = 381+i*132
 		var active = i==step
@@ -274,7 +274,19 @@ func draw_lesson(goal):
 		draw_string(font,Vector2(x-1,51),str(i+1),HORIZONTAL_ALIGNMENT_CENTER,20,14,Color("12313a"))
 		fit_caption(x+27,52,67,[Loc.t("채굴"),Loc.t("줍기"),Loc.t("첫 판매"),Loc.t("첫 장비")][i],tint,17)
 		if i<3: draw_line(Vector2(x+96,46),Vector2(x+120,46),Color("52777b"),2)
-	draw_string(font,Vector2(366,92),goal,HORIZONTAL_ALIGNMENT_CENTER,548,18,Color("fff6db"))
+	var px = 18
+	while px>12 and font.get_string_size(goal,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x>544: px -= 1
+	draw_string(font,Vector2(366,85),goal,HORIZONTAL_ALIGNMENT_CENTER,548,px,Color("fff6db"))
+	var cost = game.guide.steel_price()
+	var funds = game.cash+game.total()
+	var tint = Color("6ae4ba" if funds>=cost else "ffce69")
+	var label = Loc.t("강철 삽   ·   판매 후 %s / %s") % [money(funds),money(cost)]
+	fit_caption(382,122,270,label,tint,16)
+	draw_style_box(track,Rect2(666,111,232,8))
+	if funds>0:
+		draw_style_box(energy,Rect2(666,111,232*minf(1.0,float(funds)/cost),8))
+	if step==0 and game.guide.starting_aim() and not game.blasting.armed and game.building.selecting<0:
+		draw_first_aim()
 	var shop = game.guide.destination()
 	if shop<0 or game.nearby()==shop: return
 	var target = game.shops[shop]+Vector3(0,2,2.6)
@@ -291,20 +303,43 @@ func draw_lesson(goal):
 	var out = Vector2.RIGHT*direction if direction else Vector2.DOWN
 	draw_colored_polygon(PackedVector2Array([tip+out.orthogonal()*8,tip-out.orthogonal()*8,tip+out*9]),Color("ffcf68"))
 
+func draw_first_aim():
+	# The first guaranteed ore is directly below the spawn point.
+	var ready = game.camera.rotation.x < -1.26
+	var label = game.keys.key(game.keys.DIG)+"  "+Loc.t("채굴") if ready else Loc.t("마우스로 발밑 보기")
+	var width = font.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,17).x+32
+	var color = Color("83edcf" if ready else "ffda81")
+	draw_style_box(panel,Rect2(640-width/2,407,width,36))
+	draw_string(font,Vector2(640-width/2,431),label,HORIZONTAL_ALIGNMENT_CENTER,width,17,color)
+	if ready:
+		draw_arc(Vector2(640,360),16,0,TAU,32,color,2,true)
+	else:
+		for y in [378,387]:
+			var points = PackedVector2Array([Vector2(631,y),Vector2(640,y+6),Vector2(649,y)])
+			draw_polyline(points,Color("132d35"),6,true)
+			draw_polyline(points,color,3,true)
+
 func draw_reticle():
 	var center = Vector2(640,360)
 	var active = game.deposits.loose.has(game.pickup_target)
 	var gold = Color("ffce69")
 	var ink = Color("102330")
-	var impact = game.guide.impact/0.13
+	var impact = 0.0 if game.tool.reduced else game.guide.impact/0.13
+	if game.cooldown>0 and not game.tool.reduced and game.guide.strike_interval>0 and not game.blasting.armed and not compact and game.recall<=0:
+		var sweep = clampf(game.cooldown/game.guide.strike_interval,0,1)
+		var hue = Color("ffb17b" if game.stamina<=0 else "9ae7d2")
+		draw_arc(center,15,-PI/2,TAU*sweep-PI/2,40,ink,4,true)
+		draw_arc(center,15,-PI/2,TAU*sweep-PI/2,40,hue,2,true)
 	draw_circle(center,4+impact*2,ink,true,-1,true)
 	draw_circle(center,2.4+impact*2,gold if active else Color.WHITE.lerp(gold,impact),true,-1,true)
 	if impact>0:
 		var tint = gold if game.guide.hit_ore else Color.WHITE
+		if game.guide.hit_ore and game.guide.hit_tier>0: tint = Color(game.Catalog.TINTS[game.guide.hit_tier])
 		tint.a = impact
-		for i in 4:
-			var ray = Vector2.RIGHT.rotated(PI/4+i*PI/2)
-			var start = center+ray*(14+7*(1-impact))
+		var rays = 8 if game.guide.hit_ore else 4
+		for i in rays:
+			var ray = Vector2.RIGHT.rotated(PI/4+i*TAU/rays)
+			var start = center+ray*(18+12*(1-impact))
 			draw_line(start,start+ray*(9 if game.guide.hit_ore else 5),tint,2,true)
 	if not active: return
 	draw_arc(center,10,0,TAU,32,ink,4,true)

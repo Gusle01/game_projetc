@@ -3,6 +3,7 @@ extends Node3D
 const Loc = preload("res://locales.gd")
 
 const SPAWN = Vector3(0,0.55,4)
+const SHOP_BATCHES = [1,3,5]
 const PRICES = {"steel":220,"drill":500,"bag":400,"bread":50,"stamina":250,"lift":300,"express":600}
 const _SHOPS = ["매입소", "철물점", "빵집", "연구소", "승강기"]
 static var SHOPS:
@@ -376,7 +377,7 @@ func _input(event):
 			elif code==KEY_ENTER and get_viewport().gui_get_focus_owner() is Button:
 				return
 			elif code in [KEY_E,KEY_ENTER]:
-				menu.confirm()
+				menu.shortcut()
 			else: return
 			get_viewport().set_input_as_handled()
 		return
@@ -532,7 +533,12 @@ func claim():
 	message(Loc.t("의뢰 완료 · 태양 드릴을 받았습니다"))
 	SaveData.write(self)
 
-func trade(i):
+# Discounts round per unit, so splitting a purchase never changes the price.
+func store_cost(shop,unit,batches):
+	return social.price(shop,unit)*batches
+
+func trade(i,batches=1):
+	if batches not in SHOP_BATCHES: return
 	var before = cash
 	match i:
 		0:
@@ -554,8 +560,8 @@ func trade(i):
 				equip(2)
 				message(Loc.t("전동 드릴 장착!  더 넓고 빠르게 채굴합니다"))
 		2:
-			if pay(social.price(2,PRICES.bread)):
-				bread += 2 if lodge.expanded.has(2) else 1
+			if pay(store_cost(2,PRICES.bread,batches)):
+				bread += batches*(2 if lodge.expanded.has(2) else 1)
 				message(Loc.t("빵을 샀어요   ·   B로 먹기"))
 		3:
 			if pay(social.price(3,PRICES.stamina)):
@@ -679,11 +685,11 @@ func dig(hit,normal=Vector3.UP,blast=false):
 		engraving.after_dig(removed,ore,burst)
 		stroke_time = minf(cooldown,[0.36,0.28,0.22,0.17][equipped])
 		swing = 1.0
-		guide.strike(ore>=0)
+		guide.strike(ore,cooldown)
 		master_strike(hit,normal)
 		var layer = mining.surface(hit.y) if bed==terrain.ROCK else (0 if bed==terrain.SAND else 3)
 		tool.resistance = mining.hardness(layer,ore>=0)
-		sound.impact(equipped,hit.y,ore>=0,layer)
+		sound.impact(equipped,hit.y,ore>=0,layer,guide.hit_tier)
 		mining.burst(hit,normal,layer,terrain.strata(hit.y,normal.y),equipped,ore,tool.reduced)
 	if bag.size()>=capacity and not (timer>0 and (notice.text.begins_with(Loc.t("타임캡슐")) or notice.text.begins_with(Loc.t("탐험 사건")) or notice.text.begins_with(Loc.t("비밀 상자")))):
 		message(Loc.t("가방이 가득 찼어요   ·   남은 광물은 다시 주울 수 있어요"))

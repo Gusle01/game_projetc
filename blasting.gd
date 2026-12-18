@@ -20,9 +20,13 @@ func _ready():
 	process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(debris)
 
-func buy():
-	if game.menu.shop!=1 or not game.pay(game.social.price(1,PRICE)): return
-	stock += 1
+func bundle_cost(batches):
+	return game.store_cost(1,PRICE,batches)
+
+func buy(batches=1):
+	if batches not in game.SHOP_BATCHES: return
+	if game.menu.shop!=1 or not game.pay(bundle_cost(batches)): return
+	stock += batches
 	game.sound.play("sale")
 	game.menu.refresh()
 	game.menu.info.text = game.keys.text(Loc.t("폭약 %d개 보유   ·   지하에서 X로 범위 확인") % stock)
@@ -91,6 +95,7 @@ func tick():
 		game.dig(point,hit.normal,true)
 
 func detonate(point,normal,removed):
+	game.guide.strike_interval = 0.0
 	stock -= 1
 	cancel()
 	game.sound.play("blast")

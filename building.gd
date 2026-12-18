@@ -131,9 +131,13 @@ func cost(i):
 func enough(i):
 	return kits.get(i,0)>0 or (wood>=WOOD[i] and game.cash>=cost(i) and game.social.enough(NEED[i]))
 
-func buy():
-	if game.menu.shop!=1 or not game.pay(100): return
-	wood += 5
+func wood_cost(batches):
+	return game.store_cost(1,100,batches)
+
+func buy(batches=1):
+	if batches not in game.SHOP_BATCHES: return
+	if game.menu.shop!=1 or not game.pay(wood_cost(batches)): return
+	wood += 5*batches
 	game.sound.play("sale")
 	game.SaveData.write(game)
 	game.menu.refresh()

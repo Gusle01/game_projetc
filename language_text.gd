@@ -2,6 +2,18 @@ extends RefCounted
 
 # Korean source text → English, Japanese
 const TEXT = {
+	"매입소에서 E로 대화 후 Enter로 판매": ["E at Market · Enter to sell", "買取所でEで話し、Enterで売却"],
+	"마우스로 발밑 보기": ["Look down with the mouse", "マウスで足元を見る"],
+	"W로 사다리 오르기   ·   지하에서 Z로 연장": ["W climb · Z extend underground", "W 登る · 地下でZで延長"],
+	"Z 사다리 설치   ·   W 오르기   ·   V 구조": ["Z ladder · W climb · V rescue", "Z はしご設置 · W 登る · V 救助"],
+	"V 승강기와 구조   ·   구조비는 소지금의 10%": ["V lift or rescue · Rescue costs 10% of cash", "V リフトと救助 · 救助費は所持金の10%"],
+	"연구소 의뢰 Q   ·   8m 타임캡슐 찾기": ["Q lab quest · Find the time capsule at 8m", "Q 研究所依頼 · 8mのタイムカプセルを探す"],
+	"연구소 의뢰 Q   ·   26m 비취 동굴에서 황동 열쇠 찾기": ["Q lab quest · Find the brass key in Jade cave at 26m", "Q 研究所依頼 · 26mの翡翠の洞窟で真鍮の鍵を探す"],
+	"강철 삽   ·   판매 후 %s / %s": ["Steel spade · After sale %s / %s", "鋼のシャベル · 売却後 %s / %s"],
+	"강철 삽까지 %s": ["%s to steel spade", "鋼のシャベルまで%s"],
+	"오른쪽 철물점에서 장비 구매 가능": ["Gear available at Hardware on the right", "右の金物店で装備を購入できます"],
+	"구매 수량": ["Bundles", "購入セット数"],
+	"소모품 구매 수량": ["Supply bundles", "消耗品の購入セット数"],
 	"용암 열기   ·   체력 감소": ["Lava heat · Losing HP", "溶岩の熱 · 体力減少"],
 	"호수의 기운   ·   체력 회복": ["Lake aura · Healing", "湖の力 · 体力回復"],
 	"헤드랜턴 켜짐   ·   밝기 %d%%": ["Light on · %d%%", "点灯 · 明るさ %d%%"],

@@ -66,10 +66,14 @@ func station_art(i):
 	sign_text.modulate = Color("ffda88")
 	sign_text.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 
-func buy(stone):
-	if game.menu.shop!=1 or not game.pay(300 if stone else 80): return
-	if stone: stones += 1
-	else: stock += 1
+func supply_cost(stone,batches):
+	return game.store_cost(1,300 if stone else 80,batches)
+
+func buy(stone,batches=1):
+	if batches not in game.SHOP_BATCHES: return
+	if game.menu.shop!=1 or not game.pay(supply_cost(stone,batches)): return
+	if stone: stones += batches
+	else: stock += batches
 	game.sound.play("sale")
 	game.SaveData.write(game)
 	game.menu.refresh()

@@ -285,6 +285,14 @@ func animate(dt, swing, speed):
 	var t = 1.0-swing
 	# Reach the material on the first frames, hold briefly, recoil, then settle.
 	var reach = [0.115,0.105,0.14,0.12][kind]
+	# Compress the grip on contact, then release without moving the camera
+	# or delaying the next input. Hard ore holds the edge a little longer.
+	var compression = 0.0
+	if not reduced:
+		var hold = 0.16 + resistance*0.10
+		compression = resistance*smoothstep(0.0,reach,t)*(1.0-smoothstep(hold,hold+0.13,t))
+		if t>reach and t<0.40:
+			t = reach+(0.40-reach)*maxf(0.0,t-hold)/(0.40-hold)
 	var drive = 1.0-pow(1.0-clampf(t/reach,0,1),2)
 	var hit = drive*(1.0-smoothstep(0.22,0.63 if kind<2 else 0.76,t))
 	var rebound = sin(PI*smoothstep(0.22,0.58,t))*resistance
@@ -311,6 +319,8 @@ func animate(dt, swing, speed):
 		grip.position.z += 0.033*lift+0.023*pulse+0.074*rebound
 		grip.rotation = Vector3(-0.17+0.045*lift+0.065*rebound,0.48-0.08*hit,0.075*hit if solar else 0.035*pulse)
 		if swing>0 and not reduced: bit.rotate_y(dt*(16+hit*(46 if solar else 27)))
+	grip.position.z += compression*(0.042 if kind<2 else 0.028)
+	grip.rotation.x += compression*(0.082 if kind<2 else 0.032)
 	var wrist = grip.position + Vector3(0.046,-0.015,0.045)
 	var elbow = Vector3(0.57,-0.56,-0.1)
 	sleeve.position = (wrist+elbow)*0.5
