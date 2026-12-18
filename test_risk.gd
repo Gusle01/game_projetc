@@ -112,6 +112,7 @@ func run():
 	# With every candidate mined, even a save without risk metadata must keep its tunnels.
 	var data = FileAccess.open(path,FileAccess.READ).get_var()
 	data.erase("risk")
+	data.erase("layout")
 	for x in [-4,4]:
 		for z in [-3,0,3]: data.holes[Vector3i(x,-63,z)] = true
 	var file = FileAccess.open(path,FileAccess.WRITE)

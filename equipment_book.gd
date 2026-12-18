@@ -273,7 +273,7 @@ func _draw():
 	if index==7:
 		for i in 3:
 			var got = g.discovered.has(47+i)
-			words(334,448+i*31,[Loc.t("336m   물결 귀걸이   ·   성공 +5%p"),Loc.t("402m   불꽃 팔찌   ·   하락 방지"),Loc.t("472m   왕의 반지   ·   성공 +5%p")][i],MINT if got else DIM,17)
+			words(334,448+i*31,[Loc.t("%dm   물결 귀걸이   ·   성공 +5%%p") % g.expedition.depth(7),Loc.t("%dm   불꽃 팔찌   ·   하락 방지") % g.expedition.depth(8),Loc.t("%dm   왕의 반지   ·   성공 +5%%p") % g.expedition.depth(9)][i],MINT if got else DIM,17)
 			words(925,448+i*31,Loc.t("적용 중") if got else Loc.t("미발견"),MINT if got else DIM,17)
 	elif index<4:
 		var parts = Loc.t("+1 달성 시 고속 기어와 확장 날 구입 가능")
@@ -303,7 +303,7 @@ func draw_recipe():
 		var needed = recipe[k]
 		words(396,y,g.LOOT[k])
 		words(524,y,"%d / %d" % [available,needed],MINT if available>=needed else RED,19)
-		words(618,y,Loc.t("표층 0~48m") if k<4 else g.Catalog.hint(k),DIM,15)
+		words(618,y,Loc.t("표층 0~48m") if k<4 else g.Catalog.hint(k,g.expedition),DIM,15)
 		if recipe.size()==1:
 			var note = Loc.t("준비 완료")
 			if g.held.has(k): note = Loc.t("직접 보관 중   ·   Tab에서 보관 해제")

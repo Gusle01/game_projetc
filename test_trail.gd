@@ -38,7 +38,7 @@ func run():
 	press(g,KEY_F)
 	assert(g.bag.has(3) and t.current.count==1)
 	g.stamina = 40
-	for band in 2:
+	for band in [1,2]:
 		var cells = []
 		for depth in range(10,19): cells.append(Vector3i(0,-20*band-depth,0))
 		t.strike(cells)

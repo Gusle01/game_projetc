@@ -47,7 +47,7 @@ func setup():
 	for p in placed: spawn(p,placed[p])
 	for i in [2,3]:
 		if salvaged.has(i): continue
-		var p = Vector3(-2.4,game.expedition.FLOORS[i]-0.45,1.6)
+		var p = Vector3(-2.4,game.expedition.FLOORS[i]-0.45,1.6)+game.expedition.offset(i)
 		spawn(p,{"kind":7,"angle":0.0,"site":i})
 
 func spawn(pos,item):

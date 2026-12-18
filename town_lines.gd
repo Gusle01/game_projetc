@@ -34,8 +34,8 @@ static func greeting(g,i):
 		3:
 			if g.rewarded: return Loc.t("태양 드릴은 잘 돌아가나? 더 깊은 곳의 기록이 궁금해.")
 			if g.solved: return Loc.t("초침 소리가 들려! 약속한 태양 드릴을 받아 가게.")
-			if g.discovered.has(6): return Loc.t("황동 열쇠에 새겨진 숫자… 42m의 시계와 관련 있겠군.")
-			return Loc.t("26m에서 이상한 빛을 봤네. Q로 내 기록을 읽어 보게.")
+			if g.discovered.has(6): return Loc.t("황동 열쇠에 새겨진 숫자… %dm의 시계와 관련 있겠군.") % g.expedition.depth(1)
+			return Loc.t("%dm에서 이상한 빛을 봤네. Q로 내 기록을 읽어 보게.") % g.expedition.depth(0)
 		4:
 			return Loc.t("원하는 깊이까지 직접 파세요. 역을 설치하면 제가 데리러 갈게요.")
 	return ""
@@ -45,6 +45,6 @@ static func aside(g,i):
 	if i==0 and not g.guide.sold: return Loc.t("첫 판매 뒤엔 오른쪽 철물점! 강철 삽은 %d원이야.") % g.social.price(1,g.PRICES.steel)
 	if i==1 and g.workshop.freight>0: return Loc.t("창고에 강화 재료가 있으면 K에서 바로 꺼낼 수 있어.")
 	if i==2 and g.bread>0: return Loc.t("빵은 %d개 챙기셨네요. 한 개에 체력 60이 돌아와요.") % g.bread
-	if i==3 and g.progress.record>=300: return Loc.t("336m 호숫가에서 쉬어 보게. 물에 닿으면 기운이 돌아와.")
+	if i==3 and g.progress.record>=300: return Loc.t("%dm 호숫가에서 쉬어 보게. 물에 닿으면 기운이 돌아와.") % g.expedition.depth(7)
 	if i==4 and g.express: return Loc.t("급행은 가장 깊은 귀환 지점도 잊지 않아요.")
 	return STORIES[i]

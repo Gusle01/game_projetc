@@ -22,7 +22,7 @@ func run():
 	assert(s.players.blast.bus==s.cave_bus and s.players[60].bus!=s.cave_bus)
 	var slot = AudioServer.get_bus_index(s.cave_bus)
 	assert(slot>0 and not AudioServer.is_bus_effect_enabled(slot,0))
-	g.player.position = Vector3(0,-82,4)
+	g.player.position = Vector3(0,-87,4)
 	a.update(0)
 	assert(world.fog_enabled and a.beam.visible and g.village.sun.light_energy==0)
 	assert(a.zone==2 and a.art.current==-1)

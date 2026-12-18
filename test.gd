@@ -18,9 +18,11 @@ func run():
 		for tick in 32: await physics_frame
 		game.pickup()
 		print("depth ",game.player.position.y)
-	assert(game.player.position.y < -8 and game.relic)
+	assert(game.player.position.y < -8 and not game.relic)
 	assert(game.bag.size()==10)
 	var value = game.total()
+	game.dig(Vector3(game.layout.data.capsule))
+	assert(game.relic and game.cash==300)
 	var last = game.player.position
 	game.home()
 	for tick in 15: await physics_frame

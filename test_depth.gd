@@ -56,7 +56,7 @@ func run():
 	assert(game.progress.events.size()==10 and game.expedition.opened.size()==5)
 	for k in 10: assert(game.progress.order.has(k) and game.progress.events.has(k))
 	game.menu.show_page(-7)
-	assert(game.menu.rows[0].text.contains("52m"))
+	assert(game.menu.rows[0].text.contains("%dm" % game.progress.DEPTHS[0]))
 	game.menu.dismiss()
 	assert(game.bag.has(29))
 	game.home()

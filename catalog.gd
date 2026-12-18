@@ -34,14 +34,14 @@ const COLORS = [
 	"7af5ff","ffdfef","855cb9","ff6b43","ffb552","8effc4","64dfff","ff8254","ffe471"
 ]
 
-static func hint(i):
-	if i<8: return [Loc.t("흙 속"),Loc.t("흙 속"),Loc.t("암석 사이"),Loc.t("희귀 광맥"),Loc.t("19m 아래"),Loc.t("33m 아래"),Loc.t("26m 상자"),Loc.t("42m 상자")][i]
+static func hint(i,expedition=null):
+	if i in CHESTS:
+		if expedition==null: return Loc.t("보물상자 열기")
+		return Loc.t("%dm 상자") % expedition.depth(CHESTS.find(i))
+	if i<6: return [Loc.t("흙 속"),Loc.t("흙 속"),Loc.t("암석 사이"),Loc.t("희귀 광맥"),Loc.t("19m 아래"),Loc.t("33m 아래")][i]
 	if i<14: return Loc.t("폐광층 · 49~99m")
 	if i<20: return Loc.t("정글층 · 100~149m")
 	if i<26: return Loc.t("화석층 · 150~200m")
-	if i<29: return [Loc.t("72m 상자"),Loc.t("126m 상자"),Loc.t("184m 상자")][i-26]
-	if i>=47: return [Loc.t("336m 호수 상자"),Loc.t("402m 용암 상자"),Loc.t("472m 유적 상자")][i-47]
 	if i>=41: return [Loc.t("호수층 · 301~369m"),Loc.t("용암층 · 370~439m"),Loc.t("유적층 · 440~500m")][(i-41)/2]
-	if i>=39: return Loc.t("226m 공명 상자") if i==39 else Loc.t("276m 발전소 상자")
 	if i>=33: return Loc.t("수정층 · 201~250m") if i<36 else Loc.t("지열층 · 251~300m")
 	return Loc.t("49m 아래") if i==SEALED else Loc.t("매입소에서 유물 감정")

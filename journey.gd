@@ -79,7 +79,7 @@ func room_status(i):
 	if i==0: return Loc.t("황동 열쇠 발견")
 	if i==1:
 		if game.solved: return Loc.t("시계 수리 완료")
-		return Loc.t("멈춘 시계 조사") if game.discovered.has(6) else Loc.t("26m 황동 열쇠 필요")
+		return Loc.t("멈춘 시계 조사") if game.discovered.has(6) else Loc.t("%dm 황동 열쇠 필요") % game.expedition.depth(0)
 	if game.guide.completed.has(i-2): return Loc.t("주민 의뢰 완료")
 	return game.guide.NAMES[i-2]+Loc.t("에게 보상 받기")
 

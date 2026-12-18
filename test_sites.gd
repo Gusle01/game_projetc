@@ -93,6 +93,7 @@ func run():
 	# Simulate an older world with an excavated shaft through a candidate room.
 	var data = FileAccess.open(path,FileAccess.READ).get_var()
 	data.erase("sites")
+	data.erase("layout")
 	data.holes = {layout[0]:true}
 	var out = FileAccess.open(path,FileAccess.WRITE)
 	out.store_var(data)

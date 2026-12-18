@@ -2,7 +2,7 @@ extends Node3D
 
 const Loc = preload("res://locales.gd")
 
-const FLOORS = [-25,-41,-71,-125,-183,-225,-275,-335,-401,-471]
+var FLOORS = [-25,-41,-71,-125,-183,-225,-275,-335,-401,-471]
 const _NAMES = ["비취 동굴","멈춘 시계의 방","잊힌 폐광","빛나는 지하 정글","거인의 화석 지대","울림 수정 동굴","지열 발전소","달빛 지하 호수","붉은 용암 협곡","별의 고대 유적"]
 static var NAMES:
 	get: return Loc.group("expedition.NAMES", _NAMES)
@@ -18,6 +18,14 @@ var chests = []
 var floors = []
 var rng = RandomNumberGenerator.new()
 
+func depth(i):
+	return 1-FLOORS[i]
+
+func offset(i):
+	if game.layout.data.is_empty(): return Vector3.ZERO
+	var p = game.layout.data.caves[i]
+	return Vector3(p.x,0,p.z)
+
 func generate():
 	game = get_parent()
 	add_child(abyss)
@@ -26,6 +34,8 @@ func generate():
 	deep.game = game
 	rng.seed = game.deposits.world_seed ^ 0xCA7E
 	for i in FLOORS.size():
+		if not game.layout.data.is_empty(): FLOORS[i] = game.layout.data.caves[i].y
+		var shift = Vector3i(offset(i))
 		var y = FLOORS[i]
 		var side = rng.randi_range(-1,1)
 		var pool = {}
@@ -35,15 +45,16 @@ func generate():
 				if r>rng.randf_range(0.94,1.07): continue
 				var height = 3 + roundi((1-r)*2.8) + rng.randi_range(0,1)
 				for h in height:
-					var p = Vector3i(x,y+h,z)
+					var p = Vector3i(x,y+h,z)+shift
+					if absi(p.x)>6 or absi(p.z)>6: continue
 					pool[p] = true
 					game.deposits.ores.erase(p)
 		floors.append(pool)
 		game.terrain.holes.merge(pool)
-		var base = Vector3(side,y-0.5,-2)
+		var base = Vector3(side,y-0.5,-2)+Vector3(shift)
 		for dx in range(-1,2):
 			for z in [-3,-2]:
-				var anchor = Vector3i(side+dx,y-1,z)
+				var anchor = Vector3i(side+dx,y-1,z)+shift
 				game.terrain.protected_cells[anchor] = true
 				game.deposits.ores.erase(anchor)
 		decorate(i,base)
@@ -73,7 +84,7 @@ func decorate(i,base):
 		return
 	for side in [-1,1]:
 		for z in [-1,2]:
-			var foot = Vector3(3.4*side,base.y,z)
+			var foot = Vector3(3.4*side,base.y,z)+offset(i)
 			light_at(foot+Vector3.UP*1.2,hue,1.7)
 			for j in 5:
 				var tip = game.deposits.model(i+4)
@@ -173,7 +184,7 @@ func unlock():
 	chests[i].get_node("Lock").hide()
 	if game.tool.reduced: chests[i].rotation.x = -1.9
 	else: chests[i].create_tween().tween_property(chests[i],"rotation:x",-1.9,0.35)
-	game.message(Loc.t("%s 획득!   %s") % [game.LOOT[kind],[Loc.t("‘시계는 3시에 멈췄다.’"),Loc.t("‘세 시에 문이 열린다.’"),Loc.t("다음 목적지 · 126m 정글"),Loc.t("다음 목적지 · 184m 화석 지대"),Loc.t("다음 목적지 · 226m 수정 동굴"),Loc.t("다음 목적지 · 276m 발전소"),Loc.t("다음 목적지 · 336m 지하 호수"),Loc.t("강화 성공률 +5%p   ·   다음은 402m"),Loc.t("강화 하락 방지   ·   다음은 472m"),Loc.t("강화 성공률 +5%p   ·   최종 목표 500m")][i]])
+	game.message(Loc.t("%s 획득!   %s") % [game.LOOT[kind],[Loc.t("‘시계는 3시에 멈췄다.’"),Loc.t("‘세 시에 문이 열린다.’"),Loc.t("다음 목적지 · %dm 정글") % depth(3),Loc.t("다음 목적지 · %dm 화석 지대") % depth(4),Loc.t("다음 목적지 · %dm 수정 동굴") % depth(5),Loc.t("다음 목적지 · %dm 발전소") % depth(6),Loc.t("다음 목적지 · %dm 지하 호수") % depth(7),Loc.t("강화 성공률 +5%%p   ·   다음은 %dm") % depth(8),Loc.t("강화 하락 방지   ·   다음은 %dm") % depth(9),Loc.t("강화 성공률 +5%p   ·   최종 목표 500m")][i]])
 	game.SaveData.write(game)
 
 func at_clock():
@@ -182,7 +193,7 @@ func at_clock():
 func solve(hour, minute):
 	if not at_clock() or game.solved: return
 	if not game.discovered.has(6) or not game.discovered.has(7):
-		game.message(Loc.t("26m 비취 동굴에서 황동 열쇠를 찾아보세요"))
+		game.message(Loc.t("%dm 비취 동굴에서 황동 열쇠를 찾아보세요") % depth(0))
 		return
 	if hour!=3 or minute!=0:
 		game.message(Loc.t("톱니가 헛돕니다. Q 의뢰에서 단서를 확인하세요."))
@@ -199,7 +210,7 @@ func _process(dt):
 		hand.rotate_z(-dt*0.55)
 
 func deep_room(i,base):
-	var ground = Vector3(0,base.y,0)
+	var ground = Vector3(0,base.y,0)+offset(i)
 	for side in [-1,1]:
 		light_at(ground+Vector3(3*side,1.65,0),HUES[i],1.1 if i==4 else 1.55)
 	match i:

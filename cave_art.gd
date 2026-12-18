@@ -24,9 +24,9 @@ func build(owner,parent):
 		var r = Node3D.new()
 		parent.add_child(r)
 		groups[i] = r
-		r.position.y = game.expedition.FLOORS[i]-0.5
+		r.position = game.expedition.offset(i)+Vector3.UP*(game.expedition.FLOORS[i]-0.5)
 		r.hide()
-		var chest = game.expedition.chests[i].get_parent().position
+		var chest = game.expedition.chests[i].get_parent().position-r.position
 		locks[i] = halo(r,Vector3(chest.x,0.72,chest.z+0.56),1.12,"ffad37",0.36)
 		match i:
 			0,1,5: crystals(r,i)
@@ -90,11 +90,11 @@ func crystals(r,i):
 		for j in 4:
 			var tip = game.deposits.model(34 if side<0 else 35)
 			r.add_child(tip)
-			var cell = Vector3i(side*(j+1),game.expedition.FLOORS[i],j-1)
+			var cell = Vector3i(side*(j+1),game.expedition.FLOORS[i],j-1)+Vector3i(game.expedition.offset(i))
 			var height = 0
 			while game.expedition.floors[i].has(cell+Vector3i.UP*height): height += 1
 			tips[i][cell+Vector3i.UP*height] = tip
-			tip.position = Vector3(cell.x,height-0.18,cell.z)
+			tip.position = Vector3(cell.x,height-0.18,cell.z)-game.expedition.offset(i)
 			tip.scale = Vector3(0.95,2.4+0.9*(j%3),0.95)
 			tip.rotation = Vector3(PI,0.5*j,side*0.15)
 			emit(tip,tint,0.46)

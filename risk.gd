@@ -58,9 +58,12 @@ func layout(data):
 		rng.seed = game.deposits.world_seed ^ 0x2601
 		for i in DEPTHS.size():
 			var candidates = []
-			for x in [-4,4]:
-				for z in [-3,0,3]:
-					candidates.append(Vector3i(x,1-DEPTHS[i],z))
+			if not game.layout.data.is_empty():
+				candidates = game.layout.candidates(game.layout.HAZARDS[i])
+			else:
+				for x in [-4,4]:
+					for z in [-3,0,3]:
+						candidates.append(Vector3i(x,1-DEPTHS[i],z))
 			while not candidates.is_empty():
 				var p = candidates.pop_at(rng.randi_range(0,candidates.size()-1))
 				if game.trail.clear(p) and clear_border(p):
@@ -228,7 +231,7 @@ func panel(m):
 	if map_open:
 		m.info.text = Loc.t("구역 안에서 5초 조사 후 E   ·   고대 봉인은 발판 3곳에서 E   ·   구조비 20% · 최소 50원")
 		for i in NAMES.size():
-			var label = "%dm" % DEPTHS[i]
+			var label = "%dm" % (1-rooms[i].y) if rooms.has(i) else "—"
 			var tip = EQUIP[GUARD[i]] if i!=7 else Loc.t("발판")
 			var reward = Loc.t("조사 완료") if paid.has(i) else game.hud.money(PRIZE[i])
 			if not rooms.has(i): reward = Loc.t("공간 부족")

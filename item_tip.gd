@@ -61,7 +61,7 @@ static var FLAVOR:
 	get: return Loc.group("item_tip.FLAVOR", _FLAVOR)
 
 const _PURPOSE = {
-	6:"26m 상자에서 찾은 열쇠입니다. 시계 수리 단서가 새겨져 있어요.",
+	6:"%dm 상자에서 찾은 열쇠입니다. 시계 수리 단서가 새겨져 있어요.",
 	7:"멈춘 시계를 수리하는 데 필요한 탐험 기록입니다.",
 	26:"잊힌 폐광에서 모루에게 보상을 받을 수 있어요.",
 	27:"지하 정글에서 이슬에게 보상을 받을 수 있어요.",
@@ -152,7 +152,7 @@ func _process(dt):
 func describe(g,id):
 	var uses = PackedStringArray()
 	if PURPOSE.has(id):
-		uses.append(PURPOSE[id])
+		uses.append(PURPOSE[id] % g.expedition.depth(0) if id==6 else PURPOSE[id])
 	else:
 		var tools = PackedStringArray()
 		for i in g.forge.MATERIALS.size():
@@ -190,7 +190,7 @@ func _draw():
 	line_at(65,39,Catalog.NAMES[kind]+"    "+Catalog.LABELS[tier],Catalog.TINTS[tier],21)
 	draw_string(ThemeDB.fallback_font,Vector2(size.x-163,39),Loc.t("개당 ")+menu.game.hud.money(Catalog.VALUES[kind]),HORIZONTAL_ALIGNMENT_RIGHT,143,17,Color("ffdc90"))
 	line_at(20,71,FLAVOR[kind],"dfebee",17)
-	line_at(20,100,Loc.t("획득   ")+Catalog.hint(kind),"acd7dc",17)
+	line_at(20,100,Loc.t("획득   ")+Catalog.hint(kind,menu.game.expedition),"acd7dc",17)
 	for i in details[0].size():
 		line_at(20,127+26*i,details[0][i],"fff1d6",17)
 	draw_line(Vector2(20,size.y-79),Vector2(size.x-20,size.y-79),Color("3b626b"),1)

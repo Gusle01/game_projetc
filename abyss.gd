@@ -27,7 +27,7 @@ func build(i,base):
 	var mat = ShaderMaterial.new()
 	mat.shader = preload("res://underground_pool.gdshader")
 	mat.set_shader_parameter("hot",hot)
-	var pivot = Vector3(0,y,0.5)
+	var pivot = Vector3(0,y,0.5)+game.expedition.offset(i)
 	for side in [-1,1]:
 		var p = pivot+Vector3.RIGHT*side*2.95
 		var water = MeshInstance3D.new()
@@ -55,7 +55,7 @@ func build(i,base):
 			motes.append([speck,y,j+side])
 	if hot:
 		for j in 9:
-			var rock = Vector3(cos(PI*j/8)*2.1,y+1.35+sin(PI*j/8)*2.1,-3.3)
+			var rock = Vector3(cos(PI*j/8)*2.1,y+1.35+sin(PI*j/8)*2.1,-3.3)+game.expedition.offset(8)
 			stone(rock,Vector3(0.58,0.88,0.65),"6e3a38").rotation.z = PI*j/8
 			stone(rock+Vector3.BACK*0.35,Vector3(0.12,0.47,0.08),"ff9631",true).rotation.z = PI*j/8
 	else:
@@ -67,13 +67,13 @@ func build(i,base):
 func temple(base):
 	for side in [-1,1]:
 		for j in 3:
-			var p = Vector3(side*2.78,base.y,-2.3+j*2.25)
+			var p = Vector3(side*2.78,base.y,-2.3+j*2.25)+game.expedition.offset(9)
 			stone(p+Vector3.UP*1.6,Vector3(0.68,3.2,0.68),"997248")
 			for h in [0.2,2.85,3.2]:
 				stone(p+Vector3.UP*h,Vector3(0.92,0.23,0.92),"dcaa58")
 			for h in [0.95,1.6,2.25]:
 				stone(p+Vector3(0,h,0.36),Vector3(0.21,0.21,0.04),"76fff1",true).rotation.z = PI/4
-		game.expedition.light_at(Vector3(side*2.2,base.y+1.2,1),"54ffaa",1.15)
+		game.expedition.light_at(Vector3(side*2.2,base.y+1.2,1)+game.expedition.offset(9),"54ffaa",1.15)
 	for j in 3:
 		var hoop = TorusMesh.new()
 		hoop.outer_radius = 1.22-j*0.21

@@ -55,10 +55,13 @@ func generate(owner):
 			if digit not in code: code.append(digit)
 		for i in 3:
 			var candidates = []
-			for depth in range([13,32,55][i],[17,36,61][i]):
-				for side in [-1,1]:
-					for z in [3,2,-2,-3]:
-						candidates.append(Vector3i(side*4,1-depth,z))
+			if not game.layout.data.is_empty():
+				candidates = game.layout.candidates(game.layout.LANDMARKS[i])
+			else:
+				for depth in range([13,32,55][i],[17,36,61][i]):
+					for side in [-1,1]:
+						for z in [3,2,-2,-3]:
+							candidates.append(Vector3i(side*4,1-depth,z))
 			while not candidates.is_empty():
 				var p = candidates.pop_at(rng.randi_range(0,candidates.size()-1))
 				if intact(p):

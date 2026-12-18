@@ -6,6 +6,7 @@ static func write(game):
 	var path = game.save_path
 	if path.is_empty(): return
 	var data = {
+		"layout": game.layout.data,
 		"social": game.social.state(),
 		"trail": game.trail.state(),
 		"risk": game.risk.state(),
@@ -73,6 +74,7 @@ static func restore(game):
 	game.lodge.restore(data.get("lodge",{}))
 	game.held = data.get("held",{})
 	game.orders.restore(data.get("orders",{}))
+	game.layout.data = data.get("layout",{})
 	game.terrain.holes = data.holes
 	game.sites.restore(data.get("sites",{}))
 	game.expedition.visited = data.get("visited",{})

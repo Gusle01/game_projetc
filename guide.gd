@@ -39,8 +39,8 @@ func setup():
 	game = get_parent()
 	for i in 3:
 		var y = game.expedition.FLOORS[i+2]
-		var pos = Vector3(-1.9,y-0.5,0.55)
-		game.terrain.protected_cells[Vector3i(-2,y-1,1)] = true
+		var pos = Vector3(-1.9,y-0.5,0.55)+game.expedition.offset(i+2)
+		game.terrain.protected_cells[Vector3i(-2,y-1,1)+Vector3i(game.expedition.offset(i+2))] = true
 		var actor = preload("res://character.gd").new()
 		add_child(actor)
 		actor.position = pos
@@ -158,14 +158,14 @@ func goal():
 			return Loc.t("%s 재료 준비 완료   ·   집 제작대에서 만들기") % game.lodge.GOODS[index]
 		if game.bag.size()>=game.capacity: return Loc.t("가방이 가득 찼어요   ·   Tab 가방   /   V 탐험 준비")
 		return game.lodge.GOODS[index]+"   /   "+game.lodge.materials(index)
-	if (game.steel or game.drill) and not game.rewarded and room<2 and game.progress.record<50:
+	if (game.steel or game.drill) and not game.rewarded and room<2 and game.progress.record<game.expedition.depth(2):
 		if game.solved: return Loc.t("마을 연구소에서 진 박사에게 보상 받기")
-		if game.discovered.has(6) and game.discovered.has(7): return Loc.t("42m 멈춘 시계 앞에서 E로 시간 맞추기")
+		if game.discovered.has(6) and game.discovered.has(7): return Loc.t("%dm 멈춘 시계 앞에서 E로 시간 맞추기") % game.expedition.depth(1)
 		if game.bag.size()>=game.capacity:
 			return return_tip() if game.player.position.y<0 else Loc.t("금화 간판의 매입소로 가세요")
-		if game.discovered.has(6): return Loc.t("42m 시계의 방에서 태양 나침반 찾기")
-		if not game.relic and game.progress.record<8: return Loc.t("연구소 의뢰 Q   ·   8m 타임캡슐 찾기")
-		return Loc.t("연구소 의뢰 Q   ·   26m 비취 동굴에서 황동 열쇠 찾기")
+		if game.discovered.has(6): return Loc.t("%dm 시계의 방에서 태양 나침반 찾기") % game.expedition.depth(1)
+		if not game.relic and game.progress.record<game.layout.capsule_depth()+5: return Loc.t("연구소 의뢰 Q   ·   %dm 타임캡슐 찾기") % game.layout.capsule_depth()
+		return Loc.t("연구소 의뢰 Q   ·   %dm 비취 동굴에서 황동 열쇠 찾기") % game.expedition.depth(0)
 	if game.discovered.size()>=3 and not game.lodge.adopted and (game.steel or game.drill):
 		return Loc.t("상점 맞은편 집에서 두더지 토리 만나기")
 	if learning(): return first_steps()

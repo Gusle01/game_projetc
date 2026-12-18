@@ -50,6 +50,10 @@ func generate(first_time):
 		var rng = RandomNumberGenerator.new()
 		rng.seed = d.world_seed ^ 0xC410
 		for i in 3:
+			if not game.layout.data.is_empty():
+				var choices = game.layout.candidates(game.layout.POCKETS[i],1)
+				centers.append([choices[rng.randi_range(0,choices.size()-1)],i])
+				continue
 			var side = [-1,1][rng.randi_range(0,1)]
 			for offset in [0,5,-5,10,-10]:
 				var p = Vector3i(4*side,-[92,158,248][i]+offset,-2)

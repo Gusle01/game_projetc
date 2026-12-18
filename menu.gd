@@ -15,6 +15,7 @@ var minute = 30
 var shop = -1
 var title_scene = preload("res://title_art.gd").new()
 var start = Button.new()
+var mine_buttons = []
 var center = CenterContainer.new()
 var tip = preload("res://item_tip.gd").new()
 var dialogue = preload("res://dialogue.gd").new()
@@ -162,6 +163,20 @@ func _ready():
 	title_languages = language_buttons()
 	title_scene.add_child(title_languages)
 	title_languages.position = Vector2(863,28)
+	for i in game.Preferences.MINES.size():
+		var slot = Button.new()
+		title_scene.add_child(slot)
+		mine_buttons.append(slot)
+		slot.position = Vector2(177+134*i,648)
+		slot.size = Vector2(126,46)
+		slot.add_theme_font_size_override("font_size",17)
+		slot.add_theme_stylebox_override("normal",style("183645"))
+		slot.add_theme_stylebox_override("hover",style("316473"))
+		slot.add_theme_stylebox_override("disabled",style("197463"))
+		slot.add_theme_color_override("font_disabled_color",Color("afffea"))
+		slot.disabled = i==game.mine_index
+		slot.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		slot.pressed.connect(game.switch_mine.bind(i))
 	backdrop.shader = preload("res://menu_backdrop.gdshader")
 	shade.color = Color("09172999")
 	shade.size = Vector2(1280,720)
@@ -417,6 +432,13 @@ func refresh_content():
 	shade.visible = shop!=-3
 	if shop==-3:
 		title_scene.present(game)
+		for i in mine_buttons.size():
+			var exists = game.resumed if i==game.mine_index else FileAccess.file_exists(game.Preferences.MINES[i])
+			if i==0 and not exists:
+				for version in range(2,8):
+					if FileAccess.file_exists("user://yard_v%d.save" % version): exists = true
+			mine_buttons[i].text = ("●  " if exists else "○  ")+Loc.t("광산 %d") % (i+1)
+			mine_buttons[i].tooltip_text = Loc.t("저장된 광산 불러오기") if exists else Loc.t("빈 광산에서 새 탐험 시작")
 		start.text = Loc.t("이어서 탐험하기    [Enter]") if game.resumed else Loc.t("탐험 시작    [Enter]")
 		return
 	if shop==BOOK:
@@ -494,7 +516,7 @@ func refresh_content():
 		return
 	if shop==-5:
 		title.text = Loc.t("멈춘 시계")
-		var steps = [Loc.t("26m 비취 동굴에서 황동 열쇠 찾기"),Loc.t("42m 시계의 방에서 태양 나침반 찾기"),Loc.t("42m 멈춘 시계 앞에서 E로 시간 맞추기"),Loc.t("마을 연구소에서 진 박사에게 보상 받기")]
+		var steps = [Loc.t("%dm 비취 동굴에서 황동 열쇠 찾기") % game.expedition.depth(0),Loc.t("%dm 시계의 방에서 태양 나침반 찾기") % game.expedition.depth(1),Loc.t("%dm 멈춘 시계 앞에서 E로 시간 맞추기") % game.expedition.depth(1),Loc.t("마을 연구소에서 진 박사에게 보상 받기")]
 		var done = [game.discovered.has(6),game.discovered.has(7),game.solved,game.rewarded]
 		var current = done.find(false)
 		balance.text = Loc.t("연구소 의뢰   %d / 4     ·     보상   태양 드릴") % done.count(true)
@@ -858,11 +880,11 @@ func list_items(journal):
 		var row = rows[j]
 		row.show()
 		if not game.discovered.has(kind):
-			row.present(Loc.t("미발견"),game.Catalog.hint(kind),"#%02d" % (kind+1),"a8c2c8","?")
+			row.present(Loc.t("미발견"),game.Catalog.hint(kind,game.expedition),"#%02d" % (kind+1),"a8c2c8","?")
 			continue
 		icons[j].set_kind(kind)
 		var tier = game.Catalog.TIERS[kind]
-		row.present(game.LOOT[kind],game.Catalog.hint(kind),game.Catalog.LABELS[tier]+"   "+game.hud.money(game.VALUES[kind]),game.Catalog.TINTS[tier])
+		row.present(game.LOOT[kind],game.Catalog.hint(kind,game.expedition),game.Catalog.LABELS[tier]+"   "+game.hud.money(game.VALUES[kind]),game.Catalog.TINTS[tier])
 	if journal: reserve_rows(PAGE_SIZE)
 	if journal or pages>1: pager(pages)
 
@@ -993,7 +1015,7 @@ func order_board():
 		rows[index].show()
 		icons[index].set_kind(k)
 		var count = mini(o.available(k),o.required(k))
-		var detail = Loc.t("품목 보관 중") if game.held.has(k) else game.Catalog.hint(k)
+		var detail = Loc.t("품목 보관 중") if game.held.has(k) else game.Catalog.hint(k,game.expedition)
 		if not game.held.has(k) and game.lodge.required(k)>0:
 			detail = Loc.t("제작용 %d개 제외") % mini(game.bag.count(k),game.lodge.required(k))
 		var target = o.required(k)

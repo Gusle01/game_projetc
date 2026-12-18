@@ -54,7 +54,7 @@ func run():
 	game.menu.dismiss()
 	press(game,KEY_R)
 	assert(not h.inside and game.tool.visible)
-	game.player.position = game.SPAWN
+	game.player.position = Vector3(h.buried.keys()[0])+Vector3.UP*4
 	press(game,KEY_T)
 	assert(h.radar=="보물" and h.scan_left>0)
 	var cell = Vector3i(h.marker)

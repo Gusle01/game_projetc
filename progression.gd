@@ -21,6 +21,7 @@ var game
 
 func setup(owner):
 	game = owner
+	if not game.layout.data.is_empty(): DEPTHS = game.layout.data.events
 	var rng = RandomNumberGenerator.new()
 	rng.seed = game.deposits.world_seed ^ 627
 	order = range(10)
@@ -57,7 +58,7 @@ func appraise():
 	game.message(Loc.t("감정 완료   ·   %s %s   %d원") % [game.Catalog.LABELS[game.Catalog.TIERS[kind]],game.LOOT[kind],game.VALUES[kind]])
 	game.SaveData.write(game)
 
-const DEPTHS = [52,61,82,94,105,115,138,151,163,194]
+var DEPTHS = [52,61,82,94,105,115,138,151,163,194]
 const REPORTS = [
 	"광부의 비상금 · 350원 발견","야간 작업 도시락 · 빵 3개",
 	"지하 온천 · 체력 회복과 최대 체력 +5","여행 상인의 선물 · 가방 2칸 확장",
@@ -80,9 +81,9 @@ func cross(depth):
 		game.sound.play("sale")
 		game.SaveData.write(game)
 	elif previous<300 and record>=300:
-		game.message(Loc.t("300m 돌파!   336m에서 지하 호수를 찾아보세요"))
+		game.message(Loc.t("300m 돌파!   %dm에서 지하 호수를 찾아보세요") % game.expedition.depth(7))
 	elif previous<200 and record>=200:
-		game.message(Loc.t("200m 돌파!   226m에서 울리는 수정의 소리"))
+		game.message(Loc.t("200m 돌파!   %dm에서 울리는 수정의 소리") % game.expedition.depth(5))
 		game.sound.play("sale")
 		game.SaveData.write(game)
 	for i in DEPTHS.size():

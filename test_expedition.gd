@@ -10,8 +10,9 @@ func run():
 	root.add_child(game)
 	for tick in 20: await physics_frame
 	var durations = []
-	for step in 49:
-		if game.player.position.y < -48: break
+	var goal = game.expedition.FLOORS[1]-3
+	for step in 95:
+		if game.player.position.y < goal: break
 		var origin = game.camera.global_position
 		var query = PhysicsRayQueryParameters3D.create(origin,origin+Vector3.DOWN*4,1,[game.player.get_rid()])
 		var hit = game.get_world_3d().direct_space_state.intersect_ray(query)
@@ -29,6 +30,7 @@ func run():
 		var chest = game.expedition.chests[i]
 		game.player.position = chest.global_position+Vector3(0,-0.6,1.6)
 		assert(game.expedition.nearby()==i)
+		while game.bag.size()<game.capacity: game.bag.append(0)
 		assert(game.bag.size()==game.capacity)
 		game.expedition.unlock()
 		assert(not game.expedition.opened.has(i))
@@ -39,7 +41,7 @@ func run():
 		game.expedition.unlock()
 		assert(game.bag.count(6+i)==1 and game.discovered.has(6+i))
 		game.player.position = landing
-	assert(game.expedition.opened.size()==2 and game.player.position.y < -48)
+	assert(game.expedition.opened.size()==2 and game.player.position.y < goal)
 	durations.sort()
 	print("dig CPU median / max (us) ", durations[durations.size()/2], " / ", durations.max())
 	game.home()

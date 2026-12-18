@@ -58,6 +58,8 @@ func setup(owner):
 		rng.seed = game.deposits.world_seed ^ (7700+i)
 		var x = rng.randi_range(2,4)*(-1 if rng.randf()<0.5 else 1)
 		var cell = Vector3i(x,-rng.randi_range(9,14)-16*i,rng.randi_range(3,5))
+		if not game.layout.data.is_empty():
+			cell = Vector3i(rng.randi_range(-5,5),-rng.randi_range(37,60)-35*i,rng.randi_range(-5,5))
 		var target = intact_cell(cell)
 		if target!=null: buried[target] = i
 	room.visible = inside
@@ -79,7 +81,7 @@ func intact_cell(cell):
 	return null
 
 func available(cell):
-	return game.terrain.solid(cell) and not buried.has(cell) and not game.terrain.protected_cells.has(cell)
+	return not game.trail.seams.has(cell) and not game.risk.seams.has(cell) and not game.workshop.veins.has(cell) and game.terrain.solid(cell) and not buried.has(cell) and not game.terrain.protected_cells.has(cell)
 
 func state():
 	return {"tracked":tracked,"inside":inside,"decor":decor,"made":made,"expanded":expanded,"adopted":adopted,

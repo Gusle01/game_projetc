@@ -57,7 +57,7 @@ func space(p,small=false):
 func setup(g):
 	game = g
 	for i in g.expedition.floors.size():
-		register_room("cave%d"%i,Vector3i(0,g.expedition.FLOORS[i],-2),g.expedition.NAMES[i],MINT,g.expedition.floors[i],g.expedition.visited.has(i))
+		register_room("cave%d"%i,Vector3i(g.expedition.chests[i].get_parent().position),g.expedition.NAMES[i],MINT,g.expedition.floors[i],g.expedition.visited.has(i))
 	for i in g.trail.rooms:
 		var p = g.trail.rooms[i][0]
 		register_room("vault%d"%i,p,Loc.t("숨은 보물방"),GOLD,space(p),g.trail.opened.has(i))

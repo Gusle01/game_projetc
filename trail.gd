@@ -40,10 +40,13 @@ func layout(data):
 		rng.seed = game.deposits.world_seed ^ 0x2207
 		for i in DEPTHS.size():
 			var candidates = []
-			for side in [-4,4]:
-				for z in [-3,0,3]:
-					for offset in range(2 if i==0 else 6):
-						candidates.append(Vector3i(side,1-DEPTHS[i]-offset,z))
+			if not game.layout.data.is_empty():
+				candidates = game.layout.candidates(game.layout.TREASURE[i])
+			else:
+				for side in [-4,4]:
+					for z in [-3,0,3]:
+						for offset in range(2 if i==0 else 6):
+							candidates.append(Vector3i(side,1-DEPTHS[i]-offset,z))
 			while not candidates.is_empty():
 				var p = candidates.pop_at(rng.randi_range(0,candidates.size()-1))
 				if clear(p):
@@ -189,7 +192,7 @@ func strike(removed):
 	if warning>0 or game.player.position.y>=0: return
 	for cell in removed:
 		var band = floori(-cell.y/20.0)
-		if spent.has(band): continue
+		if spent.has(band) or (band<1 and not game.layout.data.is_empty()): continue
 		var seed_value = absi(hash([game.deposits.world_seed,band]))
 		var start = 10+seed_value%7
 		var layer = (-cell.y)%20

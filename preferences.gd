@@ -5,11 +5,12 @@ const Loc = preload("res://locales.gd")
 # Title-screen changes must not start an expedition or touch its saved position.
 const PATH = "user://yard_preferences.cfg"
 const DEFAULT_SAVE = "user://yard_v8.save"
+const MINES = [DEFAULT_SAVE,"user://yard_mine2.save","user://yard_mine3.save"]
 
 # Language belongs to this device, independent of the expedition save.
 static func language(game,path=PATH):
 	var config = ConfigFile.new()
-	if game.save_path==DEFAULT_SAVE and FileAccess.file_exists(path) and config.load(path)==OK:
+	if game.save_path in MINES and FileAccess.file_exists(path) and config.load(path)==OK:
 		var code = config.get_value("settings","language","ko")
 		if code is String and Loc.LANGUAGES.has(code): return code
 	return "ko"
@@ -38,7 +39,7 @@ static func apply(game,data):
 	if data.has("vsync"): game.set_vsync(data.vsync)
 
 static func save_local(game,path=PATH):
-	if game.save_path!=DEFAULT_SAVE: return true
+	if game.save_path not in MINES: return true
 	var config = ConfigFile.new()
 	var data = capture(game)
 	data.language = Loc.language
@@ -47,7 +48,7 @@ static func save_local(game,path=PATH):
 	return config.save(path)==OK
 
 static func load_local(game,path=PATH):
-	if game.save_path!=DEFAULT_SAVE or not FileAccess.file_exists(path): return
+	if game.save_path not in MINES or not FileAccess.file_exists(path): return
 	var config = ConfigFile.new()
 	if config.load(path)!=OK or not config.has_section("settings"): return
 	var data = capture(game)

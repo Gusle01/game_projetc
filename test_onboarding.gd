@@ -27,11 +27,11 @@ func run():
 	interact.keycode = KEY_E
 	interact.pressed = true
 	g._input(interact)
-	assert(g.steel and g.cash==30 and g.guide.goal().contains("8m"))
+	assert(g.steel and g.cash==30 and g.guide.goal().contains("%dm" % g.layout.capsule_depth()))
 	g.relic = true
-	assert(g.guide.goal().contains("26m"))
+	assert(g.guide.goal().contains("%dm" % g.expedition.depth(0)))
 	g.discovered[6] = true
-	assert(g.guide.goal().contains("42m"))
+	assert(g.guide.goal().contains("%dm" % g.expedition.depth(1)))
 	g.social.points[1] = 50
 	g.cash = 810
 	m.show_page(1)

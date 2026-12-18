@@ -46,13 +46,13 @@ func cavern(base):
 	game.expedition.light_at(base+Vector3(0,2,1),"68cfff",1.15)
 	for side in [-1,1]:
 		var hue = HUES[0 if side<0 else 1]
-		game.expedition.light_at(Vector3(3*side,floor_y+1.65,0),hue,1.35)
+		game.expedition.light_at(Vector3(3*side,floor_y+1.65,0)+game.expedition.offset(5),hue,1.35)
 		for j in range(-2,4):
 			for k in 3:
 				var obj = game.deposits.model(34 if side<0 else 35)
 				add_child(obj)
 				var h = 1.1+1.3*abs(sin(j*4.75+k))
-				obj.position = Vector3(side*(3.5+k*0.34),floor_y+h*0.38,j*1.12+k*0.17)
+				obj.position = Vector3(side*(3.5+k*0.34),floor_y+h*0.38,j*1.12+k*0.17)+game.expedition.offset(5)
 				obj.scale = Vector3(1.45,h*1.45,1.45)
 				obj.rotation = Vector3(0.1,j,side*(k-1)*0.32)
 	for i in 3:
@@ -80,7 +80,7 @@ func station(base):
 		spoke.rotation.z = a+0.27
 	beam(rotor.position,Vector3(0.72,0.72,0.44),"ff9828",1.25).rotate_z(PI/4)
 	for side in [-1,1]:
-		var foot = Vector3(side*3.35,base.y,0)
+		var foot = Vector3(side*3.35,base.y,0)+game.expedition.offset(6)
 		game.expedition.light_at(foot+Vector3.UP*1.3,"ff5735",1.3)
 		for z in [-2.2,0.0,2.2]:
 			var p = foot+Vector3.BACK*z
@@ -89,20 +89,20 @@ func station(base):
 				beam(p+Vector3.UP*h,Vector3(0.74,0.24,0.74),"4a3c49")
 			beam(p+Vector3(-side*0.31,2.2,0),Vector3(0.065,1.4,0.14),"ffae34",1.4)
 		for j in range(-3,5):
-			var p = Vector3(side*1.78,base.y+0.045,j)
+			var p = Vector3(side*1.78,base.y+0.045,j)+game.expedition.offset(6)
 			beam(p,Vector3(0.28,0.09,0.95),"483745")
 			beam(p+Vector3.UP*0.055,Vector3(0.23,0.025,0.44),"ff922c",0.65)
 
 func _process(dt):
 	if game.menu.visible or game.tool.reduced or game.player.position.y > -210: return
 	phase += dt
-	if abs(game.player.position.y+225)<10:
+	if abs(game.player.position.y-game.expedition.FLOORS[5])<10:
 		for i in resonators.size():
 			var s = resonators[i]
 			s.rotation.y += dt*0.86
-			s.position.y = -223.28+0.47*(1-abs(i-1))+sin(phase*1.6+i)*0.11
+			s.position.y = game.expedition.FLOORS[5]+1.72+0.47*(1-abs(i-1))+sin(phase*1.6+i)*0.11
 			s.material_override.emission = Color(HUES[i])*(0.7+0.25*sin(phase*3+i))
-	if abs(game.player.position.y+275)<10:
+	if abs(game.player.position.y-game.expedition.FLOORS[6])<10:
 		rotor.rotation.z += dt*(1.4 if solved.has(6) else 0.12)
 
 func prompt(i):

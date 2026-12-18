@@ -68,12 +68,14 @@ var checkpoint = null
 var deepest = null
 var express = false
 var relic = false
+var layout = preload("res://mine_layout.gd").new()
 var cooldown = 0.0
 var timer = 0.0
 var recall = 0.0
 const SaveData = preload("res://save_data.gd")
 const Preferences = preload("res://preferences.gd")
 var save_path = Preferences.DEFAULT_SAVE
+var mine_index = 0
 var vsync_enabled = true
 var recall_latched = false
 var closing = false
@@ -195,7 +197,20 @@ func label(node, pos, size):
 	node.add_theme_color_override("font_outline_color",Color("182636"))
 	node.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
+func switch_mine(index):
+	if started or closing or index==mine_index or index<0 or index>=Preferences.MINES.size(): return
+	var tree = get_tree()
+	if tree.current_scene!=self: return
+	tree.set_meta("mine_index",index)
+	tree.paused = false
+	if tree.reload_current_scene()!=OK:
+		tree.paused = true
+		tree.set_meta("mine_index",mine_index)
+
 func _ready():
+	if get_tree().current_scene==self and save_path==Preferences.DEFAULT_SAVE:
+		mine_index = get_tree().get_meta("mine_index",0)
+		save_path = Preferences.MINES[mine_index]
 	Loc.select(Preferences.language(self))
 	# Menu input and portraits stay responsive while SceneTree pauses physics.
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -266,6 +281,7 @@ func _ready():
 	Preferences.load_local(self)
 	if not resumed:
 		deposits.generate(randi())
+		layout.roll(deposits.world_seed)
 		workshop.generate(true)
 		trail.layout({})
 		risk.layout({})
@@ -685,10 +701,10 @@ func dig(hit,normal=Vector3.UP,blast=false):
 		mining.burst(hit,normal,layer,terrain.strata(hit.y,normal.y),equipped,ore,tool.reduced)
 	if bag.size()>=capacity and not (timer>0 and (notice.text.begins_with(Loc.t("타임캡슐")) or notice.text.begins_with(Loc.t("탐험 사건")) or notice.text.begins_with(Loc.t("비밀 상자")))):
 		message(Loc.t("가방이 가득 찼어요   ·   남은 광물은 다시 주울 수 있어요"))
-	if hit.y <= -8 and not relic:
+	if not relic and layout.found_capsule(hit,removed):
 		relic = true
 		cash += 300
-		message(Loc.t("타임캡슐 발견!   ‘26m 아래 초록빛을 찾아.’   ·   300원 획득"))
+		message(Loc.t("타임캡슐 발견!   ‘%dm 아래 초록빛을 찾아.’   ·   300원 획득") % expedition.depth(0))
 
 	lodge.dig_pose(hit)
 	lodge.uncover(removed)
@@ -836,6 +852,7 @@ func _physics_process(dt):
 		hint.text = expedition.NAMES[room] + (Loc.t("   ·   상자 개봉 완료   /   J 도감") if expedition.opened.has(room) else Loc.t("   ·   금빛 상자를 찾으세요"))
 	else:
 		hint.text = travel.hint()
+		if hint.text.is_empty() and guide.enabled and not relic: hint.text = layout.capsule_hint(player)
 		if hint.text.is_empty(): hint.text = risk.hint()
 		if hint.text.is_empty(): hint.text = sites.hint()
 		if hint.text.is_empty(): hint.text = trail.hint()
