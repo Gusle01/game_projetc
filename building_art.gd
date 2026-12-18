@@ -20,11 +20,13 @@ func make(item,preview=false):
 		0:
 			part(root,0,0.5,0,0.1,1,0.1,TIMBER)
 			for h in [0.1,0.83,0.98]: part(root,0,h,0,0.21,0.09,0.21,IRON)
-			var flame = part(root,0,1.18,0,0.2,0.33,0.2,"ff8229",2)
+			var flame = part(root,0,1.23,0,0.2,0.42,0.2,"ff8229",2)
 			flame.name = "Flame"
-			flame.rotate_y(0.68)
-			part(flame,0.02,0.21,0,0.12,0.21,0.12,"ff5819",1.4).rotate_z(-0.28)
-			part(flame,0,-0.05,0,0.23,0.19,0.23,"fff0a5",1.8)
+			if not preview:
+				flame.mesh = QuadMesh.new()
+				flame.mesh.size = Vector2(0.36,0.55)
+				flame.material_override = ShaderMaterial.new()
+				flame.material_override.shader = preload("res://torch.gdshader")
 		1:
 			part(root,0,0.54,0,0.12,1.08,0.12,IRON)
 			part(root,0,0.06,0,0.54,0.12,0.47,IRON)
@@ -72,4 +74,16 @@ func make(item,preview=false):
 		7:
 			for j in 4: part(root,0,0.11+j*0.19,0,1.26,0.17,0.52,TIMBER if j%2 else "ce8855").rotate_y(j*0.09)
 			for x in [-0.38,0.38]: part(root,x,0.39,0,0.09,0.82,0.7,IRON)
+	# Placement ghosts keep their unshaded red/green preview materials.
+	if not preview:
+		for board in root.get_children():
+			if not board is MeshInstance3D or not board.mesh is BoxMesh: continue
+			var color = board.material_override.albedo_color
+			if color.to_html(false) not in [TIMBER,"bc7944","db9247","d48a4e","c28246","ce8855"]: continue
+			var mat = ShaderMaterial.new()
+			mat.shader = preload("res://timber.gdshader")
+			mat.set_shader_parameter("tint",color)
+			mat.set_shader_parameter("grain_map",preload("res://geology.res"))
+			mat.set_shader_parameter("grain_axis",board.mesh.size.max_axis_index())
+			board.material_override = mat
 	return root

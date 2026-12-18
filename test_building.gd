@@ -40,24 +40,25 @@ func run():
 	b.buy()
 	assert(g.cash==1400 and b.wood==10)
 	m.dismiss()
+	# Keep the flat placement fixture above random cabins and chamber roofs.
 	for x in range(-5,6):
 		for z in range(-5,6):
-			for y in range(-46,-42): g.terrain.holes[Vector3i(x,y,z)] = true
+			for y in range(-17,-13): g.terrain.holes[Vector3i(x,y,z)] = true
 	g.terrain.rebuild()
-	g.player.position = Vector3(0,-45.8,3.4)
+	g.player.position = Vector3(0,-16.8,3.4)
 	g.camera.rotation.x = -0.48
 	for j in 35: await physics_frame
 	assert(g.player.is_on_floor())
 	press(g,KEY_M)
 	var cell = a.floor_cell(g.player.position)
-	assert(a.depth==47 and a.slices.has(47))
+	assert(a.depth==18 and a.slices.has(18))
 	a.mark(Vector3i(0,-366,0))
 	assert(a.markers.is_empty())
 	a.mark(cell)
 	assert(a.markers.has(cell))
 	a.navigate(1)
 	a.navigate(3)
-	assert(a.depth==47)
+	assert(a.depth==18)
 	press(g,KEY_M)
 	press(g,KEY_G)
 	assert(m.shop==m.BUILD and m.options.get_child_count()==7)
@@ -76,7 +77,7 @@ func run():
 	var locations = {}
 	for i in [0,1,3,4,5,6,2]:
 		var point = [Vector3(0,0,-3),Vector3(-3,0,-3),Vector3(3,0,1),Vector3(3,0,-3),Vector3(-3,0,0),Vector3(0,0,0),Vector3(-1,0,2)][i]
-		g.player.position = Vector3(point.x,-46.49,point.z+2.35)
+		g.player.position = Vector3(point.x,-17.49,point.z+2.35)
 		g.player.velocity = Vector3.ZERO
 		g.camera.rotation.x = -0.58
 		if i==5: g.bag = [9,9,9,9,9,9]
@@ -85,6 +86,7 @@ func run():
 		press(g,KEY_G)
 		b.choose(i)
 		assert(b.selecting==i)
+		assert(b.preview.get_child(0).material_override is StandardMaterial3D)
 		if not b.ready_to_place: print("blocked ",i,b.preview.position)
 		assert(b.ready_to_place)
 		var pos = b.preview.position
@@ -125,9 +127,13 @@ func run():
 	assert(g.stamina==64)
 	b.lighting(1)
 	assert(b.active_lights.size()==3)
+	var flame = b.models[locations[0]].get_node("Flame")
+	assert(flame.material_override is ShaderMaterial)
+	assert(b.models[locations[6]].get_child(0).material_override is ShaderMaterial)
 	g.tool.reduced = true
 	b.lighting(1)
 	for light in b.lights.values(): assert(not light.shadow_enabled)
+	assert(flame.material_override.get_shader_parameter("flicker")==0.0)
 	var risk_center = g.risk.rooms[0]
 	g.player.position = Vector3(risk_center)
 	a.survey()

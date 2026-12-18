@@ -20,10 +20,10 @@ func setup(owner):
 	process_mode = Node.PROCESS_MODE_PAUSABLE
 	game.camera.add_child(beam)
 	beam.position = Vector3(0,0.14,0.06)
-	beam.light_color = Color("ffedce")
+	beam.light_color = Color("fff2da")
 	beam.light_cull_mask = 1
 	beam.spot_range = 12.0
-	beam.spot_angle = 38
+	beam.spot_angle = 34
 	beam.spot_angle_attenuation = 1.1
 	beam.spot_attenuation = 0.6
 	# The headlamp shares the camera view. Avoid self-shadowing on tunnel walls.
@@ -34,7 +34,7 @@ func setup(owner):
 	fill.omni_range = 1.25
 	beam.visible = false
 	game.lamp.light_cull_mask = 1
-	game.lamp.light_color = Color("a5cdff")
+	game.lamp.light_color = Color("b2c2ca")
 	game.lamp.omni_range = 5
 	var env = game.village.env
 	env.fog_sky_affect = 0.0
@@ -94,7 +94,7 @@ func update(dt):
 	if room>=0: next = room
 	if next!=zone:
 		zone = next
-		dust.color = Color(game.expedition.HUES[zone]).lightened(0.24)
+		dust.color = Color("e4d9be").lerp(Color(game.expedition.HUES[zone]),0.18)
 		dust.direction = Vector3(0.2,1,0.15) if zone in [3,6,8] else Vector3(0.2,-1,0)
 	var quiet = game.tool.reduced
 	if last_quiet!=quiet:
@@ -107,18 +107,21 @@ func update(dt):
 	var env = town.env
 	town.sun.light_energy = town.surface_sun*(1.0-blend)
 	town.sun.visible = town.sun.light_energy>0.0
-	env.ambient_light_color = town.surface_tint.lerp(Color("bbcaff").lerp(palette,0.22),blend)
+	env.ambient_light_color = town.surface_tint.lerp(Color("b5c3cc").lerp(palette,0.14),blend)
 	var deep = smoothstep(18.0,390.0,depth)
-	env.ambient_light_energy = lerpf(town.surface_ambient,0.21-0.095*deep,blend)
+	env.ambient_light_energy = lerpf(town.surface_ambient,0.15-0.072*deep,blend)
 	var haze = town.weather.surface_fog()
 	env.fog_enabled = blend>0.01 or haze>0.0001
 	env.fog_density = blend*(0.028+0.016*deep)+haze
-	env.fog_light_color = Color("7086b1").lerp(Color("c5d9e4"),town.daylight) if haze>0 else palette
+	env.fog_light_color = Color("7086b1").lerp(Color("c5d9e4"),town.daylight) if haze>0 else palette.lerp(Color("313538"),0.52)
+	game.terrain.mat.set_shader_parameter("rain",town.weather.rain)
 	beam.visible = enabled and blend>0.01
-	beam.light_energy = blend*brightness*0.01*(1.42 if room>=0 or inside else 2.25)
+	beam.light_energy = blend*brightness*0.01*(1.15 if room>=0 or inside else 1.68)
 	fill.light_energy = blend*0.31
-	game.lamp.light_energy = blend*(0.31 if enabled else 0.14)*(1.0-deep*0.26)
-	game.terrain.mat.set_shader_parameter("lamp_power",blend*brightness*0.01 if enabled else 0.0)
+	game.lamp.light_energy = blend*(0.22 if enabled else 0.12)*(1.0-deep*0.26)
+	var power = blend*brightness*0.01 if enabled else 0.0
+	game.terrain.mat.set_shader_parameter("lamp_power",power)
+	dust.mesh.material.set_shader_parameter("lamp_power",power)
 	var floating = blend>0.7 and not quiet and not inside and DisplayServer.get_name()!="headless"
 	if floating:
 		if dt>0 and depth>8 and zone not in [6,8]: drip(dt)

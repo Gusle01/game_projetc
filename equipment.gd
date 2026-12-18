@@ -2,6 +2,7 @@ extends Node3D
 
 const Loc = preload("res://locales.gd")
 
+var blades = []
 var grip = Node3D.new()
 var sleeve = Node3D.new()
 var bit: Node3D
@@ -78,8 +79,23 @@ func _ready():
 	tube(sleeve,Vector3.UP*0.38,0.12,0.084,0.09,"f3a93d")
 	tube(sleeve,Vector3.UP*0.47,0.09,0.077,0.085,"293543")
 
+func surface(node,tint,finish):
+	var mat = ShaderMaterial.new()
+	mat.shader = preload("res://workwear.gdshader")
+	mat.set_shader_parameter("tint",Color(tint))
+	mat.set_shader_parameter("grain_map",preload("res://geology.res"))
+	mat.set_shader_parameter("finish",finish)
+	node.material_override = mat
+	if finish==0: blades.append(mat)
+
+func contact(color):
+	for mat in blades:
+		mat.set_shader_parameter("residue",color)
+		mat.set_shader_parameter("buildup",0.92)
+
 func glove(pos,dims,tint):
 	var node = part(grip,pos,SphereMesh.new(),tint)
+	surface(node,tint,2)
 	node.scale = dims
 	return node
 
@@ -88,6 +104,7 @@ func equip(index,level=0,attachment=0,quality=0):
 	rank = level
 	module = attachment
 	lights.clear()
+	blades.clear()
 	rotor = null
 	bit = null
 	kind = index
@@ -112,20 +129,21 @@ func equip(index,level=0,attachment=0,quality=0):
 func hands():
 	glove(Vector3(0.043,0,0),Vector3(0.12,0.17,0.15),"754737")
 	for i in 4:
-		glove(Vector3(-0.012,0.054-i*0.035,0.035),Vector3(0.122,0.045,0.092),"a96438").rotate_z(0.08)
-	glove(Vector3(-0.047,0.043,-0.015),Vector3(0.067,0.114,0.088),"e09549").rotate_z(-0.65)
+		glove(Vector3(-0.012,0.054-i*0.035,0.035),Vector3(0.122,0.045,0.092),"835330").rotate_z(0.08)
+	glove(Vector3(-0.047,0.043,-0.015),Vector3(0.067,0.114,0.088),"9f673f").rotate_z(-0.65)
 
 func shovel(steel):
 	var rim = "69e3dd" if steel else "d5e4ea"
-	tube(grip,Vector3.UP*0.08,0.6,0.029,0.033,"39455a" if steel else "b16a35")
+	var shaft = tube(grip,Vector3.UP*0.08,0.6,0.029,0.033,"39455a" if steel else "985a32")
+	if not steel: surface(shaft,"985a32",1)
 	for h in [0.1,0.245,0.29]:
-		tube(grip,Vector3.UP*h,0.026,0.037,0.037,"efac49")
+		tube(grip,Vector3.UP*h,0.026,0.037,0.037,"a27a48")
 	if steel:
 		for side in [-1,1]:
 			block(grip,Vector3(0.103*side,0.412,0.052),Vector3(0.022,0.19,0.028),rim).rotation.z = -side*0.1
 		for i in 3:
 			block(grip,Vector3(0.046*(i-1),0.568,0.012),Vector3(0.032,0.092,0.032),rim)
-	blade(false,"335270" if steel else "748da4")
+	blade(false,"4c636d" if steel else "797b78")
 	blade(true,rim)
 	tube(grip,Vector3(0,0.34,0.021),0.17,0.018,0.04,"4a6171")
 	# Rolled shoulders and rivets catch the light on the back of the blade.
@@ -150,7 +168,7 @@ func blade(edge,tint):
 			st.add_vertex(Vector3(t*0.145,h,t*t*0.053))
 	st.generate_normals()
 	var scoop = part(grip,Vector3.ZERO,st.commit(),tint)
-	scoop.material_override.cull_mode = BaseMaterial3D.CULL_DISABLED
+	surface(scoop,tint,0)
 
 func drill(solar):
 	var casing = "753852" if solar else "e58b2d"

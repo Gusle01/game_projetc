@@ -322,11 +322,7 @@ func model(kind):
 					shard.scale = Vector3.ONE*(0.52 if side<0 else 0.71)
 					shard.rotation.z = -side*0.49
 		0,8,9,10,11,33,36,43,45:
-			for j in 4:
-				var fleck = BoxMesh.new()
-				fleck.size = Vector3(0.11,0.1,0.12)
-				var pos = Vector3(0.17,0.075,0).rotated(Vector3.UP,j*PI/2)
-				detail(obj,fleck,pos,Color(COLORS[kind]).lightened(0.29)).rotation = Vector3(j,0.45,j*0.3)
+			obj.mesh = nugget(kind)
 		25:
 			var pupil = SphereMesh.new()
 			detail(obj,pupil,Vector3(0,0,0.18),"302039").scale = Vector3(0.064,0.27,0.1)
@@ -427,6 +423,36 @@ func consider(nearest,eye,kind,pos,light_pos):
 		nearest.insert(1,[d,light_pos,kind])
 	if nearest.size()>2: nearest.pop_back()
 
+# One faceted mesh per ore type, shared by embedded and detached pieces.
+var nuggets = {}
+
+func nugget(kind):
+	if nuggets.has(kind): return nuggets[kind]
+	var rng = RandomNumberGenerator.new()
+	rng.seed = 310000+kind
+	var surface = SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	surface.set_smooth_group(-1)
+	var prior = []
+	for row in 3:
+		var ring = []
+		for j in 8:
+			var radius = [0.15,0.23,0.15][row]*rng.randf_range(0.77,1.12)
+			var offset = Vector3.RIGHT.rotated(Vector3.UP,TAU*j/8+row*0.33)*radius
+			ring.append(offset+Vector3.UP*(0.116*(row-1)+rng.randf_range(-0.041,0.041)))
+		for j in 8:
+			var k = (j+1)%8
+			if row==0:
+				for v in [ring[j],ring[k],Vector3.DOWN*0.196]: surface.add_vertex(v)
+			else:
+				for v in [prior[j],ring[j],ring[k],prior[j],ring[k],prior[k]]: surface.add_vertex(v)
+			if row==2:
+				for v in [ring[k],ring[j],Vector3.UP*0.19]: surface.add_vertex(v)
+		prior = ring
+	surface.generate_normals()
+	nuggets[kind] = surface.commit()
+	return nuggets[kind]
+
 func crystal(kind):
 	var sides = 4 if kind==13 else (5 if kind==5 else 6)
 	var width = 0.24 if kind in [4,13] else 0.155
@@ -452,12 +478,15 @@ var finishes = {}
 func loot_model(kind):
 	var obj = model(kind)
 	var gem = kind in [2,4,5,13,32,34,35,37,38,41,44,46]
-	if not gem and kind not in [0,1,3,9,10,11,45]: return obj
+	if not gem and kind not in [0,1,3,8,9,10,11,33,36,43,45]: return obj
 	if not finishes.has(kind):
 		var finish = ShaderMaterial.new()
 		finish.shader = preload("res://mineral.gdshader")
 		finish.set_shader_parameter("tint",Color(COLORS[kind]))
 		finish.set_shader_parameter("crystal",gem)
+		finish.set_shader_parameter("rough_ore",nuggets.has(kind))
+		finish.set_shader_parameter("coin",kind==1)
+		finish.set_shader_parameter("geology",preload("res://geology.res"))
 		finishes[kind] = finish
 	obj.material_override = finishes[kind]
 	for child in obj.get_children():

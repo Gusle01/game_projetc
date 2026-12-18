@@ -74,7 +74,7 @@ func spawn(pos,item):
 		light.position = Vector3(0,1.24,0) if item.kind!=5 else Vector3(0,0.97,1.01)
 		light.light_color = Color("a9edff" if item.kind==1 else "ffad61")
 		light.omni_range = [5,9,0,0,0,4][item.kind]
-		light.light_energy = 2.85 if item.kind==1 else 2.0
+		light.light_energy = 2.3 if item.kind==1 else 1.45
 		light.omni_attenuation = 0.78
 		var halo = MeshInstance3D.new()
 		halo.mesh = QuadMesh.new()
@@ -117,8 +117,10 @@ func lighting(dt):
 	for p in active_lights:
 		if placed[p].kind!=0: continue
 		var wave = 0.0 if game.tool.reduced else sin(glow_time*8+p.x)*0.08+sin(glow_time*15+p.z)*0.05
-		lights[p].light_energy = 2.0+wave
-		models[p].get_node("Flame").scale.y = 1.0+wave
+		lights[p].light_energy = 1.45+wave
+		var flame = models[p].get_node("Flame")
+		flame.scale.y = 1.0+wave
+		flame.material_override.set_shader_parameter("flicker",0.0 if game.tool.reduced else glow_time*6.0+p.x)
 
 func nearby(kind,radius):
 	for p in placed:

@@ -1,6 +1,9 @@
 shader_type spatial;
 render_mode cull_disabled;
 varying vec3 world;
+varying vec3 axis;
+uniform sampler2D geology : repeat_enable, filter_linear_mipmap;
+uniform float rain = 0.0;
 uniform vec3 aim;
 uniform float blast_radius = 0.0;
 uniform float fracture = 0.0;
@@ -9,6 +12,7 @@ uniform int source_count = 0;
 uniform vec4 sources[3];
 
 void vertex() {
+	axis = MODEL_NORMAL_MATRIX * NORMAL;
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 
@@ -25,30 +29,46 @@ float noise2(vec2 p) {
 		mix(hash21(cell+vec2(0,1)), hash21(cell+vec2(1,1)), w.x), w.y);
 }
 
+// Blend three planar projections with the shared surface-net normal. Newly
+// dug faces use the same coordinates as their neighbours at section edges.
+vec4 sample_rock(vec3 p,vec3 weights) {
+	return texture(geology,p.zy)*weights.x + texture(geology,p.xz)*weights.y
+		+ texture(geology,p.xy)*weights.z;
+}
+
 void fragment() {
-	vec2 p = world.xz + world.y * vec2(0.72,-1.21);
-	float bed = noise2(p*1.4);
-	float grain = noise2(p*14.0 + bed);
-	float grit = hash21(floor(p*70.0));
-	float grass = smoothstep(0.22,0.50,world.y);
-	float rock = smoothstep(4.7,5.3,-world.y);
-	float wave = world.y*9.0 + bed*2.6 + 0.3*grain + sin(world.z*0.7);
-	float seam = smoothstep(0.82,1.0,sin(wave));
-	vec3 base = mix(COLOR.rgb,mix(vec3(0.29,0.51,0.21),vec3(0.57,0.69,0.27),noise2(p*0.48)),grass);
-	base *= 0.82 + bed*0.19 + grain*0.16 + (grit-0.5)*0.085;
-	base += grass * vec3(0.07,0.042,0.0) * smoothstep(0.3,0.8,bed);
-	base *= 1.0 + seam * (0.09+rock*0.15) * (1.0-grass);
-	// Broken strata with a narrow sunlit lip. Attenuate fine detail in the distance.
-	float near_wall = (1.0-grass)*(1.0-smoothstep(3.0,10.0,length(VERTEX)));
-	float relief = 0.0;
-	if (near_wall > 0.0) {
-		float fault = noise2(p*3.7 + bed*1.35);
-		float vein = abs(fault-0.49 + (grain-0.5)*0.075);
-		float cut = (1.0-smoothstep(0.008,0.041,vein))*smoothstep(0.37,0.72,bed);
-		float lip = 1.0-smoothstep(0.0,0.026,abs(vein-0.047));
-		base *= 1.0+near_wall*(0.22*(fault-0.5)+rock*(0.085*lip-0.25*cut));
-		relief = near_wall*(0.011*fault+0.003*grain+rock*(0.005*seam-0.0025*cut));
-	}
+	vec3 w = abs(normalize(axis));
+	w *= w;
+	w *= w;
+	w /= max(dot(w,vec3(1.0)),0.001);
+	vec3 n = normalize(axis);
+	float grass = smoothstep(0.24,0.50,world.y)*smoothstep(0.45,0.9,n.y);
+	float rock = smoothstep(4.7,6.7,-world.y);
+	float dist = length(VERTEX);
+	float close = 1.0-smoothstep(3.0,13.0,dist);
+	vec3 p = world;
+	p.y += 0.09*sin(world.x*1.9+world.z)+0.14*sin(world.z*0.83);
+	vec4 coarse = sample_rock(p*vec3(0.29,0.54,0.29),w);
+	vec4 chips = sample_rock(world*1.38+0.27,w);
+	float dirt = coarse.g*0.51+chips.g*0.49;
+	float stone = coarse.r*0.74+chips.r*0.26;
+	float grit = chips.b-0.5;
+	float vein = coarse.a*0.78 + chips.a*0.22;
+	float band = sin(p.y*16.0 + coarse.g*6.0 + chips.r*0.8);
+	float strata = smoothstep(0.69,1.0,band);
+	float material = mix(dirt,stone,rock);
+	float damp = smoothstep(0.47,0.70,coarse.g+0.17*(chips.g-0.5));
+	float wet = mix(rain,0.12+0.46*damp,smoothstep(0.0,8.0,-world.y));
+	vec3 base = COLOR.rgb;
+	base *= clamp(1.0+(material-0.49)*1.61+grit*0.31-0.43*vein*rock,0.24,1.58);
+	base *= 1.0 + rock*(strata*0.085 + band*0.052);
+	float earth = noise2(world.xz*0.43+vec2(world.y*0.82))+0.55*(dirt-0.5);
+	vec3 meadow = mix(vec3(0.22,0.29,0.12),vec3(0.52,0.56,0.26),earth);
+	meadow *= 0.68+0.60*dirt+0.19*grit;
+	base = mix(base,meadow,grass);
+	base *= 1.0 - wet*0.19;
+	float relief = close * mix(0.022*dirt,0.044*stone-0.007*vein+0.002*strata,rock);
+	relief += close*(0.005*chips.g+0.00055*grit);
 	vec3 dx = dFdx(VERTEX);
 	vec3 dy = dFdy(VERTEX);
 	vec3 r1 = cross(dy,NORMAL);
@@ -73,12 +93,17 @@ void fragment() {
 		float extent = fracture*(0.46+0.25*noise2(uv*4.0));
 		base *= 1.0 - 0.84*(1.0-smoothstep(0.008,0.027,fissure*d))*(1.0-smoothstep(extent*0.6,extent,d));
 	}
-	// A soft central hotspot keeps rock faces readable in the compatibility renderer.
+	// A focused reflector inside a wider pool of light. Use view angle so
+	// changing FOV or aspect ratio does not change the physical beam width.
 	if (lamp_power>0.0) {
-		float cone = 0.65*smoothstep(0.72,0.98,VIEW.z)+0.35*smoothstep(0.94,1.0,VIEW.z);
-		float reach = 1.0-smoothstep(2.0,10.0,length(VERTEX));
+		float r = length(VIEW.xy)/max(0.01,VIEW.z);
+		float core = 1.0-smoothstep(0.12,0.37,r);
+		float spill = 1.0-smoothstep(0.31,0.82,r);
+		float reach = 1.0/(1.0+dist*dist*0.072);
 		float diffuse = max(0.0,dot(NORMAL,VIEW));
-		EMISSION += (base*vec3(0.48,0.40,0.32)+vec3(0.036,0.026,0.016))*cone*reach*lamp_power*(0.35+0.65*diffuse);
+		float beam = (0.49*core+0.35*spill)*reach*lamp_power;
+		EMISSION += (base*vec3(1.0,0.93,0.81)+vec3(0.012))*beam*(0.17+0.83*diffuse);
+		EMISSION += vec3(1.0,0.98,0.92)*pow(diffuse,32.0)*wet*beam*0.23;
 	}
 	// Soft reflected light on nearby stone. A negative radius denotes a cool electric lamp.
 	for (int i = 0; i < source_count; i++) {
@@ -90,5 +115,5 @@ void fragment() {
 		EMISSION += (base * 0.75 + vec3(0.055)) * hue * range_fade * (0.25+facing);
 	}
 	ALBEDO = base;
-	ROUGHNESS = 0.94 - rock*near_wall*(0.14+0.12*seam);
+	ROUGHNESS = clamp(0.92-0.18*rock-0.25*wet+0.12*vein,0.28,1.0);
 }

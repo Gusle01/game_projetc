@@ -43,5 +43,8 @@ func run():
 		tris.sort()
 		print(scene," ms median/p95 ",times[60]," / ",times[114]," draws ",draws[60]," primitives ",tris[60]," y ",g.player.position.y)
 	g.free()
-	for i in 4: await process_frame
+	# Give the audio thread real time to release active samples at uncapped FPS.
+	for i in 8:
+		OS.delay_msec(20)
+		await process_frame
 	quit()

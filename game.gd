@@ -718,7 +718,9 @@ func dig(hit,normal=Vector3.UP,blast=false):
 		var layer = mining.surface(hit.y) if bed==terrain.ROCK else (0 if bed==terrain.SAND else 3)
 		tool.resistance = mining.hardness(layer,ore>=0)
 		sound.impact(equipped,hit.y,ore>=0,layer,guide.hit_tier)
-		mining.burst(hit,normal,layer,terrain.strata(hit.y,normal.y),equipped,ore,tool.reduced)
+		var debris = terrain.strata(hit.y,normal.y)
+		tool.contact(debris)
+		mining.burst(hit,normal,layer,debris,equipped,ore,tool.reduced)
 	if bag.size()>=capacity and not (timer>0 and (notice.text.begins_with(Loc.t("타임캡슐")) or notice.text.begins_with(Loc.t("탐험 사건")) or notice.text.begins_with(Loc.t("비밀 상자")))):
 		message(Loc.t("가방이 가득 찼어요   ·   남은 광물은 다시 주울 수 있어요"))
 	if not relic and layout.found_capsule(hit,removed):
