@@ -1,18 +1,29 @@
 extends Node3D
 
-const RANKS = ["첫 만남","이웃","친구","단짝"]
+const Loc = preload("res://locales.gd")
+
+const _RANKS = ["첫 만남","이웃","친구","단짝"]
+static var RANKS:
+	get: return Loc.group("residents.RANKS", _RANKS)
+
 const STEPS = [0,20,50,90]
 const FAVORITES = [1,9,4,5,2]
-const FESTIVALS = ["금빛 동전 장터","불꽃 대장간의 밤","달빛 빵 축제","별빛 관측회","광차 등불제"]
-const THANKS = [
+const _FESTIVALS = ["금빛 동전 장터","불꽃 대장간의 밤","달빛 빵 축제","별빛 관측회","광차 등불제"]
+static var FESTIVALS:
+	get: return Loc.group("residents.FESTIVALS", _FESTIVALS)
+
+const _THANKS = [
 	"이 동전의 흠집, 할아버지가 남긴 표시야. 정말 고마워!",
 	"쇳결이 아주 곱다! 첫 망치를 만들 때 쓰던 철이야.",
 	"이 초록빛이 보고 싶었어요. 고향 언덕이 꼭 이 빛깔이거든요.",
 	"보라색 빛이 두 갈래로 갈라지는군. 멋진 표본이야!",
 	"수정을 종에 달면 소리가 멀리 닿는대요. 같이 들어 봐요."
 ]
+static var THANKS:
+	get: return Loc.group("residents.THANKS", _THANKS)
+
 # One unclaimed chapter per shop. Materials are only spent at hand-in.
-const STORIES = [
+const _STORIES = [
 	[["멈춘 저울","할아버지 저울에서 축이 빠졌어. 구리로 새 축을 만들 수 있을까?",{0:2},"바늘이 다시 움직여! 저울 밑에서 낡은 동전 자국도 찾았어."],
 	["첫 손님의 동전","그 자국에 맞는 옛 동전과 덮개로 쓸 수정이 필요해.",{1:2,2:1},"동전 뒤에 내 생일이 새겨져 있네. 할아버지의 첫 손님은 나였어."]],
 	[["부엌에서 온 삽","어릴 때 숟가락으로 만든 삽이야. 손잡이를 다시 감고 싶어.",{0:2},"구리 손잡이가 잘 맞네. 이제 진짜 땅을 팔 수 있게 날을 달자!"],
@@ -24,11 +35,17 @@ const STORIES = [
 	[["빈 승강기의 종","빈 칸에서 자꾸 벨이 울려요. 구리선을 갈아 볼까요?",{0:2},"배선은 멀쩡한데 바람이 불 때마다 종이 흔들려요."],
 	["돌아오는 신호","수정 종과 철제 고리를 달아 바람의 방향을 들어 봐요.",{2:1,9:1},"바람이 옛 갱도에서 오는군요. 이제 저 소리를 듣고 다들 집을 찾겠죠."]]
 ]
-const CRAFTS = [
+static var STORIES:
+	get: return Loc.group("residents.STORIES", _STORIES)
+
+const _CRAFTS = [
 	["비취 나침반",{4:1,2:2},1,"줍기 거리 +0.35m"],
 	["자수정 별핀",{5:2,3:1},2,"강화 성공률 +5%p"],
 	["은빛 풍차",{10:2,11:1},2,"마을 생산 속도 +10%p"]
 ]
+static var CRAFTS:
+	get: return Loc.group("residents.CRAFTS", _CRAFTS)
+
 var game
 var points = [0,0,0,0,0]
 var chapters = [0,0,0,0,0]
@@ -100,8 +117,8 @@ func reward(i,amount):
 	var old = rank(i)
 	var gain = mini(amount,100-points[i])
 	points[i] += gain
-	var note = "호감도 +%d" % gain if gain>0 else "호감도 최대"
-	if rank(i)>old: note += "   ·   "+RANKS[rank(i)]+" 달성!"
+	var note = Loc.t("호감도 +%d") % gain if gain>0 else Loc.t("호감도 최대")
+	if rank(i)>old: note += "   ·   "+RANKS[rank(i)]+Loc.t(" 달성!")
 	return note
 
 func finish(message,words=""):
@@ -116,7 +133,7 @@ func gift(i,kind):
 	game.bag.erase(kind)
 	gifted[i] = true
 	var favorite = kind==FAVORITES[i]
-	finish(reward(i,25 if favorite else 12),THANKS[i] if favorite else "고마워요! 직접 캐 온 선물이라 더 반가워요.")
+	finish(reward(i,25 if favorite else 12),THANKS[i] if favorite else Loc.t("고마워요! 직접 캐 온 선물이라 더 반가워요."))
 
 func can_deliver(i,chapter):
 	return present(i) and chapters[i]==chapter and chapter<2 and rank(i)>=chapter+1 and enough(STORIES[i][chapter][2])
@@ -128,7 +145,7 @@ func deliver(i,chapter):
 	chapters[i] += 1
 	stamps += 1
 	if i==2 and chapter==1: game.bread += 1
-	finish(reward(i,25)+"   ·   축제 도장 +1"+("   ·   빵 +1" if i==2 and chapter==1 else ""),story[3])
+	finish(reward(i,25)+Loc.t("   ·   축제 도장 +1")+(Loc.t("   ·   빵 +1") if i==2 and chapter==1 else ""),story[3])
 
 func can_craft(i):
 	return game.lodge.inside and not crafted[i] and stamps>=CRAFTS[i][2] and enough(CRAFTS[i][1])
@@ -140,7 +157,7 @@ func craft(i):
 	stamps -= recipe[2]
 	crafted[i] = true
 	trophies[i].show()
-	finish(recipe[0]+" 완성   ·   "+recipe[3])
+	finish(recipe[0]+Loc.t(" 완성   ·   ")+recipe[3])
 
 func host():
 	return (day-1)%5
@@ -161,7 +178,7 @@ func rest():
 	game.day_time = 17.0/24
 	game.village.update(game.day_time)
 	update_party()
-	finish("오후 5시가 됐어요. 마당에서 N을 눌러 축제에 참여하세요.")
+	finish(Loc.t("오후 5시가 됐어요. 마당에서 N을 눌러 축제에 참여하세요."))
 
 func can_play():
 	return festival() and not won and game.village.weather.outdoors()
@@ -183,17 +200,17 @@ func flip(index):
 	if index in flipped: return
 	flipped.append(index)
 	game.sound.play("find")
-	panel.note = "같은 그림 두 장을 찾아보세요."
+	panel.note = Loc.t("같은 그림 두 장을 찾아보세요.")
 	if flipped.size()==2:
 		if cards[flipped[0]]==cards[index]:
 			matched.append_array(flipped)
 			flipped.clear()
-			panel.note = "한 쌍 완성!   ·   %d / 4" % (matched.size()/2)
-		else: panel.note = "다른 그림이에요. 다음 카드를 누르면 두 장이 뒤집혀요."
+			panel.note = Loc.t("한 쌍 완성!   ·   %d / 4") % (matched.size()/2)
+		else: panel.note = Loc.t("다른 그림이에요. 다음 카드를 누르면 두 장이 뒤집혀요.")
 	if matched.size()==8:
 		won = true
 		stamps += 1
-		finish(game.menu.PEOPLE[host()]+" "+reward(host(),15)+"   ·   축제 도장 +1")
+		finish(game.menu.PEOPLE[host()]+" "+reward(host(),15)+Loc.t("   ·   축제 도장 +1"))
 	else: game.menu.refresh()
 
 func setup():
@@ -263,7 +280,7 @@ func update_party():
 	var color = Color(game.menu.dialogue.ACCENTS[host()])
 	lantern_color.emission = color*0.88
 	lantern_color.albedo_color = color
-	if game.village.weather.outdoors(): game.message(FESTIVALS[host()]+" 시작   ·   N으로 참여")
+	if game.village.weather.outdoors(): game.message(FESTIVALS[host()]+Loc.t(" 시작   ·   N으로 참여"))
 
 
 func _process(dt):

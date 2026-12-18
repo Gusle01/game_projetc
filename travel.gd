@@ -1,5 +1,7 @@
 extends Node3D
 
+const Loc = preload("res://locales.gd")
+
 const DEPTHS = [50,100,200,300,400,500]
 const PRICES = [500,1000,3000,6000,10000,20000]
 const PARTS = [{0:5},{9:5},{10:5},{38:3},{43:5},{45:5}]
@@ -74,7 +76,7 @@ func buy(stone):
 	game.menu.info.text = supplies()
 
 func supplies():
-	return "사다리 %d개    ·    귀환석 %d개" % [stock,stones]
+	return Loc.t("사다리 %d개    ·    귀환석 %d개") % [stock,stones]
 
 func near_ladder():
 	var pos = game.player.position
@@ -100,10 +102,10 @@ func ladder():
 func place():
 	var p = game.player.position
 	if p.y>=0:
-		game.message("파낸 통로 안에서 Z로 사다리를 설치하세요")
+		game.message(Loc.t("파낸 통로 안에서 Z로 사다리를 설치하세요"))
 		return
 	if stock<=0:
-		game.message("사다리가 없어요   ·   V 이동과 구조")
+		game.message(Loc.t("사다리가 없어요   ·   V 이동과 구조"))
 		return
 	# Keep the physical terrain intact. Stop at a ceiling in a sloped tunnel.
 	var h = minf(LENGTH,0.65-p.y)
@@ -112,7 +114,7 @@ func place():
 	var hit = game.get_world_3d().direct_space_state.intersect_ray(query)
 	if hit: h = minf(h,hit.position.y-p.y-1.85)
 	if h<0.6:
-		game.message("위쪽 바위를 더 파야 사다리를 설치할 수 있어요")
+		game.message(Loc.t("위쪽 바위를 더 파야 사다리를 설치할 수 있어요"))
 		return
 	var entry = [p,game.player.rotation.y,h]
 	climbing = ladders.size()
@@ -166,14 +168,14 @@ func charge(dt,held,moving):
 		game.recall = 0
 		return false
 	if stones<=0:
-		game.message("귀환석이 없어요   ·   V 이동과 구조")
+		game.message(Loc.t("귀환석이 없어요   ·   V 이동과 구조"))
 		game.recall_latched = true
 		return false
 	if game.recall==0: origin = game.player.position
 	if moving or game.player.position.distance_to(origin)>0.1:
 		game.recall = 0
 		game.recall_latched = true
-		game.message("귀환석 사용 취소   ·   움직이지 말고 다시 누르세요")
+		game.message(Loc.t("귀환석 사용 취소   ·   움직이지 말고 다시 누르세요"))
 		return false
 	game.recall += dt
 	if game.recall<CHARGE: return false
@@ -217,7 +219,7 @@ func ride(to):
 	game.player.position = stations[to]
 	game.player.velocity = Vector3.ZERO
 	docked = true
-	game.message("%dm 정거장 도착   ·   이동하면 하차합니다" % DEPTHS[to])
+	game.message(Loc.t("%dm 정거장 도착   ·   이동하면 하차합니다") % DEPTHS[to])
 	game.SaveData.write(game)
 
 func fee():
@@ -230,7 +232,7 @@ func rescue(outside=false):
 	if outside: game.player.position = game.SPAWN
 	if game.menu.visible: game.menu.dismiss()
 	game.home()
-	game.message("구조 완료   ·   비용 %s   ·   가방과 장비 유지" % game.hud.money(cost))
+	game.message(Loc.t("구조 완료   ·   비용 %s   ·   가방과 장비 유지") % game.hud.money(cost))
 
 func request():
 	if confirming: rescue()
@@ -245,45 +247,45 @@ func open():
 func hint():
 	if climbing>=0:
 		if game.player.position.y-ladders[climbing][0].y>=ladders[climbing][2]-0.1 and stock>0:
-			return "Z 사다리 연장   ·   Space 놓기"
-		return "W 오르기   ·   S 내리기   ·   Z 놓기"
-	if near_ladder()>=0 and station()<0: return "Z 사다리 타기"
+			return Loc.t("Z 사다리 연장   ·   Space 놓기")
+		return Loc.t("W 오르기   ·   S 내리기   ·   Z 놓기")
+	if near_ladder()>=0 and station()<0: return Loc.t("Z 사다리 타기")
 	if not underground(): return ""
 	var i = station()
-	if i>=0: return "V   %dm 승강기   ·   " % DEPTHS[i]+("탑승" if stations.has(i) else "정거장 수리")
+	if i>=0: return Loc.t("V   %dm 승강기   ·   ") % DEPTHS[i]+(Loc.t("탑승") if stations.has(i) else Loc.t("정거장 수리"))
 	for id in stations:
 		var d = game.player.to_local(stations[id])
 		if absf(d.y)<3:
 			var arrow = ["↑","↗","→","↘","↓","↙","←","↖"][posmod(roundi(atan2(d.x,-d.z)/(PI/4)),8)]
-			return "%s   %dm 정거장   %.1fm" % [arrow,DEPTHS[id],d.length()]
+			return Loc.t("%s   %dm 정거장   %.1fm") % [arrow,DEPTHS[id],d.length()]
 	return ""
 
 func panel(m):
 	var i = station()
-	m.title.text = "승강기 노선과 구조"
+	m.title.text = Loc.t("승강기 노선과 구조")
 	m.balance.text = supplies()+"    ·    "+game.hud.money(game.cash)
 	if confirming:
-		m.title.text = "구조를 요청할까요?"
-		m.info.text = "소지금 10% 차감   ·   가방과 장비 유지"
-		m.choice("구조 요청 확정    −"+game.hud.money(fee()),request)
-		m.choice("취소",open)
+		m.title.text = Loc.t("구조를 요청할까요?")
+		m.info.text = Loc.t("소지금 10% 차감   ·   가방과 장비 유지")
+		m.choice(Loc.t("구조 요청 확정    −")+game.hud.money(fee()),request)
+		m.choice(Loc.t("취소"),open)
 		return
 	var can_ride = stations.has(i) or (not underground() and game.nearby()==4)
-	m.info.text = "수리한 정거장끼리 무료 이동   ·   도착 후 움직이면 하차" if can_ride else "목표 깊이 ±2.5m 안에서 바닥에 서서 수리   ·   보관 및 목표 재료 제외"
-	if not underground() and not can_ride: m.info.text = "지상 승강기 앞에서 개통한 정거장까지 무료로 이동할 수 있어요"
-	if stations.has(i): m.choice("지상으로 이동",ride.bind(-1))
+	m.info.text = Loc.t("수리한 정거장끼리 무료 이동   ·   도착 후 움직이면 하차") if can_ride else Loc.t("목표 깊이 ±2.5m 안에서 바닥에 서서 수리   ·   보관 및 목표 재료 제외")
+	if not underground() and not can_ride: m.info.text = Loc.t("지상 승강기 앞에서 개통한 정거장까지 무료로 이동할 수 있어요")
+	if stations.has(i): m.choice(Loc.t("지상으로 이동"),ride.bind(-1))
 	for id in DEPTHS.size():
 		var kind = PARTS[id].keys()[0]
 		var label = "%dm    " % DEPTHS[id]
 		var fixed = stations.has(id)
 		if fixed:
-			label += "현재 정거장" if i==id else ("개통 완료   ·   이동" if can_ride else "개통 완료")
+			label += Loc.t("현재 정거장") if i==id else (Loc.t("개통 완료   ·   이동") if can_ride else Loc.t("개통 완료"))
 		else:
 			label += "%s %d/%d   ·   %s" % [game.LOOT[kind],game.social.free_count(kind),PARTS[id][kind],game.hud.money(PRICES[id])]
-			if id==i: label += "   ·   "+("수리하기" if game.player.is_on_floor() else "바닥에 서세요")
+			if id==i: label += "   ·   "+(Loc.t("수리하기") if game.player.is_on_floor() else Loc.t("바닥에 서세요"))
 		var b = m.choice(label,ride.bind(id) if fixed else repair.bind(id))
 		b.disabled = (not can_ride or i==id) if fixed else (i!=id or not game.player.is_on_floor() or game.cash<PRICES[id] or not game.social.enough(PARTS[id]))
 		if i==id: b.add_theme_color_override("font_disabled_color",Color("ffda88"))
 	if underground():
-		var btn = m.choice("고립 시 구조 요청   ·   소지금 10%   ("+game.hud.money(fee())+")",request)
+		var btn = m.choice(Loc.t("고립 시 구조 요청   ·   소지금 10%   (")+game.hud.money(fee())+")",request)
 		btn.add_theme_stylebox_override("normal",m.style("6c3d42"))

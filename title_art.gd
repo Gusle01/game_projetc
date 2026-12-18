@@ -1,5 +1,7 @@
 extends Control
 
+const Loc = preload("res://locales.gd")
+
 # Original vector title scene, laid out in the game's 1280 x 720 canvas.
 var font = ThemeDB.fallback_font
 const INK = "182c37"
@@ -37,6 +39,7 @@ func gem(x,y,w,h,angle,c):
 		draw_colored_polygon([origin+a+up,origin+b+up,top],colors[i].lightened(0.22))
 
 func word(x,y,txt,px,tint):
+	while font.get_string_size(txt,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x>515: px -= 1
 	var pos = Vector2(x,y)
 	for dy in [9,0]:
 		draw_string_outline(font,pos+Vector2(0,dy),txt,HORIZONTAL_ALIGNMENT_LEFT,-1,px,18,Color(INK))
@@ -71,13 +74,13 @@ func draw_start():
 	tile(Rect2(83,348,510,282),"102d38",26)
 	draw_circle(Vector2(122,385),14,Color("184e52"))
 	draw_circle(Vector2(122,385),6,Color("77ebc6"))
-	caption(148,393,"저장된 탐험" if resume else "첫 탐험","87f0d4",21)
+	caption(148,393,Loc.t("저장된 탐험") if resume else Loc.t("첫 탐험"),"87f0d4",21)
 	if resume:
-		draw_string(font,Vector2(262,392),"최고 깊이  %.1f m" % best,HORIZONTAL_ALIGNMENT_RIGHT,299,20,Color("ffdc84"))
-		caption(111,428,"발견물  %d / %d" % [finds,total],"e6f3ed",18)
-		draw_string(font,Vector2(286,428),"소지금  "+wallet,HORIZONTAL_ALIGNMENT_RIGHT,275,18,Color("e6f3ed"))
+		draw_string(font,Vector2(262,392),Loc.t("최고 깊이  %.1f m") % best,HORIZONTAL_ALIGNMENT_RIGHT,299,20,Color("ffdc84"))
+		caption(111,428,Loc.t("발견물  %d / %d") % [finds,total],"e6f3ed",18)
+		draw_string(font,Vector2(286,428),Loc.t("소지금  ")+wallet,HORIZONTAL_ALIGNMENT_RIGHT,275,18,Color("e6f3ed"))
 	else:
-		caption(111,428,"마당에서 시작해 지하 500m까지 탐험해 보세요.","fff4d3",19)
+		caption(111,428,Loc.t("마당에서 시작해 지하 500m까지 탐험해 보세요."),"fff4d3",19)
 		for i in 3: star(490+i*28,385,8+i%2*4,"ffda7a")
 
 func _draw():
@@ -151,9 +154,10 @@ func _draw():
 			oval(x+j*50,603,20,38,"ffe3ab")
 	for k in 16:
 		star(rng.randf_range(637,1268),rng.randf_range(525,712),rng.randf_range(3,11),"ffdf88")
-	word(106,191,"지구",116,"fff8d7")
-	word(99,310,"반대편까지",110,"ffc445")
-	star(402,124,30,"fff4c0")
-	star(445,169,14,"fff4c0")
+	word(106,191,Loc.t("지구"),116,"fff8d7")
+	word(99,310,Loc.t("반대편까지"),110,"ffc445")
+	var accent_x = 402 if Loc.language!="en" else 640
+	star(accent_x,110,24,"fff4c0")
+	star(accent_x+40,151,12,"fff4c0")
 	draw_start()
 	caption(104,682,"v0.28","ffdda3",17)

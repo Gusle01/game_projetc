@@ -1,15 +1,26 @@
 extends Node3D
 
+const Loc = preload("res://locales.gd")
+
 const CABIN = 0
 const VAULT = 1
 const CART = 2
 const DOOR = 3
 const DIARY = 4
 const SAFE = 5
-const NAMES = ["광부의 집","별빛 보물방","멈춰 선 광차"]
-const PROMPTS = ["","","광차 화물 조사하기","광부의 집 문 열기","광부의 일기 읽기","황동 금고 조사하기"]
+const _NAMES = ["광부의 집","별빛 보물방","멈춰 선 광차"]
+static var NAMES:
+	get: return Loc.group("buried_sites.NAMES", _NAMES)
+
+const _PROMPTS = ["","","광차 화물 조사하기","광부의 집 문 열기","광부의 일기 읽기","황동 금고 조사하기"]
+static var PROMPTS:
+	get: return Loc.group("buried_sites.PROMPTS", _PROMPTS)
+
 const LOADS = [[10,10,11],[3,3,5],[9,9,12]]
-const DIGITS = ["등불","종","별"]
+const _DIGITS = ["등불","종","별"]
+static var DIGITS:
+	get: return Loc.group("buried_sites.DIGITS", _DIGITS)
+
 var game
 var sites = {}
 var done = {}
@@ -83,14 +94,14 @@ func intact(p):
 	return true
 
 func location(i):
-	return "%dm  ·  %s쪽" % [1-sites[i].y,"동" if sites[i].x>0 else "서"]
+	return Loc.t("%dm  ·  %s쪽") % [1-sites[i].y,Loc.t("동") if sites[i].x>0 else Loc.t("서")]
 
 func objective():
 	if not sites.has(CABIN): return ""
-	if not done.has(DIARY): return location(CABIN)+"   나무문 안쪽의 일기 찾기"
-	if not done.has(SAFE): return location(CABIN)+"   황동 금고 열기"
-	if not done.has(VAULT): return location(VAULT)+"   별빛 열쇠 사용하기"
-	return "별빛 보물방 탐험 완료   ·   가방 2칸 확장"
+	if not done.has(DIARY): return location(CABIN)+Loc.t("   나무문 안쪽의 일기 찾기")
+	if not done.has(SAFE): return location(CABIN)+Loc.t("   황동 금고 열기")
+	if not done.has(VAULT): return location(VAULT)+Loc.t("   별빛 열쇠 사용하기")
+	return Loc.t("별빛 보물방 탐험 완료   ·   가방 2칸 확장")
 
 func indoors():
 	for room in rooms.values():
@@ -112,8 +123,8 @@ func nearby():
 	return -1
 
 func prompt(id):
-	if id==VAULT: return "별빛 열쇠로 열기" if done.has(SAFE) else "잠긴 보물함 조사하기"
-	if id==SAFE and done.has(SAFE): return "보물 지도 다시 보기"
+	if id==VAULT: return Loc.t("별빛 열쇠로 열기") if done.has(SAFE) else Loc.t("잠긴 보물함 조사하기")
+	if id==SAFE and done.has(SAFE): return Loc.t("보물 지도 다시 보기")
 	return PROMPTS[id]
 
 func hint():
@@ -123,16 +134,16 @@ func hint():
 		var local = rooms[i].to_local(game.player.position)
 		if absf(local.y)>3.2: continue
 		if absf(local.x)<2.36 and absf(local.z)<2.36 and local.y>=-0.2:
-			if i==CABIN and not done.has(DOOR) and local.z>1.25: return "등불 사이의 문에 다가가세요"
-			if i==CABIN: return "왼쪽 책상에 일기장   ·   오른쪽에 황동 금고"
-			return NAMES[i]+"   ·   안쪽으로 다가가세요"
+			if i==CABIN and not done.has(DOOR) and local.z>1.25: return Loc.t("등불 사이의 문에 다가가세요")
+			if i==CABIN: return Loc.t("왼쪽 책상에 일기장   ·   오른쪽에 황동 금고")
+			return NAMES[i]+Loc.t("   ·   안쪽으로 다가가세요")
 		var target = rooms[i].to_global(Vector3(0,0,1.9))
 		var diff = game.player.to_local(target)
 		var angle = atan2(diff.x,-diff.z)
 		var arrow = ["↑","↗","→","↘","↓","↙","←","↖"][posmod(roundi(angle/(PI/4)),8)]
-		var clue = ["나무 냄새","푸른 빛","덜컹이는 소리"][i]
-		if i==VAULT and done.has(SAFE): clue = "별빛 보물방"
-		return "%s   %s   %.1fm    ·    입구 깊이 %dm" % [arrow,clue,diff.length(),1-sites[i].y]
+		var clue = [Loc.t("나무 냄새"),Loc.t("푸른 빛"),Loc.t("덜컹이는 소리")][i]
+		if i==VAULT and done.has(SAFE): clue = Loc.t("별빛 보물방")
+		return Loc.t("%s   %s   %.1fm    ·    입구 깊이 %dm") % [arrow,clue,diff.length(),1-sites[i].y]
 	return ""
 
 func interact():
@@ -150,26 +161,26 @@ func interact():
 	game.menu.show_page(game.menu.SITE)
 
 func clue():
-	return "등불 %d개를 켜고, 종을 %d번 울렸다.\n천장에 그려 둔 별 %d개만이 밤을 알려 준다." % code
+	return Loc.t("등불 %d개를 켜고, 종을 %d번 울렸다.\n천장에 그려 둔 별 %d개만이 밤을 알려 준다.") % code
 
 func panel(m):
 	m.action.hide()
 	m.title.add_theme_color_override("font_color",Color("ffcf76"))
 	match active:
 		DIARY:
-			m.title.text = "광부의 일기"
-			m.balance.text = "마지막 야간 근무   ·   "+location(CABIN)
-			m.info.text = "“"+clue()+"\n금고는 늘 별, 등불, 종 순으로 잠근다.”\n\n오른쪽 금고를 조사하세요.   ·   Q에서 단서 확인"
+			m.title.text = Loc.t("광부의 일기")
+			m.balance.text = Loc.t("마지막 야간 근무   ·   ")+location(CABIN)
+			m.info.text = "“"+clue()+Loc.t("\n금고는 늘 별, 등불, 종 순으로 잠근다.”\n\n오른쪽 금고를 조사하세요.   ·   Q에서 단서 확인")
 		SAFE:
-			m.title.text = "황동 금고"
+			m.title.text = Loc.t("황동 금고")
 			if done.has(SAFE):
-				m.balance.text = "별빛 열쇠 획득   ·   가방 공간을 차지하지 않아요"
-				m.info.text = "접힌 지도에 별 하나가 그려져 있어요.\n"+objective()
+				m.balance.text = Loc.t("별빛 열쇠 획득   ·   가방 공간을 차지하지 않아요")
+				m.info.text = Loc.t("접힌 지도에 별 하나가 그려져 있어요.\n")+objective()
 			elif not done.has(DIARY):
-				m.info.text = "다이얼 아래에 작은 글씨가 새겨져 있어요.\n“잊어버리면 책상 위 일기를 볼 것.”"
+				m.info.text = Loc.t("다이얼 아래에 작은 글씨가 새겨져 있어요.\n“잊어버리면 책상 위 일기를 볼 것.”")
 			else:
 				m.balance.text = clue()
-				m.info.text = "별  →  등불  →  종     ·     숫자를 눌러 돌리세요"
+				m.info.text = Loc.t("별  →  등불  →  종     ·     숫자를 눌러 돌리세요")
 				var row = HBoxContainer.new()
 				m.options.add_child(row)
 				for i in 3:
@@ -177,22 +188,22 @@ func panel(m):
 					b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 					b.add_theme_font_size_override("font_size",26)
 					b.text = dial_label(i)
-				m.action.text = "금고 열기    [E]"
+				m.action.text = Loc.t("금고 열기    [E]")
 				m.action.show()
 		VAULT:
-			m.title.text = "별빛 보물방"
-			m.balance.text = "초대 광부의 탐험 가방"
+			m.title.text = Loc.t("별빛 보물방")
+			m.balance.text = Loc.t("초대 광부의 탐험 가방")
 			if done.has(SAFE):
-				m.info.text = "별빛 열쇠가 자물쇠에 꼭 맞아요.\n가방이 영구적으로 2칸 늘어납니다."
-				m.action.text = "열쇠 사용하기    [E]"
+				m.info.text = Loc.t("별빛 열쇠가 자물쇠에 꼭 맞아요.\n가방이 영구적으로 2칸 늘어납니다.")
+				m.action.text = Loc.t("열쇠 사용하기    [E]")
 				m.action.show()
-			else: m.info.text = "별 모양 열쇠가 필요해요.\n"+objective()
+			else: m.info.text = Loc.t("별 모양 열쇠가 필요해요.\n")+objective()
 		CART:
-			m.title.text = "멈춰 선 광차"
-			m.balance.text = "폐광의 화물표   ·   한 번만 선택할 수 있어요"
-			m.info.text = "운송을 맡기거나 광물을 직접 꺼내세요.\n꺼낸 광물은 바닥에 떨어져요. F로 주워야 합니다."
-			m.choice("운송 맡기기    ·    즉시 480원",claim.bind(false))
-			m.choice("화물 꺼내기    ·    %s 2개 + %s 1개" % [game.LOOT[freight[0]],game.LOOT[freight[2]]],claim.bind(true))
+			m.title.text = Loc.t("멈춰 선 광차")
+			m.balance.text = Loc.t("폐광의 화물표   ·   한 번만 선택할 수 있어요")
+			m.info.text = Loc.t("운송을 맡기거나 광물을 직접 꺼내세요.\n꺼낸 광물은 바닥에 떨어져요. F로 주워야 합니다.")
+			m.choice(Loc.t("운송 맡기기    ·    즉시 480원"),claim.bind(false))
+			m.choice(Loc.t("화물 꺼내기    ·    %s 2개 + %s 1개") % [game.LOOT[freight[0]],game.LOOT[freight[2]]],claim.bind(true))
 
 func dial_label(i):
 	return DIGITS[(i+2)%3]+"    "+str(wheels[i])
@@ -207,7 +218,7 @@ func claim(unload=false):
 		SAFE:
 			if not done.has(DIARY): return
 			if wheels!=[code[2],code[0],code[1]]:
-				game.menu.info.text = "잠겨 있어요.   ·   별, 등불, 종 순서로 다시 맞춰 보세요."
+				game.menu.info.text = Loc.t("잠겨 있어요.   ·   별, 등불, 종 순서로 다시 맞춰 보세요.")
 				return
 			done[SAFE] = true
 			art.safe_lid.hide()
@@ -218,7 +229,7 @@ func claim(unload=false):
 			done[VAULT] = true
 			art.lid.hide()
 			game.menu.dismiss()
-			game.message("별빛 보물방   ·   가방 2칸 확장 완료")
+			game.message(Loc.t("별빛 보물방   ·   가방 2칸 확장 완료"))
 		CART:
 			done[CART] = true
 			art.load_mesh.hide()
@@ -227,7 +238,7 @@ func claim(unload=false):
 					game.deposits.drop(freight[i],rooms[CART].to_global(Vector3((i-1)*0.58,1.1,0.45)))
 			else: game.cash += 480
 			game.menu.dismiss()
-			game.message("화물 하역 완료   ·   F로 광물을 주우세요" if unload else "화물 운송 완료   ·   480원 획득")
+			game.message(Loc.t("화물 하역 완료   ·   F로 광물을 주우세요") if unload else Loc.t("화물 운송 완료   ·   480원 획득"))
 		_: return
 	game.sound.play("sale")
 	game.SaveData.write(game)

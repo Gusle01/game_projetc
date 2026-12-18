@@ -1,7 +1,12 @@
 extends RefCounted
 
+const Loc = preload("res://locales.gd")
+
 const CHANCES = [90,75,60,45,35]
-const SOURCES = ["시작 장비","철물점  ·  220원","철물점  ·  500원","Q  ·  멈춘 시계 의뢰 보상"]
+const _SOURCES = ["시작 장비","철물점  ·  220원","철물점  ·  500원","Q  ·  멈춘 시계 의뢰 보상"]
+static var SOURCES:
+	get: return Loc.group("forge.SOURCES", _SOURCES)
+
 const MATERIALS = [
 	[0,1,2,4,5], [0,2,9,10,11], [2,9,16,34,41], [5,16,34,43,45],
 	[0,9,33,41], [1,10,36,43], [2,14,37,45]
@@ -24,7 +29,7 @@ func restore(data):
 		if data.has(key): set(key,data[key])
 
 func label(i):
-	if i==CHARM: return "행운의 브로치"
+	if i==CHARM: return Loc.t("행운의 브로치")
 	return game.TOOLS[i] if i<4 else game.progress.LABELS[i-4]
 
 func owned(i):
@@ -75,23 +80,23 @@ func withdraw(i):
 	for k in items:
 		game.workshop.cargo.erase(k)
 		game.bag.append(k)
-	result = "지상 창고에서 재료 %d개를 가져왔어요." % items.size()
+	result = Loc.t("지상 창고에서 재료 %d개를 가져왔어요.") % items.size()
 	game.sound.play("find")
 	game.SaveData.write(game)
 
 func reason(i):
-	if not owned(i): return "장비를 먼저 획득하세요"
-	if level(i)>=limit(i): return "완료"
-	if not game.workshop.surface(): return "지상에서 이용할 수 있어요"
+	if not owned(i): return Loc.t("장비를 먼저 획득하세요")
+	if level(i)>=limit(i): return Loc.t("완료")
+	if not game.workshop.surface(): return Loc.t("지상에서 이용할 수 있어요")
 	for k in recipe(i):
-		if game.held.has(k): return "Tab에서 "+game.LOOT[k]+" 보관 해제"
-		if available(k)<recipe(i)[k]: return "재료 부족   ·   보관·제작·납품분 제외"
-	if game.cash<cost(i): return "%d원 부족" % (cost(i)-game.cash)
+		if game.held.has(k): return Loc.t("Tab에서 ")+game.LOOT[k]+Loc.t(" 보관 해제")
+		if available(k)<recipe(i)[k]: return Loc.t("재료 부족   ·   보관·제작·납품분 제외")
+	if game.cash<cost(i): return Loc.t("%d원 부족") % (cost(i)-game.cash)
 	return ""
 
 func source(i):
 	if i in [1,2]:
-		return "철물점  ·  "+game.hud.money(game.social.price(1,game.PRICES.steel if i==1 else game.PRICES.drill))
+		return Loc.t("철물점  ·  ")+game.hud.money(game.social.price(1,game.PRICES.steel if i==1 else game.PRICES.drill))
 	return SOURCES[i]
 
 func bonus():
@@ -117,7 +122,7 @@ func goal():
 	var parts = []
 	var needs = recipe(target)
 	for k in needs: parts.append("%s %d/%d" % [game.LOOT[k],available(k),needs[k]])
-	return "%s   ·   %s   ·   %d원   [K]" % [label(target),"  ".join(parts),cost(target)]
+	return Loc.t("%s   ·   %s   ·   %d원   [K]") % [label(target),"  ".join(parts),cost(target)]
 
 func attempt(i):
 	if not reason(i).is_empty(): return false
@@ -129,7 +134,7 @@ func attempt(i):
 		for n in needs[k]: game.bag.erase(k)
 	if i==CHARM:
 		charm = true
-		result = "브로치 제작 완료   ·   성공률 +10%p"
+		result = Loc.t("브로치 제작 완료   ·   성공률 +10%p")
 	else:
 		if i<4:
 			ranks[i] += change
@@ -137,7 +142,7 @@ func attempt(i):
 			if i==game.equipped and change!=0: game.equip(i)
 		else: game.progress.levels[i-4] += change
 		misses[i] = 0 if change>0 else misses[i]+1
-		result = "%s   ·   %s +%d   /   −%d원" % [["한 단계 하락","단계 유지","강화 성공"][change+1],label(i),level(i),price]
+		result = Loc.t("%s   ·   %s +%d   /   −%d원") % [[Loc.t("한 단계 하락"),Loc.t("단계 유지"),Loc.t("강화 성공")][change+1],label(i),level(i),price]
 	if target==i and level(i)>=limit(i): target = -1
 	game.sound.play(["lower","steady","forged"][change+1])
 	game.SaveData.write(game)

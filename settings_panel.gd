@@ -1,5 +1,7 @@
 extends VBoxContainer
 
+const Loc = preload("res://locales.gd")
+
 var game
 var sliders = {}
 var switches = {}
@@ -7,27 +9,33 @@ var lamp_label
 
 func setup(owner):
 	game = owner
-	add_theme_constant_override("separation",12)
+	for child in get_children():
+		remove_child(child)
+		child.queue_free()
+	sliders.clear()
+	switches.clear()
+	add_child(game.menu.language_buttons())
+	add_theme_constant_override("separation",8)
 	var groups = HBoxContainer.new()
 	groups.add_theme_constant_override("separation",14)
 	add_child(groups)
-	var display = section(groups,"시야와 조작")
-	var audio = section(groups,"소리")
-	slider(display,"fov","시야각",65,95,1)
-	slider(display,"sensitivity","마우스 감도",0.5,2.0,0.05)
-	slider(display,"brightness","헤드랜턴 밝기   [L] 켜기 / 끄기",40,160,5)
-	slider(audio,"music","배경 음악",0,100,5)
-	slider(audio,"effects","효과음과 환경음",0,100,5)
-	slider(audio,"echo","동굴 울림",0,100,5)
+	var display = section(groups,Loc.t("시야와 조작"))
+	var audio = section(groups,Loc.t("소리"))
+	slider(display,"fov",Loc.t("시야각"),65,95,1)
+	slider(display,"sensitivity",Loc.t("마우스 감도"),0.5,2.0,0.05)
+	slider(display,"brightness",Loc.t("헤드랜턴 밝기   [L] 켜기 / 끄기"),40,160,5)
+	slider(audio,"music",Loc.t("배경 음악"),0,100,5)
+	slider(audio,"effects",Loc.t("효과음과 환경음"),0,100,5)
+	slider(audio,"echo",Loc.t("동굴 울림"),0,100,5)
 	var grid = GridContainer.new()
 	grid.columns = 2
 	grid.add_theme_constant_override("h_separation",14)
 	grid.add_theme_constant_override("v_separation",9)
 	add_child(grid)
-	add_switch(grid,"compact","간결한 화면","상태창을 줄이고 기본 조작 안내를 숨겨요.")
-	add_switch(grid,"mute","전체 음소거","음량 설정을 유지한 채 모든 소리를 꺼요.")
-	add_switch(grid,"reduced","효과 줄이기","채굴 동작과 파편, 빛의 변화를 줄여요.")
-	add_switch(grid,"vsync","수직 동기화","화면이 가로로 갈라지는 현상을 줄여요.")
+	add_switch(grid,"compact",Loc.t("간결한 화면"),Loc.t("상태창을 줄이고 기본 조작 안내를 숨겨요."))
+	add_switch(grid,"mute",Loc.t("전체 음소거"),Loc.t("음량 설정을 유지한 채 모든 소리를 꺼요."))
+	add_switch(grid,"reduced",Loc.t("효과 줄이기"),Loc.t("채굴 동작과 파편, 빛의 변화를 줄여요."))
+	add_switch(grid,"vsync",Loc.t("수직 동기화"),Loc.t("화면이 가로로 갈라지는 현상을 줄여요."))
 
 func section(parent,title):
 	var panel = PanelContainer.new()
@@ -111,7 +119,7 @@ func change(value,key):
 	show_value(key,value)
 
 func show_value(key,value):
-	var format = {"brightness":"%d%%","echo":"%d%%","fov":"%d°","sensitivity":"%.2f배","music":"%d%%","effects":"%d%%"}
+	var format = {"brightness":"%d%%","echo":"%d%%","fov":"%d°","sensitivity":Loc.t("%.2f배"),"music":"%d%%","effects":"%d%%"}
 	sliders[key][1].text = format[key] % value
 
 func toggle(on,key):
@@ -127,12 +135,12 @@ func toggle(on,key):
 	refresh()
 
 func refresh():
-	lamp_label.text = game.keys.text("헤드랜턴 밝기   [L] ")+("켜짐" if game.atmosphere.enabled else "꺼짐")
+	lamp_label.text = game.keys.text(Loc.t("헤드랜턴 밝기   [L] "))+(Loc.t("켜짐") if game.atmosphere.enabled else Loc.t("꺼짐"))
 	var data = game.Preferences.capture(game)
 	for key in sliders:
 		sliders[key][0].set_value_no_signal(data[key])
 		show_value(key,data[key])
-	game.menu.info.text = "전체 음소거 중   ·   음소거를 끄면 설정한 음량으로 재생됩니다." if game.sound.muted else "효과음 슬라이더를 놓으면 미리 들을 수 있어요."
+	game.menu.info.text = Loc.t("전체 음소거 중   ·   음소거를 끄면 설정한 음량으로 재생됩니다.") if game.sound.muted else Loc.t("효과음 슬라이더를 놓으면 미리 들을 수 있어요.")
 	for key in switches:
 		var on = data["muted" if key=="mute" else key]
 		switches[key].set_pressed_no_signal(on)

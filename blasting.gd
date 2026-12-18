@@ -1,5 +1,7 @@
 extends Node3D
 
+const Loc = preload("res://locales.gd")
+
 const PRICE = 180
 const RADIUS = 3.2
 const RANGE = 7.0
@@ -23,7 +25,7 @@ func buy():
 	stock += 1
 	game.sound.play("sale")
 	game.menu.refresh()
-	game.menu.info.text = game.keys.text("폭약 %d개 보유   ·   지하에서 X로 범위 확인" % stock)
+	game.menu.info.text = game.keys.text(Loc.t("폭약 %d개 보유   ·   지하에서 X로 범위 확인") % stock)
 	game.SaveData.write(game)
 
 func toggle():
@@ -31,10 +33,10 @@ func toggle():
 		cancel()
 		return
 	if stock<=0:
-		game.message("폭약이 없어요   ·   철물점에서 구입하세요")
+		game.message(Loc.t("폭약이 없어요   ·   철물점에서 구입하세요"))
 		return
 	if game.lodge.inside or game.player.position.y>=0:
-		game.message("폭약은 지하에서만 사용할 수 있어요")
+		game.message(Loc.t("폭약은 지하에서만 사용할 수 있어요"))
 		return
 	armed = true
 	game.block_mouse = game.keys.down(game.keys.DIG)
@@ -73,14 +75,14 @@ func tick():
 	var hit = trace(RANGE)
 	var point = Vector3.ZERO
 	status = ""
-	if not hit: status = "7m 안의 지형을 조준하세요"
+	if not hit: status = Loc.t("7m 안의 지형을 조준하세요")
 	else:
 		point = hit.position-hit.normal*0.35
 		var cell = Vector3i(point.round())
-		if point.y> -3.5 or game.player.position.y>=0: status = "지하 4m 아래를 조준하세요"
-		elif abs(cell.x)>6 or abs(cell.z)>6 or cell.y< -game.terrain.LIMIT: status = "채굴 구역 밖이에요"
-		elif game.sites.indoors() or game.terrain.protected_cells.has(cell): status = "보호 구역이에요"
-		elif game.cooldown>0 or game.release_to_dig or game.block_mouse: status = "잠시 기다려 주세요"
+		if point.y> -3.5 or game.player.position.y>=0: status = Loc.t("지하 4m 아래를 조준하세요")
+		elif abs(cell.x)>6 or abs(cell.z)>6 or cell.y< -game.terrain.LIMIT: status = Loc.t("채굴 구역 밖이에요")
+		elif game.sites.indoors() or game.terrain.protected_cells.has(cell): status = Loc.t("보호 구역이에요")
+		elif game.cooldown>0 or game.release_to_dig or game.block_mouse: status = Loc.t("잠시 기다려 주세요")
 	ready_to_fire = status.is_empty()
 	game.terrain.mat.set_shader_parameter("aim",point)
 	game.terrain.mat.set_shader_parameter("blast_radius",RADIUS if ready_to_fire else 0.0)
@@ -92,7 +94,7 @@ func detonate(point,normal,removed):
 	stock -= 1
 	cancel()
 	game.sound.play("blast")
-	game.message("발파 완료   ·   %d칸 채굴   ·   남은 폭약 %d개" % [removed.size(),stock])
+	game.message(Loc.t("발파 완료   ·   %d칸 채굴   ·   남은 폭약 %d개") % [removed.size(),stock])
 	for body in game.deposits.loose.values():
 		var offset = body.position-point
 		if offset.length()>RADIUS: continue

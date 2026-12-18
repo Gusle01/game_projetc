@@ -4,6 +4,21 @@ Steam 출시를 목표로 하는 1인칭 채굴 탐험 게임. 지하 500m까지
 
 ![안전모를 쓴 토리와 시작 화면](docs/screenshots/title.png)
 
+## v0.28 언어와 조작 안내
+
+시작 화면 오른쪽 위나 게임 중 **Esc → 환경 설정**에서 **한국어 · English · 日本語**를 선택하세요. 즉시 적용되고 다음 실행에도 유지됩니다. 직접 작성한 표지판 메모는 그대로 남습니다.
+
+- **English** — Choose English on the title screen or in Settings (Esc). Press F1 to see your current controls.
+- **日本語** — タイトル画面の右上か設定（Esc）で日本語を選べます。F1で現在のキー配置を確認できます。
+
+| English | 日本語 |
+| --- | --- |
+| ![English title](docs/screenshots/v028-en.png) | ![金物店と会話](docs/screenshots/v028-ja.png) |
+
+**F1**을 누르면 현재 조작키를 세 그룹으로 볼 수 있습니다. 아래 예시는 줍기를 O, 빵 먹기를 F7로 바꾼 화면입니다. 기본 키는 F와 B입니다. 광물이 너무 멀면 조준선 아래에 거리가 표시되고, 가방이 꽉 차면 가방 정리 키가 표시됩니다.
+
+![변경한 키를 노란색으로 표시하는 조작법](docs/screenshots/v028-help.png)
+
 ## v0.28 지하 지도와 광산 건설
 
 [목재 구매, 횃불 설치와 야영지 지도 시연 · 약 19초](docs/screenshots/mine-v028.mp4)

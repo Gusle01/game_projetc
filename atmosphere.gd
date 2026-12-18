@@ -1,5 +1,7 @@
 extends Node3D
 
+const Loc = preload("res://locales.gd")
+
 const HAZE = ["263454","213659","522e26","123b36","524037","242452","512734","0c3754","551a22","332950"]
 var game
 var beam = SpotLight3D.new()
@@ -75,8 +77,8 @@ func toggle():
 	enabled = not enabled
 	update(0.0)
 	game.sound.play("lamp_on" if enabled else "lamp_off")
-	game.message(("헤드랜턴 켜짐   ·   밝기 %d%%" % brightness if blend>0 else "헤드랜턴 켜짐   ·   지하에서 자동 점등") if enabled else "헤드랜턴 꺼짐   ·   L로 켜기")
-	if not game.Preferences.save_local(game): game.message("헤드랜턴 설정을 저장하지 못했어요")
+	game.message((Loc.t("헤드랜턴 켜짐   ·   밝기 %d%%") % brightness if blend>0 else Loc.t("헤드랜턴 켜짐   ·   지하에서 자동 점등")) if enabled else Loc.t("헤드랜턴 꺼짐   ·   L로 켜기"))
+	if not game.Preferences.save_local(game): game.message(Loc.t("헤드랜턴 설정을 저장하지 못했어요"))
 
 func layer(depth):
 	for i in 9:

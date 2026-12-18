@@ -1,7 +1,12 @@
 extends Node3D
 
+const Loc = preload("res://locales.gd")
+
 const FLOORS = [-25,-41,-71,-125,-183,-225,-275,-335,-401,-471]
-const NAMES = ["비취 동굴","멈춘 시계의 방","잊힌 폐광","빛나는 지하 정글","거인의 화석 지대","울림 수정 동굴","지열 발전소","달빛 지하 호수","붉은 용암 협곡","별의 고대 유적"]
+const _NAMES = ["비취 동굴","멈춘 시계의 방","잊힌 폐광","빛나는 지하 정글","거인의 화석 지대","울림 수정 동굴","지열 발전소","달빛 지하 호수","붉은 용암 협곡","별의 고대 유적"]
+static var NAMES:
+	get: return Loc.group("expedition.NAMES", _NAMES)
+
 const HUES = ["42ffdc","d68fff","ffa550","52ffc1","ffce96","57eeff","ff753a","67edff","ff8852","fada70"]
 var abyss = preload("res://abyss.gd").new()
 var deep = preload("res://deep_chambers.gd").new()
@@ -142,12 +147,12 @@ func enter(i):
 	rng.seed = game.deposits.world_seed ^ (i+731)
 	var event = rng.randi_range(0,2)
 	visited[i] = event
-	var reward = ["온기 덕분에 체력이 회복됐어요","잊힌 도시락 · 빵 2개","광부의 주머니 · 150원"][event]
+	var reward = [Loc.t("온기 덕분에 체력이 회복됐어요"),Loc.t("잊힌 도시락 · 빵 2개"),Loc.t("광부의 주머니 · 150원")][event]
 	match event:
 		0: game.stamina = game.maximum
 		1: game.bread += 2
 		2: game.cash += 150
-	game.message("%s 발견!   %s" % [NAMES[i],reward])
+	game.message(Loc.t("%s 발견!   %s") % [NAMES[i],reward])
 	game.sound.play("find")
 	game.SaveData.write(game)
 
@@ -158,7 +163,7 @@ func unlock():
 		game.menu.show_page(game.menu.DEEP)
 		return
 	if game.bag.size()>=game.capacity:
-		game.message("가방이 가득 찼어요 · Tab에서 물건을 비우거나 지상에서 판매하세요")
+		game.message(Loc.t("가방이 가득 찼어요 · Tab에서 물건을 비우거나 지상에서 판매하세요"))
 		return
 	opened[i] = true
 	var kind = game.Catalog.CHESTS[i]
@@ -168,7 +173,7 @@ func unlock():
 	chests[i].get_node("Lock").hide()
 	if game.tool.reduced: chests[i].rotation.x = -1.9
 	else: chests[i].create_tween().tween_property(chests[i],"rotation:x",-1.9,0.35)
-	game.message("%s 획득!   %s" % [game.LOOT[kind],["‘시계는 3시에 멈췄다.’","‘세 시에 문이 열린다.’","다음 목적지 · 126m 정글","다음 목적지 · 184m 화석 지대","다음 목적지 · 226m 수정 동굴","다음 목적지 · 276m 발전소","다음 목적지 · 336m 지하 호수","강화 성공률 +5%p   ·   다음은 402m","강화 하락 방지   ·   다음은 472m","강화 성공률 +5%p   ·   최종 목표 500m"][i]])
+	game.message(Loc.t("%s 획득!   %s") % [game.LOOT[kind],[Loc.t("‘시계는 3시에 멈췄다.’"),Loc.t("‘세 시에 문이 열린다.’"),Loc.t("다음 목적지 · 126m 정글"),Loc.t("다음 목적지 · 184m 화석 지대"),Loc.t("다음 목적지 · 226m 수정 동굴"),Loc.t("다음 목적지 · 276m 발전소"),Loc.t("다음 목적지 · 336m 지하 호수"),Loc.t("강화 성공률 +5%p   ·   다음은 402m"),Loc.t("강화 하락 방지   ·   다음은 472m"),Loc.t("강화 성공률 +5%p   ·   최종 목표 500m")][i]])
 	game.SaveData.write(game)
 
 func at_clock():
@@ -177,15 +182,15 @@ func at_clock():
 func solve(hour, minute):
 	if not at_clock() or game.solved: return
 	if not game.discovered.has(6) or not game.discovered.has(7):
-		game.message("26m 비취 동굴에서 황동 열쇠를 찾아보세요")
+		game.message(Loc.t("26m 비취 동굴에서 황동 열쇠를 찾아보세요"))
 		return
 	if hour!=3 or minute!=0:
-		game.message("톱니가 헛돕니다. Q 의뢰에서 단서를 확인하세요.")
+		game.message(Loc.t("톱니가 헛돕니다. Q 의뢰에서 단서를 확인하세요."))
 		return
 	game.solved = true
 	light_at(chests[1].global_position+Vector3.UP,"ffd051",4)
 	game.sound.play("sale")
-	game.message("시계가 움직입니다! 연구소에서 보상을 받으세요.")
+	game.message(Loc.t("시계가 움직입니다! 연구소에서 보상을 받으세요."))
 	game.SaveData.write(game)
 
 

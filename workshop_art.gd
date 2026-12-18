@@ -1,5 +1,7 @@
 extends Node3D
 
+const Loc = preload("res://locales.gd")
+
 var workshop
 var game
 var crane = Node3D.new()
@@ -26,7 +28,7 @@ func build(owner):
 		block(crane,Vector3(side*1.32,0.4,0),Vector3(0.46,0.8,0.59),"f5b044")
 		block(crane,Vector3(side*0.98,2.79,0),Vector3(0.18,1.22,0.21),"45a9a0").rotation.z = side*0.8
 	block(crane,Vector3(0,3.36,0),Vector3(3.36,0.5,0.64),"164052")
-	game.lodge.placard(crane,"광물 운송소",Vector3(0,3.36,0.34),0.006)
+	game.lodge.placard(crane,Loc.t("광물 운송소"),Vector3(0,3.36,0.34),0.006)
 	for j in 3:
 		var c = Node3D.new()
 		crane.add_child(c)

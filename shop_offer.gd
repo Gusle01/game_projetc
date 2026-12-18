@@ -1,5 +1,7 @@
 extends Control
 
+const Loc = preload("res://locales.gd")
+
 # Keep the whole row clickable, including the price and availability text.
 var title = ""
 var detail = ""
@@ -25,9 +27,9 @@ func attach(button,g,label,description,cost,id=-1,shortcut=false,blocked=""):
 	if not blocked.is_empty():
 		status = blocked
 	elif shortfall:
-		status = g.hud.money(cost-g.cash)+" 부족"
+		status = g.hud.money(cost-g.cash)+Loc.t(" 부족")
 	elif cost>0:
-		status = "구매 후 "+g.hud.money(g.cash-cost)
+		status = Loc.t("구매 후 ")+g.hud.money(g.cash-cost)
 	button.text = ""
 	button.disabled = shortfall or not blocked.is_empty()
 	button.custom_minimum_size.y = 72

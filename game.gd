@@ -1,11 +1,17 @@
 extends Node3D
 
+const Loc = preload("res://locales.gd")
+
 const SPAWN = Vector3(0,0.55,4)
 const PRICES = {"steel":220,"drill":500,"bag":400,"bread":50,"stamina":250,"lift":300,"express":600}
-const SHOPS = ["매입소", "철물점", "빵집", "연구소", "승강기"]
+const _SHOPS = ["매입소", "철물점", "빵집", "연구소", "승강기"]
+static var SHOPS:
+	get: return Loc.group("game.SHOPS", _SHOPS)
+
 const COLORS = ["e78735","347482","cc5255","7563aa","39445a"]
 const Catalog = preload("res://catalog.gd")
-const LOOT = Catalog.NAMES
+var LOOT:
+	get: return Catalog.NAMES
 const VALUES = Catalog.VALUES
 var engraving = preload("res://engraving.gd").new()
 var forge = preload("res://forge.gd").new()
@@ -41,7 +47,10 @@ var cash = 0
 var stamina = 100.0
 var maximum = 100
 var bread = 0
-const TOOLS = ["나무 삽","강철 삽","전동 드릴","태양 드릴"]
+const _TOOLS = ["나무 삽","강철 삽","전동 드릴","태양 드릴"]
+static var TOOLS:
+	get: return Loc.group("game.TOOLS", _TOOLS)
+
 const RADII = [1.17,1.35,1.65,1.94]
 const DELAYS = [0.49,0.36,0.24,0.18]
 const COSTS = [5,3,5,4]
@@ -145,7 +154,7 @@ func yard():
 		for j in range(-4,5):
 			box(self,p+Vector3(j*0.41,2.45,1.6),Vector3(0.41,0.25,1),COLORS[i] if j%2==0 else "fff2c4").rotate_x(0.21)
 		var signboard = Label3D.new()
-		signboard.text = SHOPS[i]
+		Loc.sign_text(signboard,_SHOPS[i])
 		signboard.font_size = 75
 		signboard.pixel_size = 0.0055
 		signboard.outline_size = 18
@@ -186,6 +195,7 @@ func label(node, pos, size):
 	node.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 func _ready():
+	Loc.select(Preferences.language(self))
 	# Menu input and portraits stay responsive while SceneTree pauses physics.
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	deposits.process_mode = Node.PROCESS_MODE_PAUSABLE
@@ -302,9 +312,9 @@ func eat():
 	if bread > 0 and stamina < maximum:
 		bread -= 1
 		stamina = min(maximum,stamina+60)
-		message("빵을 먹었습니다")
+		message(Loc.t("빵을 먹었습니다"))
 		SaveData.write(self)
-	else: message("빵이 없거나 이미 체력이 가득 찼어요")
+	else: message(Loc.t("빵이 없거나 이미 체력이 가득 찼어요"))
 
 func message(s):
 	notice.text = keys.text(s)
@@ -442,11 +452,11 @@ func _input(event):
 			KEY_B: eat()
 			KEY_M: atlas.open()
 			KEY_F6:
-				message("소리 켜짐" if sound.toggle() else "소리 꺼짐")
-				if not Preferences.save_local(self): message("소리 설정을 저장하지 못했어요")
+				message(Loc.t("소리 켜짐") if sound.toggle() else Loc.t("소리 꺼짐"))
+				if not Preferences.save_local(self): message(Loc.t("소리 설정을 저장하지 못했어요"))
 			KEY_F5:
 				if not save_path.is_empty():
-					message("탐험 저장 완료")
+					message(Loc.t("탐험 저장 완료"))
 					SaveData.write(self)
 
 func nearby():
@@ -461,8 +471,8 @@ func nearby():
 
 func sale_offer():
 	var amount = total()
-	if amount==0: return "판매할 물건이 없습니다"
-	return ("보관분 제외 판매" if reserved_count()>0 else "전부 판매")+"  +%d원" % amount
+	if amount==0: return Loc.t("판매할 물건이 없습니다")
+	return (Loc.t("보관분 제외 판매") if reserved_count()>0 else Loc.t("전부 판매"))+Loc.t("  +%d원") % amount
 
 func reserve_limit(kind):
 	return capacity if held.has(kind) else lodge.required(kind)+orders.required(kind)+forge.required(kind)
@@ -491,14 +501,14 @@ func total(kept=null):
 
 func pay(price):
 	if cash < price:
-		message("%d원이 더 필요해요" % (price-cash))
+		message(Loc.t("%d원이 더 필요해요") % (price-cash))
 		return false
 	cash -= price
 	return true
 
 func equip(index):
 	if not [true,steel,drill,rewarded][index]:
-		message("아직 잠긴 장비입니다 · 철물점 또는 Q 의뢰 확인")
+		message(Loc.t("아직 잠긴 장비입니다 · 철물점 또는 Q 의뢰 확인"))
 		return
 	blasting.cancel()
 	equipped = index
@@ -511,7 +521,7 @@ func buy_steel():
 		steel = true
 		equip(1)
 		sound.play("sale")
-		message("강철 삽 장착 · 체력 소모가 3으로 줄었어요")
+		message(Loc.t("강철 삽 장착 · 체력 소모가 3으로 줄었어요"))
 		SaveData.write(self)
 
 func claim():
@@ -519,7 +529,7 @@ func claim():
 	rewarded = true
 	equip(3)
 	sound.play("sale")
-	message("의뢰 완료 · 태양 드릴을 받았습니다")
+	message(Loc.t("의뢰 완료 · 태양 드릴을 받았습니다"))
 	SaveData.write(self)
 
 func trade(i):
@@ -529,39 +539,39 @@ func trade(i):
 			var kept = []
 			var amount = total(kept)
 			if amount==0:
-				message("판매할 물건이 없습니다")
+				message(Loc.t("판매할 물건이 없습니다"))
 				return
 			guide.sold = true
 			cash += amount
 			bag = kept
-			message("판매 완료   +%d원" % amount + ("   ·   %d개 보관" % kept.size() if not kept.is_empty() else ""))
+			message(Loc.t("판매 완료   +%d원") % amount + (Loc.t("   ·   %d개 보관") % kept.size() if not kept.is_empty() else ""))
 		1:
 			if drill and capacity<20 and pay(social.price(1,PRICES.bag)):
 				capacity += 10
-				message("가방을 %d칸으로 늘렸어요" % capacity)
+				message(Loc.t("가방을 %d칸으로 늘렸어요") % capacity)
 			elif not drill and pay(social.price(1,PRICES.drill)):
 				drill = true
 				equip(2)
-				message("전동 드릴 장착!  더 넓고 빠르게 채굴합니다")
+				message(Loc.t("전동 드릴 장착!  더 넓고 빠르게 채굴합니다"))
 		2:
 			if pay(social.price(2,PRICES.bread)):
 				bread += 2 if lodge.expanded.has(2) else 1
-				message("빵을 샀어요   ·   B로 먹기")
+				message(Loc.t("빵을 샀어요   ·   B로 먹기"))
 		3:
 			if pay(social.price(3,PRICES.stamina)):
 				var amount = 30 if lodge.expanded.has(3) else 20
 				maximum += amount
 				stamina += amount
-				message("최대 체력 +%d" % amount)
+				message(Loc.t("최대 체력 +%d") % amount)
 		4:
 			if not lift:
 				if pay(social.price(4,PRICES.lift)):
 					lift = true
-					message("승강기 개통!   E로 다시 탑승")
+					message(Loc.t("승강기 개통!   E로 다시 탑승"))
 			elif checkpoint != null:
 				player.position = checkpoint
 				player.velocity = Vector3.ZERO
-			else: message("귀환석이나 승강기로 돌아오면 위치가 기록됩니다")
+			else: message(Loc.t("귀환석이나 승강기로 돌아오면 위치가 기록됩니다"))
 
 	if cash != before: sound.play("sale")
 	SaveData.write(self)
@@ -570,13 +580,13 @@ func express_lift():
 	if not express:
 		if pay(social.price(4,PRICES.express)):
 			express = true
-			message("급행 개통 · 가장 깊은 귀환 지점을 기억합니다")
+			message(Loc.t("급행 개통 · 가장 깊은 귀환 지점을 기억합니다"))
 			sound.play("sale")
 	elif deepest != null:
 		player.position = deepest
 		player.velocity = Vector3.ZERO
 	else:
-		message("지하에서 먼저 귀환해 주세요")
+		message(Loc.t("지하에서 먼저 귀환해 주세요"))
 	SaveData.write(self)
 
 func master_strike(hit,normal):
@@ -610,14 +620,14 @@ func discover(kind,standard="find"):
 func pickup():
 	pickup_hint()
 	if pickup_target!=null and not pickup_in_reach:
-		message("조금 더 가까이 다가가세요")
+		message(Loc.t("조금 더 가까이 다가가세요"))
 		return
 	var key = pickup_target if pickup_target!=null else nearest_item()
 	if key==null:
-		message("가까이에 주울 물건이 없어요")
+		message(Loc.t("가까이에 주울 물건이 없어요"))
 		return
 	if bag.size()>=capacity:
-		message("가방이 가득 찼어요   ·   Tab 가방   /   R 귀환석")
+		message(Loc.t("가방이 가득 찼어요   ·   Tab 가방   /   R 귀환석"))
 		return
 	var kind = deposits.take(key)
 	if key is Vector3i: trail.record(kind)
@@ -629,7 +639,7 @@ func pickup():
 	pickup_target = null
 	if bag.size()==capacity and workshop.automatic: workshop.send()
 	if bag.size()==capacity and timer<=0:
-		message("가방이 가득 찼어요   ·   Tab 가방   /   R 귀환석")
+		message(Loc.t("가방이 가득 찼어요   ·   Tab 가방   /   R 귀환석"))
 
 func pickup_hint():
 	var reach = pickup_range()
@@ -642,7 +652,7 @@ func dig_interval(depth):
 func dig(hit,normal=Vector3.UP,blast=false):
 	if blast and (not blasting.armed or blasting.stock<=0): return
 	if terrain.protected_cells.has(Vector3i(hit.round())) and sites.indoors():
-		message("방 바닥은 튼튼해요   ·   입구로 나가 옆에서 더 내려가세요")
+		message(Loc.t("방 바닥은 튼튼해요   ·   입구로 나가 옆에서 더 내려가세요"))
 		return
 	var radius = blasting.RADIUS if blast else RADII[equipped]+0.15*progress.levels[2]+workshop.radius_bonus()
 	var burst = not blast and engraving.proc(engraving.BURST)
@@ -650,7 +660,7 @@ func dig(hit,normal=Vector3.UP,blast=false):
 	var fallen = []
 	var removed = terrain.excavate(hit,radius,fallen)
 	if removed.is_empty():
-		message("500m 도달!  V 승강기 확인" if hit.y<=-terrain.LIMIT else "채굴 구역 끝입니다")
+		message(Loc.t("500m 도달!  V 승강기 확인") if hit.y<=-terrain.LIMIT else Loc.t("채굴 구역 끝입니다"))
 		return
 	risk.chain(removed,fallen)
 	var ore = deposits.reveal(removed,not tool.reduced and not blast)
@@ -675,12 +685,12 @@ func dig(hit,normal=Vector3.UP,blast=false):
 		tool.resistance = mining.hardness(layer,ore>=0)
 		sound.impact(equipped,hit.y,ore>=0,layer)
 		mining.burst(hit,normal,layer,terrain.strata(hit.y,normal.y),equipped,ore,tool.reduced)
-	if bag.size()>=capacity and not (timer>0 and (notice.text.begins_with("타임캡슐") or notice.text.begins_with("탐험 사건") or notice.text.begins_with("비밀 상자"))):
-		message("가방이 가득 찼어요   ·   남은 광물은 다시 주울 수 있어요")
+	if bag.size()>=capacity and not (timer>0 and (notice.text.begins_with(Loc.t("타임캡슐")) or notice.text.begins_with(Loc.t("탐험 사건")) or notice.text.begins_with(Loc.t("비밀 상자")))):
+		message(Loc.t("가방이 가득 찼어요   ·   남은 광물은 다시 주울 수 있어요"))
 	if hit.y <= -8 and not relic:
 		relic = true
 		cash += 300
-		message("타임캡슐 발견!   ‘26m 아래 초록빛을 찾아.’   ·   300원 획득")
+		message(Loc.t("타임캡슐 발견!   ‘26m 아래 초록빛을 찾아.’   ·   300원 획득"))
 
 	lodge.dig_pose(hit)
 	lodge.uncover(removed)
@@ -704,7 +714,7 @@ func home(show_report=false):
 	camera.rotation.x = -0.12
 	stamina = maximum
 	recall = 0
-	message("무료 회복 완료   ·   E로 매입소에서 판매하세요")
+	message(Loc.t("무료 회복 완료   ·   E로 매입소에서 판매하세요"))
 	SaveData.write(self)
 	if show_report and completed: menu.show_page(menu.REPORT)
 
@@ -746,7 +756,7 @@ func _physics_process(dt):
 	if DisplayServer.get_name() != "headless" and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		pickup_target = null
 		hud.queue_redraw()
-		hint.text = "클릭하여 계속하기"
+		hint.text = Loc.t("클릭하여 계속하기")
 		return
 	var dir = Vector3(int(keys.down(KEY_D))-int(keys.down(KEY_A)),0,int(keys.down(KEY_S))-int(keys.down(KEY_W)))
 	var vel = player.basis*dir.normalized()*5*(1+progress.levels[4]*0.08)
@@ -798,32 +808,32 @@ func _physics_process(dt):
 	var site = sites.nearby()
 	# Use the same priority as E so the prompt always describes the selected action.
 	if player.position.distance_to(lodge.DOOR)<2.4:
-		hud.interaction = "내 집  ·  박물관과 제작대"
+		hud.interaction = Loc.t("내 집  ·  박물관과 제작대")
 	elif building.selecting>=0:
-		hint.text = building.NAMES[building.selecting]+("   ·   좌클릭 설치" if building.ready_to_place else "   ·   설치 불가")+"   /   우클릭 취소"
+		hint.text = building.NAMES[building.selecting]+(Loc.t("   ·   좌클릭 설치") if building.ready_to_place else Loc.t("   ·   설치 불가"))+Loc.t("   /   우클릭 취소")
 	elif building.target!=null:
 		hud.interaction = building.prompt()
 	elif risk.active>=0:
 		hud.interaction = risk.prompt()
 		if hud.interaction.is_empty(): hint.text = risk.hint()
 	elif trail.nearby()>=0:
-		hud.interaction = "숨겨진 보물 상자 열기"
+		hud.interaction = Loc.t("숨겨진 보물 상자 열기")
 	elif site>=0:
 		hud.interaction = sites.prompt(site)
 	elif resident>=0:
-		hud.interaction = guide.NAMES[resident]+"와 대화하기"
+		hud.interaction = guide.NAMES[resident]+Loc.t("와 대화하기")
 	elif expedition.nearby()>=0:
-		hud.interaction = expedition.deep.prompt(room) if room in [5,6] else "보물상자 열기"
+		hud.interaction = expedition.deep.prompt(room) if room in [5,6] else Loc.t("보물상자 열기")
 	elif expedition.at_clock():
-		hud.interaction = "멈춘 시계 조사하기"
+		hud.interaction = Loc.t("멈춘 시계 조사하기")
 	elif town.nearby():
-		hud.interaction = "마을 관리   ·   생산과 정산"
+		hud.interaction = Loc.t("마을 관리   ·   생산과 정산")
 	elif workshop.at_crane():
-		hud.interaction = "광물 운송소   ·   창고 관리"
+		hud.interaction = Loc.t("광물 운송소   ·   창고 관리")
 	elif i>=0:
-		hud.interaction = menu.PEOPLE[i]+"와 대화하기   ·   "+SHOPS[i]
+		hud.interaction = menu.PEOPLE[i]+Loc.t("와 대화하기   ·   ")+SHOPS[i]
 	elif room>=0:
-		hint.text = expedition.NAMES[room] + ("   ·   상자 개봉 완료   /   J 도감" if expedition.opened.has(room) else "   ·   금빛 상자를 찾으세요")
+		hint.text = expedition.NAMES[room] + (Loc.t("   ·   상자 개봉 완료   /   J 도감") if expedition.opened.has(room) else Loc.t("   ·   금빛 상자를 찾으세요"))
 	else:
 		hint.text = travel.hint()
 		if hint.text.is_empty(): hint.text = risk.hint()
@@ -833,5 +843,5 @@ func _physics_process(dt):
 	if building.selecting<0 and travel.climbing>=0 and hud.interaction.is_empty(): hint.text = travel.hint()
 	if release_to_dig or recall>0:
 		hud.interaction = ""
-		hint.text = "귀환석 사용 중   %d%%   ·   움직이면 취소" % (recall*20) if recall>0 else "동굴 발견   ·   채굴을 계속하려면 채굴 키를 놓고 다시 누르세요"
+		hint.text = Loc.t("귀환석 사용 중   %d%%   ·   움직이면 취소") % (recall*20) if recall>0 else Loc.t("동굴 발견   ·   채굴을 계속하려면 채굴 키를 놓고 다시 누르세요")
 	hint.text = keys.text(hint.text)

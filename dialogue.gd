@@ -1,5 +1,7 @@
 extends Control
 
+const Loc = preload("res://locales.gd")
+
 # The speaker and their words stay separate from prices, inventory and quest actions.
 var speaker = Label.new()
 var speech = Label.new()
@@ -69,10 +71,10 @@ func present(id,who,words):
 	show()
 	speaker.text = who
 	more.visible = id<5
-	more.text = "다른 이야기 듣기"
+	more.text = Loc.t("다른 이야기 듣기")
 	bond.visible = game.menu.shop>=0 and id<5
 	if bond.visible:
-		bond.text = game.keys.text("선물과 부탁  [N]    ·    %s  %d") % [game.social.RANKS[game.social.rank(id)],game.social.points[id]]
+		bond.text = game.keys.text(Loc.t("선물과 부탁  [N]    ·    %s  %d")) % [game.social.RANKS[game.social.rank(id)],game.social.points[id]]
 	custom_minimum_size.y = 510 if bond.visible else (458 if more.visible else 395)
 	if current!=id:
 		current = id
@@ -90,6 +92,7 @@ func say(words):
 	actor.speak(0 if actor.quiet else minf(2.8,words.length()*0.06))
 
 func format_line(words):
+	if Loc.language!="ko": return words
 	# Keep Korean particles attached to the word before them.
 	var lines = PackedStringArray()
 	var line = ""

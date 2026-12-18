@@ -1,5 +1,7 @@
 extends Node3D
 
+const Loc = preload("res://locales.gd")
+
 const TONES = ["signal0","signal1","signal2"]
 const HUES = ["6cefff","d596ff","ffcf6e"]
 var game
@@ -104,46 +106,46 @@ func _process(dt):
 		rotor.rotation.z += dt*(1.4 if solved.has(6) else 0.12)
 
 func prompt(i):
-	if solved.has(i): return "보물상자 열기"
-	return "수정 공명 맞추기" if i==5 else "발전소 압력 조절"
+	if solved.has(i): return Loc.t("보물상자 열기")
+	return Loc.t("수정 공명 맞추기") if i==5 else Loc.t("발전소 압력 조절")
 
 func goal(i):
-	if solved.has(i): return "잠금 해제   ·   E로 상자를 여세요"
-	return "금빛 상자에 다가가 E   ·   "+prompt(i)
+	if solved.has(i): return Loc.t("잠금 해제   ·   E로 상자를 여세요")
+	return Loc.t("금빛 상자에 다가가 E   ·   ")+prompt(i)
 
 func panel(m):
 	var i = game.expedition.nearby()
 	if i not in [5,6]: return
 	replay_id += 1
 	if i==5:
-		m.title.text = "별의 메아리"
-		m.balance.text = "빛나는 순서를 기억하고 수정을 눌러 보세요"
+		m.title.text = Loc.t("별의 메아리")
+		m.balance.text = Loc.t("빛나는 순서를 기억하고 수정을 눌러 보세요")
 		var strip = HBoxContainer.new()
 		strip.alignment = BoxContainer.ALIGNMENT_CENTER
 		strip.add_theme_constant_override("separation",14)
 		m.options.add_child(strip)
 		for j in 3:
-			var b = m.choice(["1   낮은 음","2   가운데 음","3   높은 음"][j],note.bind(j),strip)
+			var b = m.choice([Loc.t("1   낮은 음"),Loc.t("2   가운데 음"),Loc.t("3   높은 음")][j],note.bind(j),strip)
 			b.custom_minimum_size = Vector2(157,78)
 			b.add_theme_color_override("font_color",Color(HUES[j]))
-		m.choice("[R]   다시 보고 듣기",replay)
+		m.choice(Loc.t("[R]   다시 보고 듣기"),replay)
 		if step==0: replay()
 		else: show_steps()
 	else:
-		m.title.text = "지열 발전소 재가동"
-		m.balance.text = "두 밸브로 압력을 13에 맞추세요   ·   범위 0–20"
+		m.title.text = Loc.t("지열 발전소 재가동")
+		m.balance.text = Loc.t("두 밸브로 압력을 13에 맞추세요   ·   범위 0–20")
 		var gauge = preload("res://pressure.gd").new()
 		gauge.custom_minimum_size = Vector2(520,120)
 		gauge.value = pressure
 		m.options.add_child(gauge)
-		m.info.text = "현재 압력   %d     /     목표   13" % pressure
+		m.info.text = Loc.t("현재 압력   %d     /     목표   13") % pressure
 		var valves = HBoxContainer.new()
 		m.options.add_child(valves)
 		for amount in [7,-4]:
-			var b = m.choice("[1]   증기 공급   +7" if amount>0 else "[2]   증기 배출   −4",adjust.bind(amount),valves)
+			var b = m.choice(Loc.t("[1]   증기 공급   +7") if amount>0 else Loc.t("[2]   증기 배출   −4"),adjust.bind(amount),valves)
 			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			b.disabled = pressure+amount not in range(21)
-		m.choice("[R]   초기 압력으로 되돌리기",adjust.bind(0))
+		m.choice(Loc.t("[R]   초기 압력으로 되돌리기"),adjust.bind(0))
 
 func shortcut(key):
 	var room = game.expedition.nearby()
@@ -165,14 +167,14 @@ func replay():
 	var id = replay_id
 	var buttons = m.options.get_child(0).get_children()
 	for b in buttons: b.disabled = true
-	m.info.text = "공명 신호를 준비하고 있어요"
+	m.info.text = Loc.t("공명 신호를 준비하고 있어요")
 	await get_tree().create_timer(0.35).timeout
 	for n in sequence:
 		if not playing(id): return
 		var b = buttons[n]
 		b.add_theme_stylebox_override("disabled",m.style(HUES[n]))
 		b.add_theme_color_override("font_disabled_color",Color("112e37"))
-		m.info.text = "공명 신호    %d" % (n+1)
+		m.info.text = Loc.t("공명 신호    %d") % (n+1)
 		game.sound.play(TONES[n])
 		await get_tree().create_timer(0.6).timeout
 		if not playing(id): return
@@ -189,14 +191,14 @@ func playing(id):
 func show_steps():
 	var parts = []
 	for j in sequence.size(): parts.append(str(sequence[j]+1) if j<step else "○")
-	game.menu.info.text = "입력 순서      "+"     ".join(parts)
+	game.menu.info.text = Loc.t("입력 순서      ")+"     ".join(parts)
 
 func note(n):
 	if game.expedition.nearby()!=5 or solved.has(5): return
 	game.sound.play(TONES[n])
 	if n!=sequence[step]:
 		step = 0
-		game.menu.info.text = "다른 음이에요. 첫 번째 음부터 다시 눌러 보세요."
+		game.menu.info.text = Loc.t("다른 음이에요. 첫 번째 음부터 다시 눌러 보세요.")
 		return
 	step += 1
 	if step==sequence.size(): finish(5)
@@ -214,5 +216,5 @@ func finish(i):
 	solved[i] = true
 	game.menu.dismiss()
 	game.sound.play("sale")
-	game.message("잠금 해제!   E로 보물상자를 여세요")
+	game.message(Loc.t("잠금 해제!   E로 보물상자를 여세요"))
 	game.SaveData.write(game)

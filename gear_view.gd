@@ -1,5 +1,7 @@
 extends Control
 
+const Loc = preload("res://locales.gd")
+
 # The book never changes the first-person rig or the player's real upgrade.
 var rig = preload("res://equipment.gd").new()
 var viewport = SubViewport.new()
@@ -77,7 +79,7 @@ func _draw():
 	if flash>0:
 		draw_circle(mid,radius+4+8*(1-flash),Color(1,0.83,0.47,flash),false,2,true)
 	if large:
-		var label = "보유 단계" if rank==current else "미리보기"
+		var label = Loc.t("보유 단계") if rank==current else Loc.t("미리보기")
 		draw_string(ThemeDB.fallback_font,Vector2(14,34),"%s   +%d   %s" % [label,rank,rig.FINISH[rank]],HORIZONTAL_ALIGNMENT_LEFT,-1,18,Color("ffcf77"))
 
 func _gui_input(event):

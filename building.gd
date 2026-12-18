@@ -1,7 +1,15 @@
 extends Node3D
 
-const NAMES = ["횃불","전등","나무 발판","보관함","표지판","간이 기지","지지대","폐목재"]
-const DESC = ["따뜻한 불빛 · 5m","넓은 조명 · 9m","벽에 붙여 통로 연결","발굴품 20개 보관","메모 작성 · 지도에 표시","주변 3m에서 체력 회복","주변 4m에서 낙석 피해 절반"]
+const Loc = preload("res://locales.gd")
+
+const _NAMES = ["횃불","전등","나무 발판","보관함","표지판","간이 기지","지지대","폐목재"]
+static var NAMES:
+	get: return Loc.group("building.NAMES", _NAMES)
+
+const _DESC = ["따뜻한 불빛 · 5m","넓은 조명 · 9m","벽에 붙여 통로 연결","발굴품 20개 보관","메모 작성 · 지도에 표시","주변 3m에서 체력 회복","주변 4m에서 낙석 피해 절반"]
+static var DESC:
+	get: return Loc.group("building.DESC", _DESC)
+
 const WOOD = [1,0,2,5,1,10,3]
 const NEED = [{8:1},{0:3,2:1},{},{9:2},{},{9:5},{9:1}]
 const SIZE = [Vector3(0.32,1.5,0.32),Vector3(0.58,1.7,0.58),Vector3(1.8,0.17,1.8),Vector3(1.1,0.82,0.8),Vector3(1.57,1.6,0.2),Vector3(1.8,1.5,1.8),Vector3(1.92,2.46,0.3),Vector3(1.3,0.81,0.7)]
@@ -129,7 +137,7 @@ func buy():
 	game.sound.play("sale")
 	game.SaveData.write(game)
 	game.menu.refresh()
-	game.menu.info.text = "목재 %d개 보유" % wood
+	game.menu.info.text = Loc.t("목재 %d개 보유") % wood
 
 func choose(i):
 	if not enough(i) or not game.travel.underground(): return
@@ -194,7 +202,7 @@ func confirm():
 	if selecting<0: return
 	update_preview()
 	if not ready_to_place:
-		game.message("빈 바닥을 조준하세요   ·   발판은 벽에도 설치할 수 있어요")
+		game.message(Loc.t("빈 바닥을 조준하세요   ·   발판은 벽에도 설치할 수 있어요"))
 		return
 	var p = preview.position
 	var i = selecting
@@ -203,12 +211,12 @@ func confirm():
 		game.cash -= cost(i)
 		wood -= WOOD[i]
 		game.social.spend(NEED[i])
-	placed[p] = {"kind":i,"angle":preview.rotation.y,"note":"광산 입구","items":[]}
+	placed[p] = {"kind":i,"angle":preview.rotation.y,"note":Loc.t("광산 입구"),"items":[]}
 	cancel()
 	spawn(p,placed[p])
 	game.block_mouse = true
 	game.sound.play("find")
-	game.message(NAMES[i]+" 설치 완료   ·   E 관리")
+	game.message(NAMES[i]+Loc.t(" 설치 완료   ·   E 관리"))
 	game.SaveData.write(game)
 
 func focus():
@@ -218,7 +226,7 @@ func focus():
 	if hit and hit.collider.has_meta("facility"): target = hit.collider.get_meta("facility")
 
 func prompt():
-	return NAMES[placed[target].kind]+" 관리" if placed.has(target) else "폐목재 회수   ·   목재 +6"
+	return NAMES[placed[target].kind]+Loc.t(" 관리") if placed.has(target) else Loc.t("폐목재 회수   ·   목재 +6")
 
 func interact():
 	focus()
@@ -228,7 +236,7 @@ func interact():
 		salvaged[models[selected].get_meta("site")] = true
 		wood += 6
 		remove_model(selected)
-		game.message("폐목재 회수   ·   목재 +6")
+		game.message(Loc.t("폐목재 회수   ·   목재 +6"))
 		game.SaveData.write(game)
 		return
 	game.menu.show_page(game.menu.FACILITY)
@@ -248,7 +256,7 @@ func dismantle():
 	kits[i] = kits.get(i,0)+1
 	remove_model(selected)
 	game.menu.dismiss()
-	game.message(NAMES[i]+" 회수   ·   G에서 다시 설치")
+	game.message(NAMES[i]+Loc.t(" 회수   ·   G에서 다시 설치"))
 	game.SaveData.write(game)
 
 func transfer(kind,deposit):
@@ -277,7 +285,7 @@ func manage(m):
 	m.title.text = NAMES[item.kind]
 	m.balance.text = DESC[item.kind]
 	if item.kind==3:
-		m.balance.text = "가방 %d / %d     ·     보관함 %d / 20" % [game.bag.size(),game.capacity,item.items.size()]
+		m.balance.text = Loc.t("가방 %d / %d     ·     보관함 %d / 20") % [game.bag.size(),game.capacity,item.items.size()]
 		var scroll = ScrollContainer.new()
 		scroll.custom_minimum_size.y = 305
 		m.options.add_child(scroll)
@@ -291,9 +299,9 @@ func manage(m):
 				if shown.has(kind) or kind in game.Catalog.CHESTS: continue
 				shown[kind] = true
 				var n = game.social.free_count(kind) if deposit else source.count(kind)
-				var b = m.choice(("맡기기" if deposit else "꺼내기")+"    %s  × %d"%[game.LOOT[kind],n],transfer.bind(kind,deposit),list)
+				var b = m.choice((Loc.t("맡기기") if deposit else Loc.t("꺼내기"))+"    %s  × %d"%[game.LOOT[kind],n],transfer.bind(kind,deposit),list)
 				b.disabled = n<=0 or (item.items.size()>=20 if deposit else game.bag.size()>=game.capacity)
-		m.info.text = "한 번에 1개 이동   ·   보관 및 목표 재료와 상자 보물 제외"
+		m.info.text = Loc.t("한 번에 1개 이동   ·   보관 및 목표 재료와 상자 보물 제외")
 	elif item.kind==4:
 		note_input = LineEdit.new()
 		m.options.add_child(note_input)
@@ -302,24 +310,24 @@ func manage(m):
 		note_input.alignment = HORIZONTAL_ALIGNMENT_CENTER
 		note_input.add_theme_font_size_override("font_size",24)
 		note_input.text_submitted.connect(func(_s): write_note())
-		m.choice("표지판 글 저장",write_note)
-		m.info.text = "최대 10자   ·   지도에도 표시됩니다"
-	var remove = m.choice("철거 후 회수" if item.items.is_empty() else "보관함을 비우면 철거할 수 있어요",dismantle)
+		m.choice(Loc.t("표지판 글 저장"),write_note)
+		m.info.text = Loc.t("최대 10자   ·   지도에도 표시됩니다")
+	var remove = m.choice(Loc.t("철거 후 회수") if item.items.is_empty() else Loc.t("보관함을 비우면 철거할 수 있어요"),dismantle)
 	remove.disabled = not item.items.is_empty()
 
 func panel(m):
-	m.title.text = "광산 건설"
-	m.balance.text = "목재 %d개    ·    %s    ·    설치한 시설 %d개" % [wood,game.hud.money(game.cash),placed.size()]
-	m.info.text = "시설 선택 후 녹색 위치에 설치   ·   E 관리 및 철거" if game.travel.underground() else "지하에서 설치 가능   ·   철물점에서 목재 구매"
+	m.title.text = Loc.t("광산 건설")
+	m.balance.text = Loc.t("목재 %d개    ·    %s    ·    설치한 시설 %d개") % [wood,game.hud.money(game.cash),placed.size()]
+	m.info.text = Loc.t("시설 선택 후 녹색 위치에 설치   ·   E 관리 및 철거") if game.travel.underground() else Loc.t("지하에서 설치 가능   ·   철물점에서 목재 구매")
 	m.options.add_theme_constant_override("separation",5)
 	for i in NAMES.size()-1:
 		var parts = []
-		if WOOD[i]: parts.append("목재 %d"%WOOD[i])
+		if WOOD[i]: parts.append(Loc.t("목재 %d")%WOOD[i])
 		for id in NEED[i]: parts.append("%s %d/%d"%[game.LOOT[id],game.social.free_count(id),NEED[i][id]])
-		if cost(i): parts.append("1,000원")
+		if cost(i): parts.append(Loc.t("1,000원"))
 		var label = NAMES[i]+"    ·    "+DESC[i]
-		var price = "보유 %d개"%kits[i] if kits.get(i,0)>0 else "   ".join(parts)
+		var price = Loc.t("보유 %d개")%kits[i] if kits.get(i,0)>0 else "   ".join(parts)
 		var b = m.choice("",choose.bind(i))
-		preload("res://shop_offer.gd").new().summary(b,game,label,price,"설치" if enough(i) else "재료 부족","")
+		preload("res://shop_offer.gd").new().summary(b,game,label,price,Loc.t("설치") if enough(i) else Loc.t("재료 부족"),"")
 		b.custom_minimum_size.y = 63
 		b.disabled = not enough(i) or not game.travel.underground()

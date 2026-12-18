@@ -1,5 +1,7 @@
 extends Node3D
 
+const Loc = preload("res://locales.gd")
+
 var grip = Node3D.new()
 var sleeve = Node3D.new()
 var bit: Node3D
@@ -14,7 +16,9 @@ var reduced = false
 var lights = []
 var rotor: Node3D
 const ENERGY = ["8bff90","75f5ff","69bdff","ffb632"]
-const FINISH = ["기본","황동 보강","은빛 강철","공명","별빛","태양의 문장"]
+const _FINISH = ["기본","황동 보강","은빛 강철","공명","별빛","태양의 문장"]
+static var FINISH:
+	get: return Loc.group("equipment.FINISH", _FINISH)
 
 func hue():
 	return "be96ff" if rank==4 else ENERGY[kind]

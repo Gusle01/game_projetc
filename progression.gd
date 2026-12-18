@@ -1,7 +1,15 @@
 extends RefCounted
 
-const LABELS = ["채굴력","채굴 속도","채굴 범위","행운","이동 속도","수집 거리"]
-const EFFECTS = ["단단한 층의 지연 감소","작업 속도 +12%","반경 +0.15m","고급 감정 확률 +5%p","이동 +8%","줍기 거리 +0.35m"]
+const Loc = preload("res://locales.gd")
+
+const _LABELS = ["채굴력","채굴 속도","채굴 범위","행운","이동 속도","수집 거리"]
+static var LABELS:
+	get: return Loc.group("progression.LABELS", _LABELS)
+
+const _EFFECTS = ["단단한 층의 지연 감소","작업 속도 +12%","반경 +0.15m","고급 감정 확률 +5%p","이동 +8%","줍기 거리 +0.35m"]
+static var EFFECTS:
+	get: return Loc.group("progression.EFFECTS", _EFFECTS)
+
 const COST = [350,500,550,450,250,300]
 const MAX_LEVEL = 4
 var levels = [0,0,0,0,0,0]
@@ -28,7 +36,7 @@ func upgrade(i):
 		return
 	if levels[i]>=MAX_LEVEL or not game.pay(game.social.price(3,COST[i]*(1+levels[i]))): return
 	levels[i] += 1
-	game.message("%s 강화 완료   ·   Lv.%d" % [LABELS[i],levels[i]])
+	game.message(Loc.t("%s 강화 완료   ·   Lv.%d") % [LABELS[i],levels[i]])
 	game.sound.play("sale")
 	game.SaveData.write(game)
 
@@ -46,7 +54,7 @@ func appraise():
 	appraisals += 1
 	game.bag[slot] = kind
 	game.discover(kind,"sale")
-	game.message("감정 완료   ·   %s %s   %d원" % [game.Catalog.LABELS[game.Catalog.TIERS[kind]],game.LOOT[kind],game.VALUES[kind]])
+	game.message(Loc.t("감정 완료   ·   %s %s   %d원") % [game.Catalog.LABELS[game.Catalog.TIERS[kind]],game.LOOT[kind],game.VALUES[kind]])
 	game.SaveData.write(game)
 
 const DEPTHS = [52,61,82,94,105,115,138,151,163,194]
@@ -58,17 +66,23 @@ const REPORTS = [
 	"반딧불이 길잡이 · 수집 거리 강화","잃어버린 부적 · 행운 강화"
 ]
 
+func event_text(i):
+	var report = events.get(i,"미발견")
+	var extra = " · 보관칸 +1"
+	if report.ends_with(extra): return Loc.t(report.trim_suffix(extra))+Loc.t(extra)
+	return Loc.t(report)
+
 func cross(depth):
 	var previous = record
 	record = maxf(record,minf(depth,game.terrain.LIMIT))
 	if previous<game.terrain.LIMIT and record>=game.terrain.LIMIT:
-		game.message("500m 도달!   J에서 탐험 배지를 확인하세요")
+		game.message(Loc.t("500m 도달!   J에서 탐험 배지를 확인하세요"))
 		game.sound.play("sale")
 		game.SaveData.write(game)
 	elif previous<300 and record>=300:
-		game.message("300m 돌파!   336m에서 지하 호수를 찾아보세요")
+		game.message(Loc.t("300m 돌파!   336m에서 지하 호수를 찾아보세요"))
 	elif previous<200 and record>=200:
-		game.message("200m 돌파!   226m에서 울리는 수정의 소리")
+		game.message(Loc.t("200m 돌파!   226m에서 울리는 수정의 소리"))
 		game.sound.play("sale")
 		game.SaveData.write(game)
 	for i in DEPTHS.size():
@@ -104,7 +118,7 @@ func cross(depth):
 				game.bread += 2
 				game.stamina = game.maximum
 		events[i] = report
-		game.message("탐험 사건   ·   "+report)
+		game.message(Loc.t("탐험 사건   ·   ")+event_text(i))
 		game.sound.play("find")
 		game.SaveData.write(game)
 		break

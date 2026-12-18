@@ -1,5 +1,7 @@
 extends Control
 
+const Loc = preload("res://locales.gd")
+
 const GOLD = Color("ffda82")
 const MINT = Color("76efd1")
 const PAPER = Color("e4f4fa")
@@ -58,7 +60,7 @@ func setup(g):
 		register_room("cave%d"%i,Vector3i(0,g.expedition.FLOORS[i],-2),g.expedition.NAMES[i],MINT,g.expedition.floors[i],g.expedition.visited.has(i))
 	for i in g.trail.rooms:
 		var p = g.trail.rooms[i][0]
-		register_room("vault%d"%i,p,"숨은 보물방",GOLD,space(p),g.trail.opened.has(i))
+		register_room("vault%d"%i,p,Loc.t("숨은 보물방"),GOLD,space(p),g.trail.opened.has(i))
 	for i in g.risk.rooms:
 		var p = g.risk.rooms[i]
 		register_room("risk%d"%i,p,g.risk.NAMES[i],Color("ff9277"),space(p),g.risk.paid.has(i))
@@ -66,7 +68,7 @@ func setup(g):
 		var p = g.sites.sites[i]
 		register_room("site%d"%i,p,g.sites.NAMES[i],GOLD,space(p),g.sites.done.has(g.sites.DOOR if i==g.sites.CABIN else i))
 	for entry in g.workshop.centers:
-		register_room("seam%d"%entry[1],entry[0],"희귀 광맥",GOLD,space(entry[0],true),g.workshop.found.has(entry[1]))
+		register_room("seam%d"%entry[1],entry[0],Loc.t("희귀 광맥"),GOLD,space(entry[0],true),g.workshop.found.has(entry[1]))
 	survey()
 
 func survey():
@@ -99,21 +101,21 @@ func scan():
 	for id in visited:
 		if rooms.has(id): features.append(rooms[id])
 	for i in game.travel.stations:
-		features.append([floor_cell(game.travel.stations[i]),"승강기",Color("7acbff")])
+		features.append([floor_cell(game.travel.stations[i]),Loc.t("승강기"),Color("7acbff")])
 	for p in game.building.placed:
 		var item = game.building.placed[p]
 		features.append([floor_cell(p),item.note if item.kind==4 else game.building.NAMES[item.kind],Color("d2acff")])
-	for p in markers: features.append([p,"내 표식",Color("ff8fb8")])
+	for p in markers: features.append([p,Loc.t("내 표식"),Color("ff8fb8")])
 	features.sort_custom(func(a,b): return a[0].y>b[0].y)
 
 func panel(m):
 	scan()
-	m.title.text = "지하 탐험 지도"
-	m.balance.text = "현재 %dm     ·     최고 %.1fm     ·     발견한 장소 %d곳     ·     표식 %d개" % [player_depth(),game.progress.record,visited.size(),markers.size()]
-	m.info.text = "단면도 클릭 또는 휠로 깊이 이동    ·    평면도에서 탐험한 칸을 클릭해 표식 추가 / 삭제"
+	m.title.text = Loc.t("지하 탐험 지도")
+	m.balance.text = Loc.t("현재 %dm     ·     최고 %.1fm     ·     발견한 장소 %d곳     ·     표식 %d개") % [player_depth(),game.progress.record,visited.size(),markers.size()]
+	m.info.text = Loc.t("단면도 클릭 또는 휠로 깊이 이동    ·    평면도에서 탐험한 칸을 클릭해 표식 추가 / 삭제")
 	var bar = HBoxContainer.new()
 	m.options.add_child(bar)
-	for pair in [["− 축소",-2],["＋ 확대",2],["↑ 1m",-1],["↓ 1m",1],["현재 위치",0],["다음 표식",3]]:
+	for pair in [[Loc.t("− 축소"),-2],[Loc.t("＋ 확대"),2],["↑ 1m",-1],["↓ 1m",1],[Loc.t("현재 위치"),0],[Loc.t("다음 표식"),3]]:
 		var b = m.choice(pair[0],navigate.bind(pair[1]),bar)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		if pair[1]==3: b.disabled = markers.is_empty()
@@ -175,13 +177,13 @@ func _draw():
 	var dark = Color("0a202e")
 	draw_rect(Rect2(0,0,482,387),dark)
 	draw_rect(Rect2(490,0,426,387),dark)
-	words(16,29,"동서 단면도",GOLD,19)
-	words(156,28,"사다리",GOLD)
-	words(232,28,"승강기",Color("7acbff"))
-	words(316,28,"시설",Color("d2acff"))
-	words(393,28,"표식",Color("ff8fb8"))
-	words(514,29,"평면도   %dm"%depth,GOLD,19)
-	words(796,29,"↑  북쪽",MUTED)
+	words(16,29,Loc.t("동서 단면도"),GOLD,19)
+	words(156,28,Loc.t("사다리"),GOLD)
+	words(232,28,Loc.t("승강기"),Color("7acbff"))
+	words(316,28,Loc.t("시설"),Color("d2acff"))
+	words(393,28,Loc.t("표식"),Color("ff8fb8"))
+	words(514,29,Loc.t("평면도   %dm")%depth,GOLD,19)
+	words(796,29,Loc.t("↑  북쪽"),MUTED)
 	var row_end = 31
 	for j in count:
 		var d = top_depth+j
@@ -217,7 +219,7 @@ func _draw():
 		dot(Vector2(172+p.x*16,y),entry[2])
 		var line_y = maxf(minf(y,350.0),row_end+21)
 		if line_y<376:
-			words(290,line_y+5,"%dm  %s"%[d,entry[1].left(11)],entry[2],15)
+			words(290,line_y+5,"%dm  %s"%[d,entry[1].left(18 if Loc.language=="en" else 11)],entry[2],15)
 			row_end = line_y
 		if d==depth:
 			dot(plan_pos(p),entry[2],7)
@@ -231,4 +233,4 @@ func _draw():
 			var pos = plan_pos(here)
 			var dir = Vector2.UP.rotated(-game.player.rotation.y)
 			draw_colored_polygon(PackedVector2Array([pos+dir*15,pos-dir*8+dir.orthogonal()*9,pos-dir*4,pos-dir*8-dir.orthogonal()*9]),Color.WHITE)
-	if not slices.has(depth): words(620,218,"미탐험 구역",MUTED,20)
+	if not slices.has(depth): words(620,218,Loc.t("미탐험 구역"),MUTED,20)

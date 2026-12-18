@@ -1,5 +1,7 @@
 extends HBoxContainer
 
+const Loc = preload("res://locales.gd")
+
 var menu
 var kind = -1
 var icon = preload("res://loot_icon.gd").new()
@@ -9,6 +11,8 @@ var price = Label.new()
 var hold: Button
 var drop: Button
 var heading = false
+var reserved
+var discard
 var stripe = StyleBoxFlat.new()
 
 func column(node,width):
@@ -37,15 +41,11 @@ func setup(owner,header=false):
 	column(selling,70)
 	column(price,104)
 	if heading:
-		item.text = "품목  ×  보유량"
-		selling.text = "판매 수량"
-		price.text = "기본 금액"
-		var reserved = Label.new()
+		reserved = Label.new()
 		column(reserved,106)
-		reserved.text = "판매 제외"
-		var discard = Label.new()
+		discard = Label.new()
 		column(discard,96)
-		discard.text = "내려놓기"
+		refresh_heading()
 		return
 	hold = Button.new()
 	drop = Button.new()
@@ -92,21 +92,21 @@ func display(id):
 	item.text = "%s  × %d" % [g.LOOT[kind],n]
 	item.add_theme_color_override("font_color",Color(g.Catalog.TINTS[tier]))
 	item.mouse_filter = Control.MOUSE_FILTER_STOP
-	selling.text = "%d개" % (n-kept)
-	price.text = g.hud.money(g.VALUES[kind]*(n-kept)) if n>kept else "전량 보관"
+	selling.text = Loc.t("%d개") % (n-kept)
+	price.text = g.hud.money(g.VALUES[kind]*(n-kept)) if n>kept else Loc.t("전량 보관")
 	var color = Color("ffdc90" if n==kept else "8fe9ce")
 	price.add_theme_color_override("font_color",color)
 	selling.add_theme_color_override("font_color",color)
 	stripe.bg_color = Color("353f3c" if n==kept else "1c404a")
-	var automatic = "예약" if g.orders.required(kind)>0 else "재료"
-	hold.text = "보관 해제" if locked else ("%s %d개" % [automatic,kept] if kept>0 else "전부 보관")
+	var automatic = Loc.t("예약") if g.orders.required(kind)>0 else Loc.t("재료")
+	hold.text = Loc.t("보관 해제") if locked else (Loc.t("%s %d개") % [automatic,kept] if kept>0 else Loc.t("전부 보관"))
 	hold.disabled = not locked and kept==n
-	hold.tooltip_text = "수동 보관을 해제해도 제작·납품·강화에 필요한 수량은 남아요." if locked else ("목표에 필요한 수량을 자동으로 보관 중이에요." if hold.disabled else "이 품목을 모두 판매에서 제외합니다.")
+	hold.tooltip_text = Loc.t("수동 보관을 해제해도 제작·납품·강화에 필요한 수량은 남아요.") if locked else (Loc.t("목표에 필요한 수량을 자동으로 보관 중이에요.") if hold.disabled else Loc.t("이 품목을 모두 판매에서 제외합니다."))
 	hold.add_theme_color_override("font_color",Color("ffdb87") if kept>0 else Color.WHITE)
 	drop.visible = menu.shop==-1
 	drop.disabled = kind in g.Catalog.CHESTS or kind==g.Catalog.SEALED or n==kept
-	drop.text = "1개 놓기"
-	drop.tooltip_text = "상자 보물, 봉인된 유물, 보관분은 내려놓을 수 없어요." if drop.disabled else "발밑에 하나 내려놓기 · F로 회수"
+	drop.text = Loc.t("1개 놓기")
+	drop.tooltip_text = Loc.t("상자 보물, 봉인된 유물, 보관분은 내려놓을 수 없어요.") if drop.disabled else Loc.t("발밑에 하나 내려놓기 · F로 회수")
 
 func toggle_hold():
 	var g = menu.game
@@ -117,3 +117,10 @@ func toggle_hold():
 
 func drop_one():
 	menu.discard_one(kind)
+
+func refresh_heading():
+	item.text = Loc.t("품목  ×  보유량")
+	selling.text = Loc.t("판매 수량")
+	price.text = Loc.t("기본 금액")
+	reserved.text = Loc.t("판매 제외")
+	discard.text = Loc.t("내려놓기")

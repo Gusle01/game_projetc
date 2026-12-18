@@ -1,9 +1,11 @@
 extends Control
 
+const Loc = preload("res://locales.gd")
+
 const WAIT = 0.22
 const Catalog = preload("res://catalog.gd")
 # Same persistent IDs as Catalog.NAMES.
-const FLAVOR = [
+const _FLAVOR = [
 	"흙을 털어 내면 붉은 금속 빛이 드러나요.",
 	"가운데 난 네모난 구멍에 흙이 꽉 차 있어요.",
 	"투명한 결정 안에 작은 기포가 갇혀 있어요.",
@@ -55,7 +57,10 @@ const FLAVOR = [
 	"손목을 감싸는 불꽃 무늬가 따뜻해 보여요.",
 	"금빛 테 안쪽에 오래된 맹세가 새겨져 있어요."
 ]
-const PURPOSE = {
+static var FLAVOR:
+	get: return Loc.group("item_tip.FLAVOR", _FLAVOR)
+
+const _PURPOSE = {
 	6:"26m 상자에서 찾은 열쇠입니다. 시계 수리 단서가 새겨져 있어요.",
 	7:"멈춘 시계를 수리하는 데 필요한 탐험 기록입니다.",
 	26:"잊힌 폐광에서 모루에게 보상을 받을 수 있어요.",
@@ -68,6 +73,9 @@ const PURPOSE = {
 	48:"발견하면 강화 단계가 하락하지 않습니다.",
 	49:"발견하면 강화 성공률이 5%p 올라갑니다."
 }
+static var PURPOSE:
+	get: return Loc.group("item_tip.PURPOSE", _PURPOSE)
+
 var pointer = Vector2(-1,-1)
 var menu
 var kind = -1
@@ -149,25 +157,25 @@ func describe(g,id):
 		var tools = PackedStringArray()
 		for i in g.forge.MATERIALS.size():
 			if id in g.forge.MATERIALS[i]: tools.append(g.forge.label(i))
-		if not tools.is_empty(): uses.append("강화   "+", ".join(tools))
+		if not tools.is_empty(): uses.append(Loc.t("강화   ")+", ".join(tools))
 		var recipes = PackedStringArray()
 		for i in g.lodge.RECIPES.size():
 			if g.lodge.RECIPES[i].has(id): recipes.append(g.lodge.GOODS[i])
-		if id in [3,5]: recipes.append("행운의 브로치")
-		if not recipes.is_empty(): uses.append("제작   "+", ".join(recipes))
+		if id in [3,5]: recipes.append(Loc.t("행운의 브로치"))
+		if not recipes.is_empty(): uses.append(Loc.t("제작   ")+", ".join(recipes))
 		for job in g.orders.JOBS:
 			if job[1].has(id):
-				uses.append("마을 납품")
+				uses.append(Loc.t("마을 납품"))
 				break
-		if uses.is_empty(): uses.append("판매 후에도 집 전시실에서 복제품을 볼 수 있어요.")
+		if uses.is_empty(): uses.append(Loc.t("판매 후에도 집 전시실에서 복제품을 볼 수 있어요."))
 	var count = g.bag.count(id)
 	var kept = g.reserved(id)
-	var status = "가방 %d개   ·   판매 가능 %d개   ·   보관 %d개" % [count,count-kept,kept]
-	if g.workshop.cargo.has(id): status += "   ·   창고 %d개" % g.workshop.cargo.count(id)
-	var note = "판매해도 발견 기록은 남아요."
-	if g.held.has(id): note = "직접 보관 중   ·   가방에서 보관을 해제할 수 있어요."
-	elif kept>0: note = "제작·납품·강화에 필요한 수량을 자동 보관 중이에요."
-	elif id in Catalog.CHESTS: note = "판매해도 의뢰 기록과 장신구 효과가 남아요."
+	var status = Loc.t("가방 %d개   ·   판매 가능 %d개   ·   보관 %d개") % [count,count-kept,kept]
+	if g.workshop.cargo.has(id): status += Loc.t("   ·   창고 %d개") % g.workshop.cargo.count(id)
+	var note = Loc.t("판매해도 발견 기록은 남아요.")
+	if g.held.has(id): note = Loc.t("직접 보관 중   ·   가방에서 보관을 해제할 수 있어요.")
+	elif kept>0: note = Loc.t("제작·납품·강화에 필요한 수량을 자동 보관 중이에요.")
+	elif id in Catalog.CHESTS: note = Loc.t("판매해도 의뢰 기록과 장신구 효과가 남아요.")
 	return [uses,status,note]
 
 func line_at(x,y,value,c,px):
@@ -180,9 +188,9 @@ func _draw():
 	draw_style_box(frame,Rect2(Vector2.ZERO,size))
 	var tier = Catalog.TIERS[kind]
 	line_at(65,39,Catalog.NAMES[kind]+"    "+Catalog.LABELS[tier],Catalog.TINTS[tier],21)
-	draw_string(ThemeDB.fallback_font,Vector2(size.x-163,39),"개당 "+menu.game.hud.money(Catalog.VALUES[kind]),HORIZONTAL_ALIGNMENT_RIGHT,143,17,Color("ffdc90"))
+	draw_string(ThemeDB.fallback_font,Vector2(size.x-163,39),Loc.t("개당 ")+menu.game.hud.money(Catalog.VALUES[kind]),HORIZONTAL_ALIGNMENT_RIGHT,143,17,Color("ffdc90"))
 	line_at(20,71,FLAVOR[kind],"dfebee",17)
-	line_at(20,100,"획득   "+Catalog.hint(kind),"acd7dc",17)
+	line_at(20,100,Loc.t("획득   ")+Catalog.hint(kind),"acd7dc",17)
 	for i in details[0].size():
 		line_at(20,127+26*i,details[0][i],"fff1d6",17)
 	draw_line(Vector2(20,size.y-79),Vector2(size.x-20,size.y-79),Color("3b626b"),1)

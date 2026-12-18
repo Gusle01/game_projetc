@@ -1,5 +1,7 @@
 extends RefCounted
 
+const Loc = preload("res://locales.gd")
+
 static func write(game):
 	var path = game.save_path
 	if path.is_empty(): return
@@ -32,7 +34,7 @@ static func write(game):
 		var ok = file.get_error()==OK
 		file.close()
 		if ok and DirAccess.rename_absolute(path+".tmp",path)==OK: return
-	game.message("저장 실패 · 디스크 여유 공간을 확인하세요")
+	game.message(Loc.t("저장 실패 · 디스크 여유 공간을 확인하세요"))
 
 static func restore(game):
 	var path = game.save_path
@@ -54,7 +56,7 @@ static func restore(game):
 	var fields = ["cash","bag","bread","maximum","stamina","drill","capacity","lift","express","deepest","checkpoint","relic"]
 	if not data is Dictionary or data.get("version") not in [2,3,4,5,6,7,8] or not data.has_all(fields+["holes","collected","seed","position","yaw","pitch"]):
 		game.save_path = ""
-		game.message("저장 파일을 읽지 못했습니다. 원본을 보호하려고 자동 저장을 껐어요.")
+		game.message(Loc.t("저장 파일을 읽지 못했습니다. 원본을 보호하려고 자동 저장을 껐어요."))
 		return false
 	for key in fields: game.set(key,data[key])
 	game.travel.restore(data.get("travel",{}))
@@ -102,5 +104,5 @@ static func restore(game):
 	game.rewarded = data.get("rewarded",false)
 	game.Preferences.apply(game,data)
 	game.equip(data.get("equipped",2 if game.drill else 0))
-	game.message("이전 탐험을 이어갑니다")
+	game.message(Loc.t("이전 탐험을 이어갑니다"))
 	return true

@@ -1,5 +1,7 @@
 extends Node3D
 
+const Loc = preload("res://locales.gd")
+
 # These bands avoid the main chambers, starter shaft and guaranteed collectibles.
 const DEPTHS = [7,80,139,211,311,427]
 const GEMS = [5,13,19,35,42,44]
@@ -115,16 +117,16 @@ func hint():
 		var p = rooms[i][0]
 		var delta = game.player.to_local(Vector3(p))
 		if absf(delta.y)>3.6: continue
-		var name_tag = "황금 광맥" if rooms[i][1] else game.LOOT[GEMS[i]]+" 광맥"
+		var name_tag = Loc.t("황금 광맥") if rooms[i][1] else game.LOOT[GEMS[i]]+Loc.t(" 광맥")
 		if opened.has(i):
 			if delta.length()<3.2:
 				for cell in seams:
 					if seams[cell]==i and game.terrain.solid(cell):
-						return name_tag+"   ·   기둥 사이 벽을 채굴하세요"
-				return "광맥 채굴 완료   ·   바닥의 광물은 F로 줍기"
+						return name_tag+Loc.t("   ·   기둥 사이 벽을 채굴하세요")
+				return Loc.t("광맥 채굴 완료   ·   바닥의 광물은 F로 줍기")
 			continue
 		var arrow = ["↑","↗","→","↘","↓","↙","←","↖"][posmod(roundi(atan2(delta.x,-delta.z)/(PI/4)),8)]
-		return "%s   %s   %.1fm   ·   숨겨진 보물방 %dm" % [arrow,name_tag,delta.length(),1-p.y]
+		return Loc.t("%s   %s   %.1fm   ·   숨겨진 보물방 %dm") % [arrow,name_tag,delta.length(),1-p.y]
 	return ""
 
 func unlock():
@@ -151,7 +153,7 @@ func unlock():
 	game.cash += amount
 	game.travel.stones += 1
 	game.sound.play("legend")
-	game.message("숨겨진 보물   +%s   ·   귀환석 1개 획득" % game.hud.money(amount))
+	game.message(Loc.t("숨겨진 보물   +%s   ·   귀환석 1개 획득") % game.hud.money(amount))
 	game.SaveData.write(game)
 
 func burst(pos):
@@ -206,7 +208,7 @@ func spring(pos):
 	current.water += 1
 	var gain = minf(25,game.maximum-game.stamina)
 	game.stamina += gain
-	game.message("지하수 발견   ·   체력 +%d" % gain if gain>0 else "지하수 발견   ·   체력이 가득 찼어요")
+	game.message(Loc.t("지하수 발견   ·   체력 +%d") % gain if gain>0 else Loc.t("지하수 발견   ·   체력이 가득 찼어요"))
 	game.sound.play("find")
 	if game.tool.reduced: return
 	for j in 12:
@@ -235,32 +237,32 @@ func tick(dt):
 		var damage = 3 if game.risk.gear.has(0) else 12
 		if game.building.nearby(6,4): damage = ceili(damage*0.5)
 		game.stamina = maxf(0,game.stamina-damage)
-		game.message("낙석에 맞았어요   ·   체력 −%d" % damage)
-	else: game.message("낙석을 피했어요!")
+		game.message(Loc.t("낙석에 맞았어요   ·   체력 −%d") % damage)
+	else: game.message(Loc.t("낙석을 피했어요!"))
 
 func report(m):
 	var active = not current.is_empty()
 	var run = current if active else last
-	m.title.text = "탐험 중간 기록" if active else "귀환 정산"
+	m.title.text = Loc.t("탐험 중간 기록") if active else Loc.t("귀환 정산")
 	if run.is_empty():
-		m.balance.text = "아직 탐험 기록이 없어요"
-		m.info.text = "지하에서 R 귀환석 또는 V 승강기를 이용하세요"
+		m.balance.text = Loc.t("아직 탐험 기록이 없어요")
+		m.info.text = Loc.t("지하에서 R 귀환석 또는 V 승강기를 이용하세요")
 		return
-	m.balance.text = "최대 깊이  %.1fm     ·     획득  %d개     ·     숨은 상자  %d개" % [run.depth,run.count,run.chests]
-	var best = game.LOOT[run.best] if run.best>=0 else "없음"
+	m.balance.text = Loc.t("최대 깊이  %.1fm     ·     획득  %d개     ·     숨은 상자  %d개") % [run.depth,run.count,run.chests]
+	var best = game.LOOT[run.best] if run.best>=0 else Loc.t("없음")
 	var rows = [
-		["가장 값진 발견   ·   "+best,"광물과 동굴 보상 합계   ·   판매 전 기본가",game.hud.money(run.value),"획득 가치"],
-		["보물방 보너스","낙석 %d회    ·    지하수 %d회" % [run.rocks,run.water],game.hud.money(run.coins),"이미 지급됨"],
-		["현재 가방   %d / %d" % [game.bag.size(),game.capacity],"보관 %d개와 운송 창고 제외" % game.reserved_count(),game.hud.money(game.total()),"매입소 판매 예상액"]
+		[Loc.t("가장 값진 발견   ·   ")+best,Loc.t("광물과 동굴 보상 합계   ·   판매 전 기본가"),game.hud.money(run.value),Loc.t("획득 가치")],
+		[Loc.t("보물방 보너스"),Loc.t("낙석 %d회    ·    지하수 %d회") % [run.rocks,run.water],game.hud.money(run.coins),Loc.t("이미 지급됨")],
+		[Loc.t("현재 가방   %d / %d") % [game.bag.size(),game.capacity],Loc.t("보관 %d개와 운송 창고 제외") % game.reserved_count(),game.hud.money(game.total()),Loc.t("매입소 판매 예상액")]
 	]
 	if run.get("survey",0)>0:
-		rows.insert(2,["위험 지역 조사","누적 조사 %d / %d" % [game.risk.paid.size(),game.risk.rooms.size()],game.hud.money(run.survey),"이미 지급됨"])
+		rows.insert(2,[Loc.t("위험 지역 조사"),Loc.t("누적 조사 %d / %d") % [game.risk.paid.size(),game.risk.rooms.size()],game.hud.money(run.survey),Loc.t("이미 지급됨")])
 	for row in rows:
 		var b = Button.new()
 		m.options.add_child(b)
 		b.add_theme_stylebox_override("disabled",m.style("243e49"))
 		b.disabled = true
 		Offer.new().summary(b,game,row[0],row[1],row[2],row[3])
-	m.info.text = "숨은 보물방 누적 %d / %d   ·   Y로 다시 보기   ·   자동 판매 없음" % [opened.size(),rooms.size()]
+	m.info.text = Loc.t("숨은 보물방 누적 %d / %d   ·   Y로 다시 보기   ·   자동 판매 없음") % [opened.size(),rooms.size()]
 	if game.nearby()==0 and not game.lodge.inside:
-		m.choice("매입소에서 판매 목록 보기   →",m.show_page.bind(0))
+		m.choice(Loc.t("매입소에서 판매 목록 보기   →"),m.show_page.bind(0))

@@ -1,5 +1,7 @@
 extends Control
 
+const Loc = preload("res://locales.gd")
+
 const GOLD = Color("ffce71")
 const MINT = Color("7aebcc")
 const RED = Color("ffae96")
@@ -30,12 +32,12 @@ func present(g,index,before,price):
 	tint = MINT if delta>0 else (GOLD if delta==0 else RED)
 	frame.bg_color = Color("124940" if delta>0 else ("493d29" if delta==0 else "502f34"))
 	frame.border_color = tint.darkened(0.35)
-	heading = "강화 성공" if delta>0 else ("단계 유지" if delta==0 else "한 단계 하락")
+	heading = Loc.t("강화 성공") if delta>0 else (Loc.t("단계 유지") if delta==0 else Loc.t("한 단계 하락"))
 	note = "%s   +%d  →  +%d" % [forge.label(index),before,after]
 	if index==forge.CHARM:
-		heading = "제작 완료"
-		note = "행운의 브로치 착용   ·   성공률 +10%p"
-	elif delta<=0: note += "    ·    다음 성공률 %d%%" % forge.odds(index)[0]
+		heading = Loc.t("제작 완료")
+		note = Loc.t("행운의 브로치 착용   ·   성공률 +10%p")
+	elif delta<=0: note += Loc.t("    ·    다음 성공률 %d%%") % forge.odds(index)[0]
 	note += "    /    −"+g.hud.money(price)
 	age = 1.0 if g.tool.reduced else 0.0
 	show()

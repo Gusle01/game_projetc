@@ -1,5 +1,7 @@
 extends Control
 
+const Loc = preload("res://locales.gd")
+
 const Catalog = preload("res://catalog.gd")
 var icon = preload("res://loot_icon.gd").new()
 var kind = -1
@@ -54,7 +56,7 @@ func _draw():
 	for j in 2+tier:
 		var point = center+Vector2.UP.rotated(age+j*TAU/(2+tier))*24
 		draw_circle(point,2,color)
-	draw_string(font,Vector2(68,33),"첫 발견   /   "+Catalog.LABELS[tier],HORIZONTAL_ALIGNMENT_LEFT,-1,16,color)
+	draw_string(font,Vector2(68,33),Loc.t("첫 발견   /   ")+Catalog.LABELS[tier],HORIZONTAL_ALIGNMENT_LEFT,-1,16,color)
 	draw_string(font,Vector2(68,64),Catalog.NAMES[kind],HORIZONTAL_ALIGNMENT_LEFT,-1,20,Color("fff6df"))
-	draw_string(font,Vector2(212,32),get_parent().game.keys.text("J 도감"),HORIZONTAL_ALIGNMENT_LEFT,-1,14,Color("aed4d7"))
+	draw_string(font,Vector2(212,32),get_parent().game.keys.text(Loc.t("J 도감")),HORIZONTAL_ALIGNMENT_LEFT,-1,14,Color("aed4d7"))
 	draw_line(Vector2(68,78),Vector2(68+190*life/duration,78),color,2)

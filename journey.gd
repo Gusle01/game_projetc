@@ -1,5 +1,7 @@
 extends Control
 
+const Loc = preload("res://locales.gd")
+
 const GOLD = Color("ffcf6b")
 const MINT = Color("69e5bd")
 const IVORY = Color("fff5da")
@@ -28,7 +30,7 @@ func switch_view():
 	refresh()
 
 func refresh():
-	toggle.text = "동굴별 탐험 현황" if badges else "탐험 배지   %d / 8" % earned()
+	toggle.text = Loc.t("동굴별 탐험 현황") if badges else Loc.t("탐험 배지   %d / 8") % earned()
 	queue_redraw()
 
 func text_at(x,y,words,color=IVORY,px=18):
@@ -42,14 +44,14 @@ func old_chests():
 
 func challenges():
 	return [
-		["첫 거래","매입소에서 판매",int(game.guide.sold),1],
-		["보물 사냥꾼","동굴의 금빛 상자",old_chests(),5],
-		["지하의 이웃","주민 의뢰 완료",game.guide.completed.size(),3],
-		["마을의 장인","집에서 장비 제작",game.lodge.made.size(),3],
-		["박물관장","발견물 도감 등록",mini(33,game.discovered.size()),33],
-		["최심부 탐험가","최고 깊이 (m)",mini(200,floori(game.progress.record)),200],
-		["심층 개척자","심층 상자 2개와 300m",int(game.expedition.opened.has(5))+int(game.expedition.opened.has(6))+int(game.progress.record>=300),3],
-		["별의 계승자","장신구 3개와 500m",int(game.progress.record>=500)+int(game.discovered.has(47))+int(game.discovered.has(48))+int(game.discovered.has(49)),4]
+		[Loc.t("첫 거래"),Loc.t("매입소에서 판매"),int(game.guide.sold),1],
+		[Loc.t("보물 사냥꾼"),Loc.t("동굴의 금빛 상자"),old_chests(),5],
+		[Loc.t("지하의 이웃"),Loc.t("주민 의뢰 완료"),game.guide.completed.size(),3],
+		[Loc.t("마을의 장인"),Loc.t("집에서 장비 제작"),game.lodge.made.size(),3],
+		[Loc.t("박물관장"),Loc.t("발견물 도감 등록"),mini(33,game.discovered.size()),33],
+		[Loc.t("최심부 탐험가"),Loc.t("최고 깊이 (m)"),mini(200,floori(game.progress.record)),200],
+		[Loc.t("심층 개척자"),Loc.t("심층 상자 2개와 300m"),int(game.expedition.opened.has(5))+int(game.expedition.opened.has(6))+int(game.progress.record>=300),3],
+		[Loc.t("별의 계승자"),Loc.t("장신구 3개와 500m"),int(game.progress.record>=500)+int(game.discovered.has(47))+int(game.discovered.has(48))+int(game.discovered.has(49)),4]
 	]
 
 func earned():
@@ -70,21 +72,21 @@ func _draw():
 
 func room_status(i):
 	var e = game.expedition
-	if not e.visited.has(i): return "미탐사"
-	if i>=7: return "장신구 적용 중" if e.opened.has(i) else "장신구 상자 열기"
-	if i>=5: return "유물 회수 완료" if e.opened.has(i) else e.deep.prompt(i)
-	if not e.opened.has(i): return "금빛 상자 찾기"
-	if i==0: return "황동 열쇠 발견"
+	if not e.visited.has(i): return Loc.t("미탐사")
+	if i>=7: return Loc.t("장신구 적용 중") if e.opened.has(i) else Loc.t("장신구 상자 열기")
+	if i>=5: return Loc.t("유물 회수 완료") if e.opened.has(i) else e.deep.prompt(i)
+	if not e.opened.has(i): return Loc.t("금빛 상자 찾기")
+	if i==0: return Loc.t("황동 열쇠 발견")
 	if i==1:
-		if game.solved: return "시계 수리 완료"
-		return "멈춘 시계 조사" if game.discovered.has(6) else "26m 황동 열쇠 필요"
-	if game.guide.completed.has(i-2): return "주민 의뢰 완료"
-	return game.guide.NAMES[i-2]+"에게 보상 받기"
+		if game.solved: return Loc.t("시계 수리 완료")
+		return Loc.t("멈춘 시계 조사") if game.discovered.has(6) else Loc.t("26m 황동 열쇠 필요")
+	if game.guide.completed.has(i-2): return Loc.t("주민 의뢰 완료")
+	return game.guide.NAMES[i-2]+Loc.t("에게 보상 받기")
 
 func draw_route():
 	var e = game.expedition
-	text_at(27,44,"지하 탐험 경로",IVORY,26)
-	text_at(27,75,"최고 깊이 %.1fm   ·   비밀 상자 %d / 12" % [game.progress.record,game.lodge.opened.size()],MUTED,17)
+	text_at(27,44,Loc.t("지하 탐험 경로"),IVORY,26)
+	text_at(27,75,Loc.t("최고 깊이 %.1fm   ·   비밀 상자 %d / 12") % [game.progress.record,game.lodge.opened.size()],MUTED,17)
 	draw_line(Vector2(304,36),Vector2(432,36),Color("38616b"),6)
 	draw_line(Vector2(304,36),Vector2(304+128*clampf(game.progress.record/500.0,0,1),36),MINT,6)
 	draw_line(Vector2(48,108),Vector2(48,471),Color("38616b"),4)
@@ -93,9 +95,9 @@ func draw_route():
 		var end = i==10
 		var visited = game.progress.record>=500 if end else e.visited.has(i)
 		var done = visited
-		var title = "최심부"
+		var title = Loc.t("최심부")
 		var depth = 500
-		var note = "탐험 완료" if visited else "500m 도달"
+		var note = Loc.t("탐험 완료") if visited else Loc.t("500m 도달")
 		var tint = GOLD
 		if not end:
 			title = e.NAMES[i]
@@ -113,8 +115,8 @@ func draw_route():
 		draw_string(font,Vector2(262,y+10),note,HORIZONTAL_ALIGNMENT_RIGHT,172,15,MINT if done else (GOLD if visited else MUTED))
 
 func draw_badges():
-	text_at(27,44,"탐험 배지",IVORY,26)
-	text_at(27,75,"달성한 목표   %d / 8" % earned(),MUTED,17)
+	text_at(27,44,Loc.t("탐험 배지"),IVORY,26)
+	text_at(27,75,Loc.t("달성한 목표   %d / 8") % earned(),MUTED,17)
 	var y = 120
 	for task in challenges():
 		var done = task[2]>=task[3]

@@ -1,5 +1,7 @@
 extends VBoxContainer
 
+const Loc = preload("res://locales.gd")
+
 const Catalog = preload("res://catalog.gd")
 const LIFETIME = 2.7
 var entries = []
@@ -25,7 +27,13 @@ func push(kind,first):
 	entry.count += 1
 	entry.life = LIFETIME
 	entry.box.modulate.a = 1
+	refresh_entry(entry)
+
+func refresh_entry(entry):
+	var kind = entry.kind
+	var tier = Catalog.TIERS[kind]
 	entry.name.text = Catalog.NAMES[kind]+"  +%d" % entry.count
+	entry.note.text = (Loc.t("첫 발견   ·   ") if entry.first else "")+Catalog.LABELS[tier]+Loc.t("   ·   개당 %d원") % Catalog.VALUES[kind]
 
 func make_entry(kind,first):
 	var card = Panel.new()
@@ -44,8 +52,7 @@ func make_entry(kind,first):
 	icon.set_kind(kind)
 	var heading = line(card,Vector2(58,3),18,Color.WHITE)
 	var note = line(card,Vector2(58,30),15,frame.border_color)
-	note.text = ("첫 발견   ·   " if first else "")+Catalog.LABELS[tier]+"   ·   개당 %d원" % Catalog.VALUES[kind]
-	return {"name":heading,"box":card,"count":0,"kind":kind,"life":LIFETIME}
+	return {"name":heading,"note":note,"first":first,"box":card,"count":0,"kind":kind,"life":LIFETIME}
 
 func line(card,pos,px,color):
 	var label = Label.new()

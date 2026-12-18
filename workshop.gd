@@ -1,11 +1,19 @@
 extends Node3D
 
+const Loc = preload("res://locales.gd")
+
 const FREIGHT = [1800,3600,7200]
 const CAPACITY = [0,16,40,80]
 const ROBOT = 2400
 const BASE = [300,650,1300,2600]
-const SKILLS = ["가벼운 손잡이  ·  체력 −2","균형추  ·  체력 −1","냉각 모터  ·  간격 −15%","태양 집광판  ·  반경 +0.25m"]
-const MODS = ["","고속 기어  ·  간격 −12%","확장 날  ·  반경 +0.20m"]
+const _SKILLS = ["가벼운 손잡이  ·  체력 −2","균형추  ·  체력 −1","냉각 모터  ·  간격 −15%","태양 집광판  ·  반경 +0.25m"]
+static var SKILLS:
+	get: return Loc.group("workshop.SKILLS", _SKILLS)
+
+const _MODS = ["","고속 기어  ·  간격 −12%","확장 날  ·  반경 +0.20m"]
+static var MODS:
+	get: return Loc.group("workshop.MODS", _MODS)
+
 var game
 var freight = 0
 var automatic = true
@@ -15,7 +23,10 @@ var upgrades = [0,0,0,0]
 var selected = [0,0,0,0]
 var centers = []
 var veins = {}
-const SEAMS = ["별빛 사파이어","용의 눈","극광석"]
+const _SEAMS = ["별빛 사파이어","용의 눈","극광석"]
+static var SEAMS:
+	get: return Loc.group("workshop.SEAMS", _SEAMS)
+
 const TINT = ["82d6ff","ffb08a","cbabff"]
 var found = {}
 var banner = -1
@@ -121,7 +132,7 @@ func observe(dt,removed=[]):
 
 func scan():
 	if not robot or game.lodge.inside:
-		game.message("공방 [U]에서 탐사 로봇을 구입하고 밖에서 사용하세요")
+		game.message(Loc.t("공방 [U]에서 탐사 로봇을 구입하고 밖에서 사용하세요"))
 		return
 	var h = game.lodge
 	if h.radar=="광맥" and h.scan_left>0:
@@ -138,12 +149,12 @@ func scan():
 			h.marker = pos
 			best = dist
 	if best==INF:
-		game.message("탐사 완료   ·   남은 희귀 광맥이 없어요")
+		game.message(Loc.t("탐사 완료   ·   남은 희귀 광맥이 없어요"))
 		return
 	h.radar = "광맥"
 	h.scan_left = 15
 	game.sound.play("signal2")
-	game.message("루미   ·   희귀 광맥 발견!   %.1fm   /   C로 안내 종료" % sqrt(best))
+	game.message(Loc.t("루미   ·   희귀 광맥 발견!   %.1fm   /   C로 안내 종료") % sqrt(best))
 
 func delay_factor():
 	var i = game.equipped
@@ -179,7 +190,7 @@ func buy(id):
 		robot = true
 	else: return
 	art.update_facilities()
-	finish("운송기 설치 완료   ·   지하에서 가방이 차면 자동 발송" if id==0 else "루미 준비 완료   ·   C로 광맥 찾기")
+	finish(Loc.t("운송기 설치 완료   ·   지하에서 가방이 차면 자동 발송") if id==0 else Loc.t("루미 준비 완료   ·   C로 광맥 찾기"))
 
 func improve(branch):
 	var i = game.equipped
@@ -208,7 +219,7 @@ func send(preview=false):
 	if sent>0:
 		cargo.append_array(shipment)
 		game.bag = kept
-		finish("지상으로 %d개 발송   ·   창고 %d / %d" % [sent,cargo.size(),CAPACITY[freight]])
+		finish(Loc.t("지상으로 %d개 발송   ·   창고 %d / %d") % [sent,cargo.size(),CAPACITY[freight]])
 	return sent
 
 func quote():
@@ -222,14 +233,14 @@ func sell():
 	cargo.clear()
 	game.cash += amount
 	game.guide.sold = true
-	finish("창고 판매 완료   +%d원" % amount)
+	finish(Loc.t("창고 판매 완료   +%d원") % amount)
 
 func withdraw():
 	if not surface(): return
 	var count = mini(game.capacity-game.bag.size(),cargo.size())
 	if count<=0: return
 	for n in count: game.bag.append(cargo.pop_front())
-	finish("가방으로 %d개 옮겼어요" % count)
+	finish(Loc.t("가방으로 %d개 옮겼어요") % count)
 
 func toggle():
 	automatic = not automatic

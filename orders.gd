@@ -1,7 +1,9 @@
 extends RefCounted
 
+const Loc = preload("res://locales.gd")
+
 # IDs are stable so an accepted order stays the same after going deeper.
-const JOBS = [
+const _JOBS = [
 	["빵집의 새 오븐", {0:2,1:1}, "소미가 오븐 손잡이와 장식에 쓸 재료를 찾고 있어요."],
 	["기념 동전 전시", {1:2,0:1}, "로이가 마을의 첫 전시회를 준비하고 있어요."],
 	["승강기 배선 교체", {0:3}, "루카가 낡은 배선을 바꿀 구리를 부탁했어요."],
@@ -13,6 +15,9 @@ const JOBS = [
 	["지하 정글 표본", {14:1,15:1}, "이슬이 정글의 빛을 연구할 표본을 부탁했어요."],
 	["바닷속의 흔적", {20:1,21:1}, "솔이 이곳이 바다였다는 증거를 전시하고 싶대요."]
 ]
+static var JOBS:
+	get: return Loc.group("orders.JOBS", _JOBS)
+
 const DEPTHS = [0,0,0,0,0,26,42,72,126,184]
 var game
 var active = -1
@@ -82,6 +87,6 @@ func deliver():
 	completed += 1
 	active = -1
 	game.sound.play("sale")
-	game.message("납품 완료   +%d원   ·   누적 %d건" % [payout,completed])
+	game.message(Loc.t("납품 완료   +%d원   ·   누적 %d건") % [payout,completed])
 	game.SaveData.write(game)
 	return true

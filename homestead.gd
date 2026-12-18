@@ -1,13 +1,24 @@
 extends Node3D
 
+const Loc = preload("res://locales.gd")
+
 const ORIGIN = Vector3(60,0,0)
 const DOOR = Vector3(0,0.5,8.25)
-const DECOR = ["직조 러그","화분 한 쌍","청록색 소파"]
+const _DECOR = ["직조 러그","화분 한 쌍","청록색 소파"]
+static var DECOR:
+	get: return Loc.group("homestead.DECOR", _DECOR)
+
 const PRICES = [150,250,450]
 const RECIPES = [{0:2,1:1},{2:2,3:1},{0:2,2:1}]
-const GOODS = ["금속 탐지기","보물 탐지기","자석 장갑"]
+const _GOODS = ["금속 탐지기","보물 탐지기","자석 장갑"]
+static var GOODS:
+	get: return Loc.group("homestead.GOODS", _GOODS)
+
 const EXPENSE = [1200,900,500,1200,650]
-const BONUS = ["판매가 +10%","채굴 간격 10% 단축","빵 하나 더","체력 강화 +30으로 변경","급행 개통과 지상 V 호출"]
+const _BONUS = ["판매가 +10%","채굴 간격 10% 단축","빵 하나 더","체력 강화 +30으로 변경","급행 개통과 지상 V 호출"]
+static var BONUS:
+	get: return Loc.group("homestead.BONUS", _BONUS)
+
 var game
 var inside = false
 var decor = {}
@@ -80,8 +91,11 @@ func restore(data):
 
 func placard(parent,text,pos,scale_value=0.005,angle=0.0):
 	var label = Label3D.new()
-	label.text = game.keys.text(text)
-	if text.contains("["):
+	if parent!=display:
+		Loc.sign_text(label,text)
+	else:
+		label.text = game.keys.text(text)
+	if text.contains(" G "):
 		label.add_to_group("binding_sign")
 		label.set_meta("original",text)
 	label.font_size = 48
@@ -160,7 +174,7 @@ func refresh_gallery():
 		var index = page*6+i
 		gallery.lights[i].emission = Color("61dad1")*0.57 if index<ids.size() else Color.BLACK
 		if index>=ids.size():
-			placard(display,"미발견",p+Vector3(0,0.55,0.69),0.004)
+			placard(display,Loc.t("미발견"),p+Vector3(0,0.55,0.69),0.004)
 			continue
 		var id = ids[index]
 		var model = replica(id)
@@ -169,7 +183,7 @@ func refresh_gallery():
 		model.position = p+Vector3.UP*1.8
 		model.scale *= 1.55
 		placard(display,game.LOOT[id],p+Vector3(0,0.55,0.69),0.004)
-	placard(display,"도감 복제품   ·   %d종    /    G  다음 전시" % ids.size(),Vector3(0,2.98,-5.32),0.0048)
+	placard(display,Loc.t("도감 복제품   ·   %d종    /    G  다음 전시") % ids.size(),Vector3(0,2.98,-5.32),0.0048)
 
 func replica(id):
 	if not id in game.Catalog.CHESTS: return game.deposits.loot_model(id)
@@ -234,7 +248,7 @@ func enter():
 	game.stamina = game.maximum
 	game.tool.hide()
 	refresh_gallery()
-	game.message("집에 돌아왔어요   ·   E 관리   G 전시 교체   R 나가기")
+	game.message(Loc.t("집에 돌아왔어요   ·   E 관리   G 전시 교체   R 나가기"))
 	game.SaveData.write(game)
 
 func leave():
@@ -246,7 +260,7 @@ func leave():
 	game.camera.rotation.x = -0.12
 	game.tool.show()
 	game.recall = 0
-	game.message("마당으로 나왔어요")
+	game.message(Loc.t("마당으로 나왔어요"))
 	game.SaveData.write(game)
 
 func finish(text):
@@ -260,7 +274,7 @@ func furnish(i):
 		decor[i] = true
 	else: decor[i] = not decor[i]
 	furniture[i].visible = decor[i]
-	finish(DECOR[i]+(" 배치 완료" if decor[i] else " 보관 완료"))
+	finish(DECOR[i]+(Loc.t(" 배치 완료") if decor[i] else Loc.t(" 보관 완료")))
 
 func required(kind):
 	return 0 if tracked<0 else RECIPES[tracked].get(kind,0)
@@ -280,13 +294,13 @@ func ready_to_craft(i):
 func craft(i):
 	if made.has(i): return
 	if not ready_to_craft(i):
-		game.message("가방에 재료가 부족해요")
+		game.message(Loc.t("가방에 재료가 부족해요"))
 		return
 	for kind in RECIPES[i]:
 		for n in RECIPES[i][kind]: game.bag.erase(kind)
 	made[i] = true
 	if tracked==i: tracked = -1
-	finish(GOODS[i]+" 제작 완료")
+	finish(GOODS[i]+Loc.t(" 제작 완료"))
 
 func expand(i):
 	if expanded.has(i) or not game.pay(EXPENSE[i]): return
@@ -296,7 +310,7 @@ func expand(i):
 		game.express = true
 	extend_shop(i)
 	game.town.art.decorate()
-	finish(game.SHOPS[i]+" 확장 완료")
+	finish(game.SHOPS[i]+Loc.t(" 확장 완료"))
 
 func extend_shop(i):
 	game.village.crowns[i].position.y += 1.3
@@ -352,12 +366,12 @@ func dig_pose(hit):
 func befriend():
 	if not adopted:
 		if game.discovered.size()<3:
-			game.message("도감 3종을 모으면 토리가 합류해요")
+			game.message(Loc.t("도감 3종을 모으면 토리가 합류해요"))
 			return
 		adopted = true
 	following = not following
 	place_pet(0)
-	finish("토리 동행 · 줍기 거리 +1m" if following else "토리가 집에서 쉬고 있어요")
+	finish(Loc.t("토리 동행 · 줍기 거리 +1m") if following else Loc.t("토리가 집에서 쉬고 있어요"))
 
 func place_pet(dt):
 	pet.visible = inside or following
@@ -402,15 +416,15 @@ func uncover(cells):
 		match rng.randi_range(0,2):
 			0:
 				game.cash += amount
-				opened[id] = "%d원" % amount
+				opened[id] = Loc.t("%d원") % amount
 			1:
 				game.bread += 3
 				game.stamina = game.maximum
-				opened[id] = "빵 3개와 체력 회복"
+				opened[id] = Loc.t("빵 3개와 체력 회복")
 			2:
 				game.maximum += 5
 				game.stamina += 5
-				opened[id] = "최대 체력 +5"
+				opened[id] = Loc.t("최대 체력 +5")
 		var chest = Node3D.new()
 		add_child(chest)
 		chest.position = Vector3(cell)
@@ -422,7 +436,7 @@ func uncover(cells):
 		tween.tween_property(chest,"position:y",cell.y+0.35,0.32)
 		tween.tween_property(chest,"scale",Vector3.ONE*0.01,0.52)
 		tween.tween_callback(chest.queue_free)
-		finish("비밀 상자 발견!   "+opened[id])
+		finish(Loc.t("비밀 상자 발견!   ")+opened[id])
 
 func scan():
 	if inside: return
@@ -431,11 +445,11 @@ func scan():
 	elif made.has(0) and radar!="금속": radar = "금속"
 	else: radar = ""
 	if not made.has(0) and not made.has(1):
-		game.message("집 제작대에서 탐지기를 만드세요")
+		game.message(Loc.t("집 제작대에서 탐지기를 만드세요"))
 		return
 	if radar.is_empty():
 		scan_left = 0
-		game.message("탐지 종료")
+		game.message(Loc.t("탐지 종료"))
 		return
 	var best = 18.0 if radar=="보물" else 9.0
 	scan_left = 0
@@ -451,8 +465,8 @@ func scan():
 			scan_left = 10
 	if scan_left>0:
 		game.sound.play("find")
-		game.message(radar+" 탐지 · 표식을 따라가세요")
-	else: game.message(radar+" 탐지 범위에 신호가 없어요")
+		game.message(Loc.t(radar)+Loc.t(" 탐지 · 표식을 따라가세요"))
+	else: game.message(Loc.t(radar)+Loc.t(" 탐지 범위에 신호가 없어요"))
 
 func step(dt):
 	place_pet(dt)

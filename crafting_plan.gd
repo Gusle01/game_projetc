@@ -1,9 +1,14 @@
 extends PanelContainer
 
+const Loc = preload("res://locales.gd")
+
 var menu
 var cards = []
+var heading = Label.new()
 var note = Label.new()
-const EFFECTS = ["금속 탐지 9m","비밀 상자 탐지 18m","줍기 거리 +0.7m"]
+const _EFFECTS = ["금속 탐지 9m","비밀 상자 탐지 18m","줍기 거리 +0.7m"]
+static var EFFECTS:
+	get: return Loc.group("crafting_plan.EFFECTS", _EFFECTS)
 
 func setup(owner):
 	menu = owner
@@ -18,9 +23,7 @@ func setup(owner):
 	var list = VBoxContainer.new()
 	add_child(list)
 	list.add_theme_constant_override("separation",14)
-	var heading = Label.new()
 	list.add_child(heading)
-	heading.text = "제작 목표"
 	heading.add_theme_font_size_override("font_size",26)
 	heading.add_theme_color_override("font_color",Color("ffcf71"))
 	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -48,6 +51,7 @@ func select(i):
 	menu.refresh()
 
 func refresh():
+	heading.text = Loc.t("제작 목표")
 	var h = menu.game.lodge
 	for i in cards.size():
 		var b = cards[i]
@@ -58,11 +62,11 @@ func refresh():
 		bg.border_color = Color("ffce69") if active else Color.TRANSPARENT
 		b.add_theme_stylebox_override("normal",bg)
 		b.add_theme_color_override("font_color",Color("ffe3a0") if active else Color("e5f4f3"))
-		var state = "완성" if b.disabled else ("추적 중" if active else "선택")
+		var state = Loc.t("완성") if b.disabled else (Loc.t("추적 중") if active else Loc.t("선택"))
 		b.text = "%s   ·   %s\n%s" % [h.GOODS[i],state,EFFECTS[i]]
 		if not b.disabled: b.text += "\n"+h.materials(i)
-	note.text = "장비를 선택하면 판매할 때\n필요한 재료만 남겨요."
+	note.text = Loc.t("장비를 선택하면 판매할 때\n필요한 재료만 남겨요.")
 	if h.tracked>=0:
-		note.text = ("집 제작대에서 만들 수 있어요." if h.ready_to_craft(h.tracked) else "필요한 수량만 자동 보관해요.")+"\n다시 선택하면 추적을 멈춰요."
+		note.text = (Loc.t("집 제작대에서 만들 수 있어요.") if h.ready_to_craft(h.tracked) else Loc.t("필요한 수량만 자동 보관해요."))+Loc.t("\n다시 선택하면 추적을 멈춰요.")
 	elif h.made.size()==cards.size():
-		note.text = "장비를 모두 완성했어요!\nT로 탐지기를 전환하세요."
+		note.text = Loc.t("장비를 모두 완성했어요!\nT로 탐지기를 전환하세요.")

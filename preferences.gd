@@ -1,8 +1,18 @@
 extends RefCounted
 
+const Loc = preload("res://locales.gd")
+
 # Title-screen changes must not start an expedition or touch its saved position.
 const PATH = "user://yard_preferences.cfg"
 const DEFAULT_SAVE = "user://yard_v8.save"
+
+# Language belongs to this device, independent of the expedition save.
+static func language(game,path=PATH):
+	var config = ConfigFile.new()
+	if game.save_path==DEFAULT_SAVE and FileAccess.file_exists(path) and config.load(path)==OK:
+		var code = config.get_value("settings","language","ko")
+		if code is String and Loc.LANGUAGES.has(code): return code
+	return "ko"
 
 static func capture(game):
 	return {
@@ -31,6 +41,7 @@ static func save_local(game,path=PATH):
 	if game.save_path!=DEFAULT_SAVE: return true
 	var config = ConfigFile.new()
 	var data = capture(game)
+	data.language = Loc.language
 	for key in data:
 		config.set_value("settings",key,data[key])
 	return config.save(path)==OK

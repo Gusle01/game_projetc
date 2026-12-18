@@ -1,5 +1,7 @@
 extends Node3D
 
+const Loc = preload("res://locales.gd")
+
 const Parts = preload("res://character.gd")
 var game
 var rings = []
@@ -91,4 +93,4 @@ func _process(dt):
 		if delta.y<0.4 and delta.x<1.32 and delta.z<3.35:
 			var hot = p.position.y< -380
 			game.stamina = clampf(game.stamina+dt*(-7 if hot else 10),0,game.maximum)
-			game.hint.text = "용암 열기   ·   체력 감소" if hot else "호수의 기운   ·   체력 회복"
+			game.hint.text = Loc.t("용암 열기   ·   체력 감소") if hot else Loc.t("호수의 기운   ·   체력 회복")
