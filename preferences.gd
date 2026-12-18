@@ -6,7 +6,7 @@ const DEFAULT_SAVE = "user://yard_v8.save"
 
 static func capture(game):
 	return {
-		"bindings":game.keys.custom.duplicate(),
+		"bindings":game.keys.custom.duplicate(),"key_schema":2,
 		"headlamp":game.atmosphere.enabled,"brightness":game.atmosphere.brightness,"echo":game.sound.echo_level,
 		"fov":game.camera.fov,"sensitivity":game.sensitivity,
 		"compact":game.hud.compact,"muted":game.sound.muted,
@@ -15,7 +15,7 @@ static func capture(game):
 	}
 
 static func apply(game,data):
-	game.keys.restore(data.get("bindings",{}))
+	game.keys.restore(data.get("bindings",{}),data.get("key_schema",1)<2)
 	game.atmosphere.enabled = data.get("headlamp",true)
 	game.atmosphere.brightness = clampi(data.get("brightness",100),40,160)
 	game.sound.echo_level = clampi(data.get("echo",70),0,100)
@@ -40,6 +40,7 @@ static func load_local(game,path=PATH):
 	var config = ConfigFile.new()
 	if config.load(path)!=OK or not config.has_section("settings"): return
 	var data = capture(game)
+	data.key_schema = 1
 	for key in data:
 		var value = config.get_value("settings",key,data[key])
 		if typeof(value)==typeof(data[key]): data[key] = value

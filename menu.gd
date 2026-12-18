@@ -22,6 +22,9 @@ var exit_shade = ColorRect.new()
 var page = 0
 const PAGE_SIZE = 6
 const KEYS = -23
+const MAP = -25
+const BUILD = -26
+const FACILITY = -27
 const TRAVEL = -24
 const RISK = -22
 const LIFE = -21
@@ -158,6 +161,8 @@ func _ready():
 		stack.setup(self)
 		inventory.append(stack)
 	panel.add_child(list_space)
+	panel.add_child(game.atlas)
+	game.atlas.hide()
 	panel.add_child(settings)
 	settings.setup(game)
 	line(info,18,"ffffff")
@@ -226,6 +231,7 @@ func leave_motion():
 
 func show_page(index):
 	game.blasting.cancel()
+	game.building.cancel()
 	var opening = not visible
 	if not get_tree().paused:
 		paused_here = true
@@ -322,7 +328,7 @@ func refresh_content():
 	workbench.overview.visible = shop==WORKSHOP and workbench.tab==0
 	card.custom_minimum_size.x = 728 if shop==-1 else (640 if shop>=0 else 570)
 	if shop in [-2,-7,-5,ORDERS]: card.custom_minimum_size.x = 690
-	if shop in [WORKSHOP,TOWN,REPORT,LIFE,RISK,TRAVEL,KEYS,HELP]: card.custom_minimum_size.x = 760
+	if shop in [WORKSHOP,TOWN,REPORT,LIFE,RISK,TRAVEL,KEYS,HELP,MAP,BUILD,FACILITY]: card.custom_minimum_size.x = 760
 	panel.add_theme_constant_override("separation",4 if shop in [0,-2] else 6)
 	options.add_theme_constant_override("separation",6 if shop in [0,-2,WORKSHOP] else 10)
 	card.visible = shop!=BOOK
@@ -333,7 +339,7 @@ func refresh_content():
 		row.reset()
 		row.add_theme_color_override("font_color",Color("def1f3"))
 	dialogue.visible = shop>=0 or shop in [-8,ORDERS]
-	shade.material = backdrop if dialogue.visible or shop in [-1,-2,-4,-5,-7,BOOK,WORKSHOP,SITE,TOWN,REPORT,LIFE,RISK,TRAVEL,KEYS,HELP] else null
+	shade.material = backdrop if dialogue.visible or shop in [-1,-2,-4,-5,-7,BOOK,WORKSHOP,SITE,TOWN,REPORT,LIFE,RISK,TRAVEL,KEYS,HELP,MAP,BUILD,FACILITY] else null
 	alternate = false
 	close.text = "대화 마치기   [Esc]" if dialogue.visible else "돌아가기   [Esc]"
 	close.visible = shop!=-3
@@ -341,6 +347,7 @@ func refresh_content():
 	for stack in inventory: stack.hide()
 	journey.visible = shop in [-2,-7]
 	if journey.visible: journey.refresh()
+	game.atlas.visible = shop==MAP
 	settings.visible = shop==-4
 	plan.visible = shop==-1
 	if plan.visible: plan.refresh()
@@ -363,6 +370,12 @@ func refresh_content():
 		return
 	if shop==WORKSHOP:
 		workbench.draw()
+		return
+	if shop in [MAP,BUILD,FACILITY]:
+		action.hide()
+		if shop==MAP: game.atlas.panel(self)
+		elif shop==BUILD: game.building.panel(self)
+		else: game.building.manage(self)
 		return
 	if shop==KEYS:
 		action.hide()
@@ -406,8 +419,8 @@ func refresh_content():
 			"좌클릭  채굴   ·   1–4  장비   ·   F  줍기   ·   X  발파   ·   우클릭  취소",
 			"Tab  가방과 제작 목표     ·     B  빵 먹기     ·     T  탐지기",
 			"E  대화   ·   R  귀환석 5초   ·   Z  사다리 설치 / 타기   ·   V  승강기와 구조",
-			"J 도감   ·   Y 탐험 정산   ·   Q 의뢰     ·     H  목표 표시     ·     M  소리",
-			"집에서 G  전시 교체     ·     R  마당     ·     V  지상 급행"
+			"J 도감   ·   Y 탐험 정산   ·   Q 의뢰     ·     H  목표 표시     ·     F6  소리",
+			"M  지도   ·   G  광산 건설 / 집 전시 교체   ·   R  마당   ·   V  지상 급행"
 		]
 		for i in controls.size():
 			rows[i].show()
@@ -608,6 +621,9 @@ func shop_page():
 				var buy = choice(text,g.travel.buy.bind(stone),supplies)
 				buy.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 				buy.disabled = g.cash<(300 if stone else 80)
+			var lumber = choice("목재 +5   100원",g.building.buy,supplies)
+			lumber.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			lumber.disabled = g.cash<100
 			if not g.drill:
 				Offer.new().attach(action,g,"전동 드릴",tool_stats(2),g.social.price(1,g.PRICES.drill),2,true)
 			elif g.capacity<20:

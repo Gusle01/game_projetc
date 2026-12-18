@@ -233,6 +233,7 @@ func tick(dt):
 	game.blasting.collapse([top,top+Vector3.LEFT*0.4,top+Vector3.RIGHT*0.4])
 	if exposed():
 		var damage = 3 if game.risk.gear.has(0) else 12
+		if game.building.nearby(6,4): damage = ceili(damage*0.5)
 		game.stamina = maxf(0,game.stamina-damage)
 		game.message("낙석에 맞았어요   ·   체력 −%d" % damage)
 	else: game.message("낙석을 피했어요!")

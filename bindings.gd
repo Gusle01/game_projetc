@@ -5,8 +5,8 @@ const DIG = -MOUSE_BUTTON_LEFT
 const CANCEL = -MOUSE_BUTTON_RIGHT
 const GROUPS = [
 	{KEY_W:"앞으로 / 오르기",KEY_S:"뒤로 / 내리기",KEY_A:"왼쪽",KEY_D:"오른쪽",KEY_SPACE:"점프",DIG:"채굴 / 발파",CANCEL:"발파 취소",KEY_X:"폭약",KEY_F:"줍기",KEY_E:"상호작용",KEY_B:"빵 먹기",KEY_L:"랜턴"},
-	{KEY_Z:"사다리",KEY_V:"승강기 / 구조",KEY_R:"귀환석 / 집 나가기",KEY_T:"탐지기",KEY_C:"루미",KEY_G:"전시 교체",KEY_1:"장비 1",KEY_2:"장비 2",KEY_3:"장비 3",KEY_4:"장비 4",KEY_H:"목표 표시",KEY_M:"소리"},
-	{KEY_TAB:"가방",KEY_J:"발견 도감",KEY_K:"장비 도감",KEY_I:"탐험 수첩",KEY_Y:"정산",KEY_Q:"의뢰",KEY_U:"공방",KEY_P:"마을",KEY_N:"주민",KEY_F1:"도움말",KEY_F5:"저장"}
+	{KEY_Z:"사다리",KEY_V:"승강기 / 구조",KEY_R:"귀환석 / 집 나가기",KEY_T:"탐지기",KEY_C:"루미",KEY_G:"건설 / 전시 교체",KEY_1:"장비 1",KEY_2:"장비 2",KEY_3:"장비 3",KEY_4:"장비 4",KEY_H:"목표 표시",KEY_F6:"소리"},
+	{KEY_TAB:"가방",KEY_J:"발견 도감",KEY_K:"장비 도감",KEY_I:"탐험 수첩",KEY_Y:"정산",KEY_Q:"의뢰",KEY_U:"공방",KEY_P:"마을",KEY_N:"주민",KEY_F1:"도움말",KEY_F5:"저장",KEY_M:"지하 지도"}
 ]
 const SHORT = {KEY_UP:"↑",KEY_DOWN:"↓",KEY_LEFT:"←",KEY_RIGHT:"→",KEY_BACKSPACE:"⌫",KEY_DELETE:"Del",KEY_PAGEUP:"PgUp",KEY_PAGEDOWN:"PgDn",KEY_SHIFT:"⇧",KEY_CTRL:"Ctrl",KEY_SPACE:"Space"}
 const MOUSE = {-1:"좌클릭",-2:"우클릭",-3:"중클릭",-8:"측면1",-9:"측면2"}
@@ -21,14 +21,25 @@ var pattern = RegEx.new()
 
 func _init():
 	for group in GROUPS: actions.merge(group)
-	pattern.compile("(?<![A-Za-z0-9])(WASD|Tab|Space|F1|F5|좌클릭|우클릭|[A-Z])(?![A-Za-z0-9])")
+	pattern.compile("(?<![A-Za-z0-9])(WASD|Tab|Space|F1|F5|F6|좌클릭|우클릭|[A-Z])(?![A-Za-z0-9])")
 
 func valid(code):
 	return MOUSE.has(code) or (code>0 and code not in [KEY_ESCAPE,KEY_ENTER,KEY_KP_ENTER,KEY_META] and not OS.get_keycode_string(code).is_empty())
 
-func restore(data):
+func restore(data,legacy=false):
 	custom = {}
 	if not data is Dictionary: return
+	if legacy:
+		# Preserve custom mute bindings, including swaps with another action.
+		data = data.duplicate()
+		if data.has(KEY_M): data[KEY_F6] = data[KEY_M]
+		data.erase(KEY_M)
+		if KEY_M in data.values(): data[KEY_M] = KEY_F6
+		elif KEY_F6 in data.values() and not data.has(KEY_F6):
+			data[KEY_F6] = KEY_M
+			var spare = KEY_F7
+			while spare in data.values(): spare += 1
+			data[KEY_M] = spare
 	var used = {}
 	for id in actions:
 		var code = data.get(id,id)

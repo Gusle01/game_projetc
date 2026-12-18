@@ -115,9 +115,9 @@ func shortcuts():
 	if game.lodge.inside: return [["E","집 관리와 제작"],["G","전시 교체"],["N","주민"],["R","마당으로"]]
 	if compact or game.pickup_target!=null: return []
 	if game.player.position.y>=0:
-		return [["WASD","이동"],["좌클릭","채굴"],["Tab","가방"],["K","장비"],["U","공방"],["P","마을"],["N","축제" if game.social.festival() else "주민"],["F1","도움말"]]
+		return [["WASD","이동"],["좌클릭","채굴"],["Tab","가방"],["K","장비"],["U","공방"],["M","지도"],["N","축제" if game.social.festival() else "주민"],["F1","도움말"]]
 	var scan = game.lodge.made.has(0) or game.lodge.made.has(1)
-	return [["T","탐지기"] if scan else ["좌클릭","채굴"],["F","줍기"],["Tab","가방"],["L","랜턴" if game.atmosphere.enabled else "랜턴 켜기"],["Z","사다리 %d" % game.travel.stock],["R","귀환석 %d" % game.travel.stones],["V","승강기"]]
+	return [["T","탐지기"] if scan else ["좌클릭","채굴"],["F","줍기"],["Tab","가방"],["M","지도"],["G","건설"],["Z","사다리 %d" % game.travel.stock],["R","귀환석 %d" % game.travel.stones],["V","승강기"]]
 
 func draw_hints():
 	if game.notice.visible and not game.notice.text.is_empty():

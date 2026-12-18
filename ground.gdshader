@@ -5,6 +5,8 @@ uniform vec3 aim;
 uniform float blast_radius = 0.0;
 uniform float fracture = 0.0;
 uniform float lamp_power = 0.0;
+uniform int source_count = 0;
+uniform vec4 sources[3];
 
 void vertex() {
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -77,6 +79,15 @@ void fragment() {
 		float reach = 1.0-smoothstep(2.0,10.0,length(VERTEX));
 		float diffuse = max(0.0,dot(NORMAL,VIEW));
 		EMISSION += (base*vec3(0.48,0.40,0.32)+vec3(0.036,0.026,0.016))*cone*reach*lamp_power*(0.35+0.65*diffuse);
+	}
+	// Soft reflected light on nearby stone. A negative radius denotes a cool electric lamp.
+	for (int i = 0; i < source_count; i++) {
+		vec3 delta = sources[i].xyz - world;
+		float radius = abs(sources[i].w);
+		float range_fade = 1.0 - smoothstep(0.0, radius * 0.8, length(delta));
+		float facing = max(0.0, dot(NORMAL, normalize(mat3(VIEW_MATRIX) * delta)));
+		vec3 hue = sources[i].w < 0.0 ? vec3(0.29,0.76,0.96) : vec3(1.0,0.44,0.13);
+		EMISSION += (base * 0.75 + vec3(0.055)) * hue * range_fade * (0.25+facing);
 	}
 	ALBEDO = base;
 	ROUGHNESS = 0.94 - rock*near_wall*(0.14+0.12*seam);

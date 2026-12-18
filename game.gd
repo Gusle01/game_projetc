@@ -9,6 +9,8 @@ const LOOT = Catalog.NAMES
 const VALUES = Catalog.VALUES
 var engraving = preload("res://engraving.gd").new()
 var forge = preload("res://forge.gd").new()
+var building = preload("res://building.gd").new()
+var atlas = preload("res://mine_map.gd").new()
 var keys = preload("res://bindings.gd").new()
 var travel = preload("res://travel.gd").new()
 var risk = preload("res://risk.gd").new()
@@ -205,6 +207,7 @@ func _ready():
 	add_child(trail)
 	add_child(risk)
 	add_child(travel)
+	add_child(building)
 	add_child(social)
 	add_child(sound)
 	add_child(menu)
@@ -260,6 +263,7 @@ func _ready():
 	expedition.generate()
 	trail.build()
 	risk.build()
+	atlas.setup(self)
 	guide.setup()
 	lodge.setup(self)
 	workshop.setup()
@@ -270,6 +274,7 @@ func _ready():
 	village.update(day_time)
 	add_child(atmosphere)
 	atmosphere.setup(self)
+	building.setup()
 	started = get_tree().current_scene != self
 	if not started: menu.show_page(-3)
 
@@ -312,6 +317,7 @@ func _input(event):
 	if event is InputEventMouseButton and event.pressed: raw = -event.button_index
 	var code = keys.action(raw)
 	if menu.visible:
+		if menu.shop==menu.FACILITY and get_viewport().gui_get_focus_owner() is LineEdit and raw!=KEY_ESCAPE: return
 		if menu.shop==menu.KEYS:
 			if keys.waiting and raw!=0 and (not keys.conflict or raw>0):
 				keys.capture(raw)
@@ -345,6 +351,8 @@ func _input(event):
 				if code==KEY_ESCAPE: menu.book.inspect(false)
 				else: menu.book.preview(clampi(menu.book.sample+(1 if code==KEY_RIGHT else -1),0,5))
 			elif (code in [KEY_ESCAPE,KEY_TAB,KEY_J,KEY_Q]
+					or (code==KEY_M and menu.shop==menu.MAP)
+					or (code==KEY_G and menu.shop==menu.BUILD)
 					or (code==KEY_V and menu.shop==menu.TRAVEL)
 					or (code==KEY_I and menu.shop==menu.RISK)
 					or (code==KEY_N and menu.shop==menu.LIFE)
@@ -362,6 +370,14 @@ func _input(event):
 			else: return
 			get_viewport().set_input_as_handled()
 		return
+	if building.selecting>=0 and code!=0:
+		if code in [KEY_ESCAPE,keys.CANCEL,KEY_G]:
+			building.cancel()
+			return
+		if code==keys.DIG:
+			if not block_mouse: building.confirm()
+			return
+		if code in [KEY_X,KEY_E]: return
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
 		menu.show_page(-4)
 		return
@@ -382,6 +398,7 @@ func _input(event):
 			KEY_E:
 				if lodge.inside: menu.show_page(-9)
 				elif player.position.distance_to(lodge.DOOR)<2.4: lodge.enter()
+				elif building.target!=null: building.interact()
 				elif risk.active>=0: risk.claim()
 				elif trail.nearby()>=0: trail.unlock()
 				elif sites.nearby()>=0: sites.interact()
@@ -395,6 +412,7 @@ func _input(event):
 				if lodge.inside:
 					lodge.page = (lodge.page+1)%maxi(1,ceili(discovered.size()/6.0))
 					lodge.refresh_gallery()
+				else: menu.show_page(menu.BUILD)
 			KEY_K: menu.book.open(forge.target if forge.target>=0 else equipped)
 			KEY_I: menu.show_page(menu.RISK)
 			KEY_Y: menu.show_page(menu.REPORT)
@@ -422,7 +440,8 @@ func _input(event):
 			KEY_X: blasting.toggle()
 			KEY_F: pickup()
 			KEY_B: eat()
-			KEY_M:
+			KEY_M: atlas.open()
+			KEY_F6:
 				message("소리 켜짐" if sound.toggle() else "소리 꺼짐")
 				if not Preferences.save_local(self): message("소리 설정을 저장하지 못했어요")
 			KEY_F5:
@@ -669,6 +688,7 @@ func dig(hit,normal=Vector3.UP,blast=false):
 	if blast: SaveData.write(self)
 
 func home(show_report=false):
+	building.cancel()
 	travel.climbing = -1
 	travel.docked = false
 	risk.reset()
@@ -721,6 +741,7 @@ func _physics_process(dt):
 		village.update(day_time)
 		lighting_timer = 0.1
 	atmosphere.update(dt)
+	building.lighting(dt)
 	sound.ambience(dt,0.5-player.position.y,village.daylight,village.weather.rain if village.weather.outdoors() else 0.0)
 	if DisplayServer.get_name() != "headless" and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		pickup_target = null
@@ -747,6 +768,7 @@ func _physics_process(dt):
 	if player.position.y < -terrain.LIMIT-6:
 		travel.rescue(true)
 		return
+	atlas.survey()
 	expedition.enter(expedition.room())
 	progress.cross(0.5-player.position.y)
 	trail.tick(dt)
@@ -756,7 +778,9 @@ func _physics_process(dt):
 		release_to_dig = false
 		block_mouse = false
 	blasting.clear_cracks()
-	if blasting.armed:
+	if building.selecting>=0:
+		building.update_preview()
+	elif blasting.armed:
 		blasting.tick()
 	elif not block_mouse and not release_to_dig and keys.down(keys.DIG):
 		if cooldown<=0:
@@ -764,6 +788,8 @@ func _physics_process(dt):
 			if hit: dig(hit.position-hit.normal*0.35,hit.normal)
 		else: blasting.cracks()
 	elif cooldown<=0 and risk.active<0: stamina = min(maximum,stamina+dt*1.5)
+	if risk.active<0 and building.nearby(5,3.0): stamina = minf(maximum,stamina+dt*7)
+	building.focus()
 	var i = nearby()
 	hud.queue_redraw()
 	hint.text = ""
@@ -773,6 +799,10 @@ func _physics_process(dt):
 	# Use the same priority as E so the prompt always describes the selected action.
 	if player.position.distance_to(lodge.DOOR)<2.4:
 		hud.interaction = "내 집  ·  박물관과 제작대"
+	elif building.selecting>=0:
+		hint.text = building.NAMES[building.selecting]+("   ·   좌클릭 설치" if building.ready_to_place else "   ·   설치 불가")+"   /   우클릭 취소"
+	elif building.target!=null:
+		hud.interaction = building.prompt()
 	elif risk.active>=0:
 		hud.interaction = risk.prompt()
 		if hud.interaction.is_empty(): hint.text = risk.hint()
@@ -800,7 +830,7 @@ func _physics_process(dt):
 		if hint.text.is_empty(): hint.text = sites.hint()
 		if hint.text.is_empty(): hint.text = trail.hint()
 	pickup_hint()
-	if travel.climbing>=0 and hud.interaction.is_empty(): hint.text = travel.hint()
+	if building.selecting<0 and travel.climbing>=0 and hud.interaction.is_empty(): hint.text = travel.hint()
 	if release_to_dig or recall>0:
 		hud.interaction = ""
 		hint.text = "귀환석 사용 중   %d%%   ·   움직이면 취소" % (recall*20) if recall>0 else "동굴 발견   ·   채굴을 계속하려면 채굴 키를 놓고 다시 누르세요"

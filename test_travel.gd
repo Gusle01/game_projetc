@@ -74,6 +74,8 @@ func run():
 	assert(g.player.position.y>=0 and t.climbing<0)
 	# Keep random milestone gifts out of the repair ledger.
 	for event in g.progress.DEPTHS.size(): g.progress.events[event] = "완료"
+	# The 400m stop shares space with the cavern whose first visit can pay 150.
+	for room in g.expedition.FLOORS.size(): g.expedition.visited[room] = 0
 	g.cash = 43000
 	for i in t.DEPTHS.size():
 		var part = t.PARTS[i].keys()[0]

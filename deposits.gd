@@ -337,10 +337,11 @@ func illuminate(eye):
 		if i>=pool.size():
 			var lamp = OmniLight3D.new()
 			add_child(lamp)
-			lamp.omni_range = 1.65
+			lamp.omni_range = 1.95
 			lamp.light_energy = 0.85
 			if glow_art: glow_art.halo(lamp,Vector3.ZERO,1.05,"ffffff",0.46)
 			pool.append(lamp)
+		pool[i].light_energy = 0.85 + 0.14*Catalog.TIERS[nearest[i][2]]
 		pool[i].position = nearest[i][1]
 		pool[i].light_color = Color(COLORS[nearest[i][2]])
 		if pool[i].get_child_count()>0:

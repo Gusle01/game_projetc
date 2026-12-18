@@ -121,6 +121,7 @@ func tick(dt,falling):
 		1,3,4: damage = duration*{1:5,3:4,4:7}[i]
 		5: damage = maxf(0,elapsed-maxf(oxygen(),before))*10
 	if gear.has(GUARD[i]): damage *= 0.25 if i==0 else 0.2
+	if i==0 and game.building.nearby(6,4): damage *= 0.5
 	if falling< -11 and game.player.is_on_floor() and not gear.has(2):
 		damage += 10
 		game.message("착지 충격   ·   체력 −10")

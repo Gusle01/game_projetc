@@ -8,6 +8,7 @@ static func write(game):
 		"trail": game.trail.state(),
 		"risk": game.risk.state(),
 		"travel": game.travel.state(),
+		"atlas":game.atlas.state(),"building":game.building.state(),
 		"town": game.town.state(),
 		"engraving": game.engraving.state(),
 		"version": 8, "charges": game.blasting.stock, "sites": game.sites.state(), "forge": game.forge.state(), "workshop": game.workshop.state(), "orders": game.orders.state(), "held": game.held, "lodge": game.lodge.state(), "sold": game.guide.sold, "guide": game.guide.enabled,
@@ -57,6 +58,8 @@ static func restore(game):
 		return false
 	for key in fields: game.set(key,data[key])
 	game.travel.restore(data.get("travel",{}))
+	game.atlas.restore(data.get("atlas",{}))
+	game.building.restore(data.get("building",{}))
 	game.blasting.stock = data.get("charges",0)
 	game.progress.record = data.get("record",maxf(0,0.5-game.deepest.y) if game.deepest!=null else 0.0)
 	game.guide.sold = data.get("sold",game.drill or data.get("steel",false))

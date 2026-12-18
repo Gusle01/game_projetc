@@ -35,7 +35,14 @@ func run():
 	g.atmosphere.update(0)
 	w.tick(0.1)
 	assert(w.surface_fog()==0 and not w.shower.visible)
-	assert(is_equal_approx(town.env.fog_density,0.037))
+	var shallow_fog = town.env.fog_density
+	var shallow_light = town.env.ambient_light_energy
+	assert(shallow_fog>0 and shallow_fog<0.03)
+	g.player.position.y = -451
+	g.atmosphere.update(0)
+	assert(is_equal_approx(town.env.fog_density,0.044))
+	assert(town.env.ambient_light_energy<shallow_light)
+	g.player.position.y = -52
 	g.discovered[2] = true
 	g.lodge.enter()
 	g.atmosphere.update(0)
