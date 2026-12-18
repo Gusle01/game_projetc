@@ -670,3 +670,9 @@ godot --headless --script benchmark_tunnel.gd --fixed-fps 60 --quit-after 100
 
 
 `godot --script benchmark_tunnel.gd --quit-after 240`는 수평 갱도에서 굴착 140회와 바닥·천장 충돌을 검사합니다. 창을 띄우면 프레임 간격도 출력합니다. 수직 동기화 영향을 비교하려면 같은 명령에 `--disable-vsync`를 추가하세요.
+
+### 렌더링 성능 측정
+
+`godot --script benchmark_frames.gd --resolution 1280x720 --disable-vsync --fixed-fps 60 --audio-driver Dummy --quit-after 650`
+
+실제 창에서 같은 시드로 마을, 수직 갱도, 비취 동굴, 연속 채굴을 측정합니다. 기존 저장 파일은 읽거나 쓰지 않습니다. 각 장면에서 처음 30프레임을 제외하고 다음 120프레임의 실제 경과 시간 중앙값과 95번째 백분위수, 그리기 호출 수를 출력합니다. `--fixed-fps`는 시뮬레이션의 시간 간격을 고정합니다. 출력 시간은 화면에 표시된 FPS나 GPU 단독 실행 시간과 다릅니다. 같은 환경에서 프레임 시간이 짧을수록 좋으며 60 FPS의 프레임당 시간은 약 16.7ms입니다.

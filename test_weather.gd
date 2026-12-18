@@ -11,6 +11,8 @@ func run():
 	var town = g.village
 	var w = town.weather
 	assert(w.foliage.size()>0 and w.flowers.size()>0)
+	assert(g.village.find_children("*","MultiMeshInstance3D",true,false).size()>1)
+	assert(town.sun.visible)
 	assert(w.rain==0 and w.mist==0)
 	g.day_time = 0.56
 	town.update(g.day_time)
@@ -35,6 +37,7 @@ func run():
 	g.atmosphere.update(0)
 	w.tick(0.1)
 	assert(w.surface_fog()==0 and not w.shower.visible)
+	assert(not town.sun.visible)
 	var shallow_fog = town.env.fog_density
 	var shallow_light = town.env.ambient_light_energy
 	assert(shallow_fog>0 and shallow_fog<0.03)

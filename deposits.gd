@@ -5,6 +5,9 @@ const Catalog = preload("res://catalog.gd")
 const COLORS = Catalog.COLORS
 var ores := {}
 var visible_ores := {}
+# Fixed crystals only need checking near the camera's current depth.
+var crystal_layers := {}
+var sparkle_mesh: QuadMesh
 # A mined piece retains its source cell even after falling. Inventory drops use integer IDs.
 var loose := {}
 var aim_shapes := {}
@@ -99,6 +102,7 @@ func reveal(removed,flash=false):
 				if obj:
 					remove_child(obj)
 					visible_ores.erase(p)
+					if crystal_layers.has(p.y): crystal_layers[p.y].erase(p)
 				else:
 					obj = loot_model(ores[p])
 				release(p,ores[p],obj,Vector3(p))
@@ -109,6 +113,9 @@ func reveal(removed,flash=false):
 				var obj = loot_model(ores[p])
 				add_child(obj)
 				visible_ores[p] = obj
+				if ores[p] in LUMINOUS:
+					if not crystal_layers.has(p.y): crystal_layers[p.y] = {}
+					crystal_layers[p.y][p] = obj
 				obj.position = exposed_position(cell,p)
 				if flash: sparkle(obj.position - Vector3(offset)*0.17)
 	# Rebuilding a chunk can remove the resting surface of a sleeping body.
@@ -305,18 +312,19 @@ func model(kind):
 
 func sparkle(pos):
 	var star = MeshInstance3D.new()
-	var quad = QuadMesh.new()
-	quad.size = Vector2(0.44,0.58)
-	var mat = ShaderMaterial.new()
-	mat.shader = preload("res://sparkle.gdshader")
-	quad.material = mat
-	star.mesh = quad
+	if sparkle_mesh==null:
+		sparkle_mesh = QuadMesh.new()
+		sparkle_mesh.size = Vector2(0.44,0.58)
+		var mat = ShaderMaterial.new()
+		mat.shader = preload("res://sparkle.gdshader")
+		sparkle_mesh.material = mat
+	star.mesh = sparkle_mesh
 	star.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(star)
 	star.position = pos
 	var tween = star.create_tween()
 	tween.tween_property(star,"position:y",pos.y+0.32,0.48)
-	tween.parallel().tween_property(quad,"size",Vector2.ZERO,0.38).set_delay(0.1)
+	tween.parallel().tween_property(star,"scale",Vector3.ONE*0.001,0.38).set_delay(0.1)
 	tween.tween_callback(star.queue_free)
 
 func detail(parent,mesh,pos,color):
@@ -345,9 +353,13 @@ func _process(dt):
 # Reuse two lights regardless of the number of uncovered crystals.
 func illuminate(eye):
 	var nearest = []
-	for cell in visible_ores:
-		var pos = visible_ores[cell].position
-		consider(nearest,eye,ores[cell],pos,pos+(pos-Vector3(cell))*0.82)
+	var y = roundi(eye.y)
+	for layer in range(y-6,y+7):
+		if not crystal_layers.has(layer): continue
+		var crystals = crystal_layers[layer]
+		for cell in crystals:
+			var pos = crystals[cell].position
+			consider(nearest,eye,ores[cell],pos,pos+(pos-Vector3(cell))*0.82)
 	for key in loose:
 		var item = loose[key]
 		consider(nearest,eye,item.kind,item.position,item.position)

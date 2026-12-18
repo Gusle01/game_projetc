@@ -133,6 +133,8 @@ func yard():
 	var sun = DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-55,-32,0)
 	sun.shadow_enabled = true
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	sun.directional_shadow_max_distance = 36.0
 	sun.light_energy = 0.56
 	add_child(sun)
 	for side in [-1,1]:
@@ -255,6 +257,7 @@ func _ready():
 	camera.position.y = 1.52
 	camera.rotation.x = -0.11
 	camera.near = 0.04
+	camera.far = 56.0
 	camera.add_child(lamp)
 	lamp.omni_range = 6
 	lamp.light_energy = 0.0

@@ -106,6 +106,7 @@ func update(dt):
 	var town = game.village
 	var env = town.env
 	town.sun.light_energy = town.surface_sun*(1.0-blend)
+	town.sun.visible = town.sun.light_energy>0.0
 	env.ambient_light_color = town.surface_tint.lerp(Color("bbcaff").lerp(palette,0.22),blend)
 	var deep = smoothstep(18.0,390.0,depth)
 	env.ambient_light_energy = lerpf(town.surface_ambient,0.21-0.095*deep,blend)

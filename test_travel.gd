@@ -81,6 +81,9 @@ func run():
 	g.cash = 2500
 	for i in t.ROUTE:
 		var pos = Vector3(0,3-t.DEPTHS[i],4)
+		# A random cavern can replace the intended station floor with open air.
+		if not g.terrain.solid(Vector3i(pos)+Vector3i.DOWN*3):
+			pos = Vector3(5,pos.y,-6)
 		g.terrain.excavate(pos,2.7)
 		g.player.position = pos
 		g.player.velocity = Vector3.ZERO

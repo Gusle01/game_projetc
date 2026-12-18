@@ -1,5 +1,7 @@
 extends Node3D
 
+const Batch = preload("res://village_batch.gd")
+
 var weather = preload("res://weather.gd").new()
 var game
 var sun
@@ -51,6 +53,8 @@ func build(environment, sunlight):
 		var shop = preload("res://storefront.gd").new()
 		add_child(shop)
 		shop.build(self,i,p)
+		Batch.combine(shop)
+		Batch.combine(crowns[i])
 		var fill = OmniLight3D.new()
 		add_child(fill)
 		fill.position = p+Vector3(0,1.78,1.99)
@@ -96,6 +100,9 @@ func build(environment, sunlight):
 		mat.albedo_color = Color("598580") if i%2 else Color("719899")
 		hill.material_override = mat
 		add_child(hill)
+
+	Batch.combine(self)
+	Batch.combine(game)
 
 func update(t):
 	var elevation = sin(TAU*(t-0.25))

@@ -38,12 +38,16 @@ func run():
 	var cells = g.terrain.excavate(Vector3(0,0,4),0.55)
 	d.reveal(cells)
 	var gem = d.visible_ores[p]
+	assert(d.crystal_layers[p.y][p]==gem)
+	d.illuminate(gem.position)
+	assert(not d.pool.is_empty() and d.pool[0].visible)
 	assert(gem.material_override is ShaderMaterial and gem.material_override.get_shader_parameter("crystal"))
 	var quad = g.terrain.boundaries[0][p+p+Vector3i.UP]
 	var face = (g.terrain.points[quad[0]]+g.terrain.points[quad[2]])*0.5
 	assert(gem.position.distance_to(face)<0.06)
 	d.reveal(g.terrain.excavate(Vector3(p),0.55))
 	assert(d.loose[p].get_child(1)==gem and g.bag.is_empty())
+	assert(not d.crystal_layers[p.y].has(p))
 	var gold = d.drop(3,Vector3.ZERO)
 	assert(gold.get_child(1).mesh==d.ingot() and d.aim_shapes.has(3))
 	fx.reflect_at(Vector3.ZERO,Color.CYAN)

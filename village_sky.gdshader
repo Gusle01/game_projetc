@@ -37,5 +37,8 @@ void sky() {
 	sky_color += vec3(0.18,0.25,0.44)*exp(-moon_dist*8.0);
 	float shade = smoothstep(0.043,0.046,length(d-normalize(moon+vec3(0.026,0.021,0.0))));
 	sky_color = mix(sky_color,vec3(0.99,0.96,0.81),shade*(1.0-smoothstep(0.055,0.058,moon_dist)));
-	COLOR = mix(sky_color,mix(vec3(0.29,0.37,0.51),vec3(0.70,0.78,0.82),1.0-h)*(0.39+daylight*0.61),cloud*0.92);
+
+	vec3 weather_sky = mix(sky_color,mix(vec3(0.29,0.37,0.51),vec3(0.70,0.78,0.82),1.0-h)*(0.39+daylight*0.61),cloud*0.92);
+	// A deep shaft can extend beyond the camera far plane.
+	COLOR = mix(weather_sky,vec3(0.016,0.021,0.036),smoothstep(0.4,0.8,-d.y));
 }
