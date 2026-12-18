@@ -169,6 +169,13 @@ func describe(g,id):
 				break
 		if uses.is_empty(): uses.append(Loc.t("판매 후에도 집 전시실에서 복제품을 볼 수 있어요."))
 	var count = g.bag.count(id)
+	if g.quality.bag.has(id): uses.append_array(g.quality.breakdown(id,count))
+	if g.quality.first.has(id):
+		var first = g.quality.first[id]
+		uses.append(Loc.t("첫 발견   ·   %s   ·   %dm") % first)
+		if id in g.quality.MINERALS:
+			var best = g.quality.best[id]
+			uses.append(Loc.t("최고 품질   ·   %s   ·   %s") % [g.quality.label(best),g.hud.money(g.quality.value(id,best))])
 	var kept = g.reserved(id)
 	var status = Loc.t("가방 %d개   ·   판매 가능 %d개   ·   보관 %d개") % [count,count-kept,kept]
 	if g.workshop.cargo.has(id): status += Loc.t("   ·   창고 %d개") % g.workshop.cargo.count(id)
@@ -188,7 +195,7 @@ func _draw():
 	draw_style_box(frame,Rect2(Vector2.ZERO,size))
 	var tier = Catalog.TIERS[kind]
 	line_at(65,39,Catalog.NAMES[kind]+"    "+Catalog.LABELS[tier],Catalog.TINTS[tier],21)
-	draw_string(ThemeDB.fallback_font,Vector2(size.x-163,39),Loc.t("개당 ")+menu.game.hud.money(Catalog.VALUES[kind]),HORIZONTAL_ALIGNMENT_RIGHT,143,17,Color("ffdc90"))
+	draw_string(ThemeDB.fallback_font,Vector2(size.x-163,39),Loc.t("기본가")+" "+menu.game.hud.money(Catalog.VALUES[kind]),HORIZONTAL_ALIGNMENT_RIGHT,143,17,Color("ffdc90"))
 	line_at(20,71,FLAVOR[kind],"dfebee",17)
 	line_at(20,100,Loc.t("획득   ")+Catalog.hint(kind,menu.game.expedition),"acd7dc",17)
 	for i in details[0].size():

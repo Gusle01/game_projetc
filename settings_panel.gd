@@ -129,6 +129,7 @@ func toggle(on,key):
 		"compact": game.hud.compact = on
 		"reduced":
 			game.tool.reduced = on
+			game.hollows.reduce_motion(on)
 			game.atmosphere.update(0)
 			if on: game.menu.reset_motion()
 		"vsync": game.set_vsync(on)

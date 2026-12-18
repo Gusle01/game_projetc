@@ -361,6 +361,7 @@ func rescue_item():
 	var cheapest = -1
 	for kind in game.bag:
 		if game.Catalog.TIERS[kind]!=0 or kind in game.Catalog.CHESTS or game.social.free_count(kind)<=0: continue
+		if game.quality.lowest(kind,game.bag.count(kind))>0: continue
 		if cheapest<0 or game.VALUES[kind]<game.VALUES[cheapest]: cheapest = kind
 	return cheapest
 
@@ -370,7 +371,7 @@ func rescue():
 	var kind = rescue_item()
 	var receipt = game.hud.money(cost)
 	if kind>=0:
-		game.bag.erase(kind)
+		game.quality.take(game.bag,kind)
 		game.cash += game.VALUES[kind]
 		receipt += "  ·  "+game.LOOT[kind]+" −1"
 	if game.cash<cost:

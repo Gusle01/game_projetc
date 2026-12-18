@@ -1,6 +1,7 @@
 extends RigidBody3D
 
 var kind: int
+var grade = 0
 var pickup_key
 
 func setup(id,visual,pos):
@@ -17,7 +18,7 @@ func setup(id,visual,pos):
 	physics_material_override.bounce = 0.16
 	var shape = CollisionShape3D.new()
 	shape.shape = SphereShape3D.new()
-	shape.shape.radius = 0.19
+	shape.shape.radius = 0.19*visual.scale.x
 	add_child(shape)
 	visual.position = Vector3.ZERO
 	add_child(visual)
@@ -34,7 +35,7 @@ func add_aim_shape(mesh_shape):
 	add_child(area)
 
 func state():
-	return [kind,transform,linear_velocity,angular_velocity]
+	return [kind,transform,linear_velocity,angular_velocity,grade]
 
 func restore(data):
 	transform = data[1]

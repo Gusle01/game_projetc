@@ -168,11 +168,14 @@ func begin():
 		current = {"depth":0.0,"count":0,"value":0,"best":-1,"coins":0,"chests":0,"water":0,"rocks":0}
 	current.depth = maxf(current.depth,clampf(0.5-game.player.position.y,0,500))
 
-func record(kind):
+func record(kind,q=0):
 	begin()
 	current.count += 1
-	current.value += game.VALUES[kind]
-	if current.best<0 or game.VALUES[kind]>game.VALUES[current.best]: current.best = kind
+	var amount = game.quality.value(kind,q)
+	current.value += amount
+	if current.best<0 or amount>game.quality.value(current.best,current.get("grade",0)):
+		current.best = kind
+		current.grade = q
 
 func finish():
 	warning = 0
@@ -258,6 +261,7 @@ func report(m):
 		return
 	m.balance.text = Loc.t("최대 깊이  %.1fm     ·     획득  %d개     ·     숨은 상자  %d개") % [run.depth,run.count,run.chests]
 	var best = game.LOOT[run.best] if run.best>=0 else Loc.t("없음")
+	if run.get("grade",0)>0: best = game.quality.label(run.grade)+" "+best
 	var rows = [
 		[Loc.t("가장 값진 발견   ·   ")+best,Loc.t("광물과 동굴 보상 합계   ·   판매 전 기본가"),game.hud.money(run.value),Loc.t("획득 가치")],
 		[Loc.t("보물방 보너스"),Loc.t("낙석 %d회    ·    지하수 %d회") % [run.rocks,run.water],game.hud.money(run.coins),Loc.t("이미 지급됨")],

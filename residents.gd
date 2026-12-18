@@ -108,7 +108,7 @@ func enough(needs):
 
 func spend(needs):
 	for kind in needs:
-		for n in needs[kind]: game.bag.erase(kind)
+		for n in needs[kind]: game.quality.take(game.bag,kind)
 
 func present(i):
 	return not game.lodge.inside and game.nearby()==i
@@ -130,7 +130,7 @@ func finish(message,words=""):
 
 func gift(i,kind):
 	if not present(i) or gifted[i] or points[i]>=100 or kind not in [0,FAVORITES[i]] or free_count(kind)<1: return
-	game.bag.erase(kind)
+	game.quality.take(game.bag,kind)
 	gifted[i] = true
 	var favorite = kind==FAVORITES[i]
 	finish(reward(i,25 if favorite else 12),THANKS[i] if favorite else Loc.t("고마워요! 직접 캐 온 선물이라 더 반가워요."))

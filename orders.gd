@@ -81,7 +81,7 @@ func deliver():
 	if not ready() or game.nearby()!=0 or game.lodge.inside: return false
 	var payout = price(active)
 	for k in JOBS[active][1]:
-		for n in required(k): game.bag.erase(k)
+		for n in required(k): game.quality.take(game.bag,k)
 	game.cash += payout
 	game.guide.sold = true
 	completed += 1

@@ -91,9 +91,12 @@ func display(id):
 	icon.set_kind(kind)
 	item.text = "%s  × %d" % [g.LOOT[kind],n]
 	item.add_theme_color_override("font_color",Color(g.Catalog.TINTS[tier]))
+	if g.quality.bag.has(kind):
+		item.text = "✦ "+item.text
+		item.add_theme_color_override("font_color",Color(g.quality.COLORS[g.quality.bag[kind].back()]))
 	item.mouse_filter = Control.MOUSE_FILTER_STOP
 	selling.text = Loc.t("%d개") % (n-kept)
-	price.text = g.hud.money(g.VALUES[kind]*(n-kept)) if n>kept else Loc.t("전량 보관")
+	price.text = g.hud.money(g.quality.sell_amount(kind,n-kept)) if n>kept else Loc.t("전량 보관")
 	var color = Color("ffdc90" if n==kept else "8fe9ce")
 	price.add_theme_color_override("font_color",color)
 	selling.add_theme_color_override("font_color",color)
@@ -107,6 +110,7 @@ func display(id):
 	drop.disabled = kind in g.Catalog.CHESTS or kind==g.Catalog.SEALED or n==kept
 	drop.text = Loc.t("1개 놓기")
 	drop.tooltip_text = Loc.t("상자 보물, 봉인된 유물, 보관분은 내려놓을 수 없어요.") if drop.disabled else Loc.t("발밑에 하나 내려놓기 · F로 회수")
+	if not drop.disabled and g.quality.bag.has(kind): drop.tooltip_text += "   ·   "+g.quality.label(menu.drop_grade(kind))
 
 func toggle_hold():
 	var g = menu.game

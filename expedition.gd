@@ -59,6 +59,7 @@ func generate():
 				game.deposits.ores.erase(anchor)
 		decorate(i,base)
 		build_chest(i,base)
+	game.hollows.generate()
 	game.terrain.rebuild()
 	game.deposits.reveal(game.terrain.holes.keys())
 
@@ -180,6 +181,7 @@ func unlock():
 	var kind = game.Catalog.CHESTS[i]
 	game.bag.append(kind)
 	game.discover(kind,"sale")
+	game.quality.log_find(kind,0,depth(i))
 	game.trail.record(kind)
 	chests[i].get_node("Lock").hide()
 	if game.tool.reduced: chests[i].rotation.x = -1.9

@@ -265,13 +265,15 @@ func dismantle():
 
 func transfer(kind,deposit):
 	var items = placed[selected].items
+	if not placed[selected].has("grades"): placed[selected].grades = {}
+	var grades = placed[selected].grades
 	if deposit:
 		if items.size()>=20 or game.social.free_count(kind)<=0 or kind in game.Catalog.CHESTS: return
-		game.bag.erase(kind)
+		game.quality.add(kind,game.quality.take(game.bag,kind,true),grades)
 		items.append(kind)
 	else:
 		if game.bag.size()>=game.capacity or not items.has(kind): return
-		items.erase(kind)
+		game.quality.add(kind,game.quality.take(items,kind,true,grades))
 		game.bag.append(kind)
 	game.SaveData.write(game)
 	game.menu.refresh()

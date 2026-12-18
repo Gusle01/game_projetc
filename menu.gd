@@ -330,16 +330,21 @@ func discard_one(kind=-1):
 	if kind<0: kind = cheapest()
 	if kind<0 or kind in game.Catalog.CHESTS or kind==game.Catalog.SEALED: return
 	if game.bag.count(kind)<=game.reserved(kind): return
+	var q = drop_grade(kind)
+	game.quality.pop_grade(kind,q)
 	game.bag.erase(kind)
-	game.deposits.drop(kind,game.player.position+Vector3.UP*0.88)
+	game.deposits.drop(kind,game.player.position+Vector3.UP*0.88,q)
 	game.SaveData.write(game)
 	refresh()
 	info.text = Loc.t("%s 1개를 내려놓았습니다") % game.LOOT[kind]
 
+func drop_grade(kind):
+	return game.quality.lowest(kind,game.bag.count(kind)-game.reserved(kind))
+
 func cheapest():
 	var best = -1
 	for kind in game.bag:
-		if game.bag.count(kind)>game.reserved(kind) and kind not in game.Catalog.CHESTS and kind!=game.Catalog.SEALED and (best<0 or game.VALUES[kind]<game.VALUES[best]): best = kind
+		if game.bag.count(kind)>game.reserved(kind) and kind not in game.Catalog.CHESTS and kind!=game.Catalog.SEALED and (best<0 or game.quality.value(kind,drop_grade(kind))<game.quality.value(best,drop_grade(best))): best = kind
 	return best
 
 func choice(text,callback,parent=null):
@@ -602,6 +607,11 @@ func refresh_content():
 		var found = game.discovered.size()
 		var total = game.LOOT.size()
 		balance.text = Loc.t("수집률 %d%%    ·    발견 기록은 판매 후에도 남아요") % roundi(100.0*found/total)
+		var record = game.quality.record
+		if not record.is_empty():
+			var k = record[0]
+			var q = record[1]
+			balance.text = "%d / %d   ·   %s   %s %s   %s" % [found,total,Loc.t("최고가"),game.quality.label(q),game.LOOT[k],game.hud.money(game.quality.value(k,q))]
 		for i in 3:
 			var filter = filter_bar.get_child(i)
 			filter.text = [Loc.t("전체"),Loc.t("발견"),Loc.t("미발견")][i]+"   "+str([total,found,total-found][i])
@@ -884,7 +894,11 @@ func list_items(journal):
 			continue
 		icons[j].set_kind(kind)
 		var tier = game.Catalog.TIERS[kind]
-		row.present(game.LOOT[kind],game.Catalog.hint(kind,game.expedition),game.Catalog.LABELS[tier]+"   "+game.hud.money(game.VALUES[kind]),game.Catalog.TINTS[tier])
+		if kind in game.quality.MINERALS and game.quality.best.has(kind):
+			var q = game.quality.best[kind]
+			row.present(game.LOOT[kind],game.Catalog.hint(kind,game.expedition),game.quality.label(q)+"   "+game.hud.money(game.quality.value(kind,q)),game.quality.COLORS[q])
+		else:
+			row.present(game.LOOT[kind],game.Catalog.hint(kind,game.expedition),game.Catalog.LABELS[tier]+"   "+game.hud.money(game.VALUES[kind]),game.Catalog.TINTS[tier])
 	if journal: reserve_rows(PAGE_SIZE)
 	if journal or pages>1: pager(pages)
 

@@ -65,7 +65,7 @@ func run():
 	assert(g.stamina==53)
 	g.home(true)
 	assert(g.menu.shop==g.menu.REPORT and g.menu.visible)
-	assert(t.current.is_empty() and t.last.value==225 and t.last.coins==180)
+	assert(t.current.is_empty() and t.last.value==g.quality.sell_amount(3,1) and t.last.coins==180)
 	assert(g.cash==before+180 and g.bag.has(3))
 	g.menu.dismiss()
 	press(g,KEY_Y)

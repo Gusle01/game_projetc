@@ -75,7 +75,7 @@ func draw():
 				var k = kinds[index]
 				menu.icons[j].set_kind(k)
 				var n = w.cargo.count(k)
-				menu.rows[j].present(g.LOOT[k],Loc.t("%d개   ·   개당 %s") % [n,g.hud.money(g.VALUES[k])],g.hud.money(n*g.VALUES[k]),g.Catalog.TINTS[g.Catalog.TIERS[k]])
+				menu.rows[j].present(g.LOOT[k],Loc.t("%d개") % n,g.hud.money(g.quality.cargo_value(w.cargo,k)),g.Catalog.TINTS[g.Catalog.TIERS[k]])
 			menu.info.text = Loc.t("창고 전체 판매가   ")+g.hud.money(w.quote())+Loc.t("   ·   매입소에서 판매")
 			if g.social.premium()>0: menu.info.text += Loc.t("   ·   보너스 %d%% 포함") % g.social.premium()
 			if pages>1:

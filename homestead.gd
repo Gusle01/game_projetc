@@ -81,7 +81,7 @@ func intact_cell(cell):
 	return null
 
 func available(cell):
-	return not game.trail.seams.has(cell) and not game.risk.seams.has(cell) and not game.workshop.veins.has(cell) and game.terrain.solid(cell) and not buried.has(cell) and not game.terrain.protected_cells.has(cell)
+	return not game.hollows.seams.has(cell) and not game.trail.seams.has(cell) and not game.risk.seams.has(cell) and not game.workshop.veins.has(cell) and game.terrain.solid(cell) and not buried.has(cell) and not game.terrain.protected_cells.has(cell)
 
 func state():
 	return {"tracked":tracked,"inside":inside,"decor":decor,"made":made,"expanded":expanded,"adopted":adopted,
@@ -299,7 +299,7 @@ func craft(i):
 		game.message(Loc.t("가방에 재료가 부족해요"))
 		return
 	for kind in RECIPES[i]:
-		for n in RECIPES[i][kind]: game.bag.erase(kind)
+		for n in RECIPES[i][kind]: game.quality.take(game.bag,kind)
 	made[i] = true
 	if tracked==i: tracked = -1
 	finish(GOODS[i]+Loc.t(" 제작 완료"))

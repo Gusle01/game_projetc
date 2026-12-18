@@ -2,6 +2,7 @@ extends VBoxContainer
 
 const Loc = preload("res://locales.gd")
 
+const Quality = preload("res://ore_quality.gd")
 const Catalog = preload("res://catalog.gd")
 const LIFETIME = 2.7
 var entries = []
@@ -12,15 +13,16 @@ func _ready():
 	custom_minimum_size.x = 282
 	add_theme_constant_override("separation",6)
 
-func push(kind,first):
+func push(kind,first,q=0):
 	var entry
 	for previous in entries:
-		if previous.kind==kind:
+		if previous.kind==kind and previous.grade==q:
 			entry = previous
 			entries.erase(previous)
 			break
 	if not entry:
 		entry = make_entry(kind,first)
+		entry.grade = q
 		if entries.size()==3: remove_entry(entries.pop_back())
 	entries.push_front(entry)
 	move_child(entry.box,0)
@@ -33,6 +35,10 @@ func refresh_entry(entry):
 	var kind = entry.kind
 	var tier = Catalog.TIERS[kind]
 	entry.name.text = Catalog.NAMES[kind]+"  +%d" % entry.count
+	if entry.grade>0 or kind in Quality.MINERALS:
+		entry.note.text = Quality.label(entry.grade)+"   ×"+str(Quality.FACTORS[entry.grade])+Loc.t("   ·   개당 %d원") % Quality.value(kind,entry.grade)
+		entry.note.add_theme_color_override("font_color",Color(Quality.COLORS[entry.grade]))
+		return
 	entry.note.text = (Loc.t("첫 발견   ·   ") if entry.first else "")+Catalog.LABELS[tier]+Loc.t("   ·   개당 %d원") % Catalog.VALUES[kind]
 
 func make_entry(kind,first):

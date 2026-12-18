@@ -1,5 +1,6 @@
 extends Node3D
 
+const Quality = preload("res://ore_quality.gd")
 const DroppedItem = preload("res://dropped_item.gd")
 const Catalog = preload("res://catalog.gd")
 const COLORS = Catalog.COLORS
@@ -104,13 +105,13 @@ func reveal(removed,flash=false):
 					visible_ores.erase(p)
 					if crystal_layers.has(p.y): crystal_layers[p.y].erase(p)
 				else:
-					obj = loot_model(ores[p])
-				release(p,ores[p],obj,Vector3(p))
+					obj = mineral_at(p)
+				release(p,ores[p],obj,Vector3(p),Quality.at(world_seed,p,ores[p]))
 				if richest<0 or Catalog.VALUES[ores[p]]>Catalog.VALUES[richest]:
 					richest = ores[p]
 				if flash: sparkle(Vector3(p))
 			elif not visible_ores.has(p):
-				var obj = loot_model(ores[p])
+				var obj = mineral_at(p)
 				add_child(obj)
 				visible_ores[p] = obj
 				if ores[p] in LUMINOUS:
@@ -125,26 +126,60 @@ func reveal(removed,flash=false):
 				body.sleeping = false
 	return richest
 
-func release(key,kind,obj,pos):
+func mineral_at(cell):
+	var kind = ores[cell]
+	return graded(kind,Quality.at(world_seed,cell,kind))
+
+func graded(kind,q):
+	var obj = loot_model(kind)
+	obj.visibility_range_end = 18.0
+	for part in obj.get_children(): part.visibility_range_end = 18.0
+	if not q: return obj
+	obj.scale = Vector3.ONE*Quality.SIZES[q]
+	var tint = Color(Quality.COLORS[q])
+	var mat = obj.material_override.duplicate()
+	if mat is ShaderMaterial:
+		mat.set_shader_parameter("tint",Color(COLORS[kind]).lerp(tint,0.14+q*0.08))
+	else:
+		mat.emission_enabled = true
+		mat.emission = mat.emission.lerp(tint,0.13*q)
+	obj.material_override = mat
+	return obj
+
+func release(key,kind,obj,pos,q=0):
 	var body = DroppedItem.new()
+	body.grade = q
 	body.pickup_key = key
 	body.setup(kind,obj,pos)
-	# One shared picking mesh per item type. Only the sphere participates in movement.
-	if not aim_shapes.has(kind):
+	# One picking mesh per type and size. Only the sphere participates in movement.
+	var shape_id = kind+q*Catalog.VALUES.size()
+	if not aim_shapes.has(shape_id):
 		var faces = obj.transform * obj.mesh.get_faces()
 		for part in obj.get_children():
 			faces.append_array((obj.transform * part.transform) * part.mesh.get_faces())
 		var shape = ConcavePolygonShape3D.new()
 		shape.set_faces(faces)
 		shape.backface_collision = true
-		aim_shapes[kind] = shape
-	body.add_aim_shape(aim_shapes[kind])
+		aim_shapes[shape_id] = shape
+	body.add_aim_shape(aim_shapes[shape_id])
+	if q>=2:
+		var beam = MeshInstance3D.new()
+		beam.mesh = QuadMesh.new()
+		beam.mesh.size = Vector2(0.5,1.1)
+		beam.extra_cull_margin = 1.2
+		beam.visibility_range_end = 9
+		beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var mat = ShaderMaterial.new()
+		mat.shader = preload("res://ore_beam.gdshader")
+		mat.set_shader_parameter("hue",Color(Quality.COLORS[q]))
+		beam.material_override = mat
+		body.add_child(beam)
 	loose[key] = body
 	add_child(body)
 	return body
 
-func drop(kind,pos):
-	var body = release(next_id,kind,loot_model(kind),pos)
+func drop(kind,pos,q=0):
+	var body = release(next_id,kind,graded(kind,q),pos,q)
 	next_id += 1
 	return body
 
@@ -158,7 +193,8 @@ func restore_drops(saved):
 		var data = saved[key]
 		if key is int: next_id = maxi(next_id,key+1)
 		elif not ores.has(key) or collected.has(key): continue
-		var body = release(key,data[0],loot_model(data[0]),data[1].origin)
+		var q = data[4] if data.size()>4 else 0
+		var body = release(key,data[0],graded(data[0],q),data[1].origin,q)
 		body.restore(data)
 
 func location(cell):

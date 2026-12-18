@@ -21,6 +21,7 @@ var atlas = preload("res://mine_map.gd").new()
 var keys = preload("res://bindings.gd").new()
 var travel = preload("res://travel.gd").new()
 var risk = preload("res://risk.gd").new()
+var hollows = preload("res://hollows.gd").new()
 var trail = preload("res://trail.gd").new()
 var social = preload("res://residents.gd").new()
 var town = preload("res://town.gd").new()
@@ -42,6 +43,7 @@ var hud = preload("res://hud.gd").new()
 var hint = Label.new()
 var notice = Label.new()
 var bag = []
+var quality = preload("res://ore_quality.gd").new()
 var held = {}
 var orders = preload("res://orders.gd").new()
 var cash = 0
@@ -233,6 +235,7 @@ func _ready():
 	add_child(expedition)
 	add_child(sites)
 	add_child(trail)
+	add_child(hollows)
 	add_child(risk)
 	add_child(travel)
 	add_child(building)
@@ -430,6 +433,7 @@ func _input(event):
 				elif player.position.distance_to(lodge.DOOR)<2.4: lodge.enter()
 				elif building.target!=null: building.interact()
 				elif risk.active>=0: risk.claim()
+				elif hollows.nearby()>=0: hollows.claim()
 				elif trail.nearby()>=0: trail.unlock()
 				elif sites.nearby()>=0: sites.interact()
 				elif guide.nearby()>=0: menu.show_page(-8)
@@ -510,13 +514,15 @@ func reserved_count():
 # Price and settlement share one partition, including rounding of the shop bonus.
 func total(kept=null):
 	var sum = 0
+	var sold = {}
 	var used = {}
 	for kind in bag:
 		if used.get(kind,0)<reserve_limit(kind):
 			used[kind] = used.get(kind,0)+1
 			if kept!=null: kept.append(kind)
 		else:
-			sum += VALUES[kind]
+			sold[kind] = sold.get(kind,0)+1
+	for kind in sold: sum += quality.sell_amount(kind,sold[kind])
 	return social.sale(sum)
 
 func pay(price):
@@ -571,6 +577,9 @@ func trade(i,batches=1):
 			travel.debt -= paid
 			amount -= paid
 			cash += amount
+			var sold_counts = {}
+			for k in quality.bag: sold_counts[k] = bag.count(k)-kept.count(k)
+			quality.settle(sold_counts)
 			bag = kept
 			message(Loc.t("판매 완료   +%d원") % amount + (Loc.t("   ·   구조비 −%d원") % paid if paid else "") + (Loc.t("   ·   %d개 보관") % kept.size() if not kept.is_empty() else ""))
 		1:
@@ -631,7 +640,7 @@ func discover(kind,standard="find"):
 	var tier = Catalog.TIERS[kind]
 	if first and tier>0:
 		hud.discovery.present(kind,tool.reduced)
-		sound.play(["","rare","hero","legend"][tier])
+		sound.play(standard if standard in ["ring","rare","hero","legend"] else ["","rare","hero","legend"][tier])
 	else: sound.play(standard)
 
 func pickup():
@@ -646,13 +655,20 @@ func pickup():
 	if bag.size()>=capacity:
 		message(Loc.t("가방이 가득 찼어요   ·   Tab 가방   /   V 탐험 준비"))
 		return
+	var q = deposits.loose[key].grade
 	var kind = deposits.take(key)
-	if key is Vector3i: trail.record(kind)
+	quality.add(kind,q)
+	if key is Vector3i:
+		trail.record(kind,q)
+		quality.log_find(kind,q,-key.y)
+	elif not discovered.has(kind):
+		quality.log_find(kind,q,clampi(roundi(0.5-player.position.y),0,500))
 	engraving.collect(key)
 	bag.append(kind)
-	if discovered.has(kind) or Catalog.TIERS[kind]==0 or hud.discovery.outranks(kind):
-		hud.feed.push(kind,not discovered.has(kind))
-	discover(kind)
+	if q>0 or discovered.has(kind) or Catalog.TIERS[kind]==0 or hud.discovery.outranks(kind):
+		hud.feed.push(kind,not discovered.has(kind),q)
+	discover(kind,["find","ring","rare","hero","legend"][q])
+	if q>=2 and not tool.reduced: trail.burst(player.position+Vector3.UP*0.95-camera.global_basis.z*1.4)
 	pickup_target = null
 	if bag.size()==capacity and workshop.automatic: workshop.send()
 	if bag.size()==capacity and timer<=0:
@@ -680,6 +696,7 @@ func dig(hit,normal=Vector3.UP,blast=false):
 		message(Loc.t("500m 도달!  V 승강기 확인") if hit.y<=-terrain.LIMIT else Loc.t("채굴 구역 끝입니다"))
 		return
 	risk.chain(removed,fallen)
+	hollows.chain(removed,fallen)
 	var ore = deposits.reveal(removed,not tool.reduced and not blast)
 	workshop.observe(0,removed)
 	blasting.collapse(fallen)
@@ -797,6 +814,7 @@ func _physics_process(dt):
 		travel.rescue()
 		return
 	atlas.survey()
+	hollows.tick(dt)
 	expedition.enter(expedition.room())
 	progress.cross(0.5-player.position.y)
 	trail.tick(dt)
@@ -835,6 +853,8 @@ func _physics_process(dt):
 	elif risk.active>=0:
 		hud.interaction = risk.prompt()
 		if hud.interaction.is_empty(): hint.text = risk.hint()
+	elif hollows.nearby()>=0:
+		hud.interaction = Loc.t("보물상자 열기")
 	elif trail.nearby()>=0:
 		hud.interaction = Loc.t("숨겨진 보물 상자 열기")
 	elif site>=0:
@@ -859,6 +879,7 @@ func _physics_process(dt):
 		if hint.text.is_empty(): hint.text = risk.hint()
 		if hint.text.is_empty(): hint.text = sites.hint()
 		if hint.text.is_empty(): hint.text = trail.hint()
+		if hint.text.is_empty(): hint.text = hollows.hint()
 	pickup_hint()
 	if building.selecting<0 and travel.climbing>=0 and hud.interaction.is_empty(): hint.text = travel.hint()
 	if release_to_dig or recall>0:

@@ -345,7 +345,9 @@ func draw_reticle():
 	draw_arc(center,10,0,TAU,32,ink,4,true)
 	draw_arc(center,10,0,TAU,32,gold,2,true)
 	var kind = game.deposits.loose[game.pickup_target].kind
+	var q = game.deposits.loose[game.pickup_target].grade
 	var item = game.LOOT[kind]
+	if kind in game.quality.MINERALS: item = game.quality.label(q)+" "+item+"   "+money(game.quality.value(kind,q))
 	var tier = game.Catalog.TIERS[kind]
 	var key = game.keys.key(KEY_F)
 	var distance = game.camera.global_position.distance_to(game.deposits.loose[game.pickup_target].position)
@@ -367,7 +369,7 @@ func draw_reticle():
 	var hue = Color(game.Catalog.COLORS[kind])
 	draw_colored_polygon(PackedVector2Array([gem+Vector2.UP*10,gem+Vector2.RIGHT*7,gem+Vector2.DOWN*10,gem+Vector2.LEFT*7]),hue)
 	draw_line(gem+Vector2.UP*6,gem+Vector2.LEFT*3,hue.lightened(0.65),2,true)
-	caption(left+36,top+30,item,game.Catalog.TINTS[tier])
+	caption(left+36,top+30,item,game.quality.COLORS[q] if q else game.Catalog.TINTS[tier])
 	var x = left+name_width+51
 	draw_line(Vector2(x,top+12),Vector2(x,top+34),Color("ffffff55"),1)
 	x += 13

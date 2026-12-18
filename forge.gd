@@ -78,7 +78,7 @@ func withdraw(i):
 	var items = from_storage(i)
 	if items.is_empty() or items.size()+game.bag.size()>game.capacity: return
 	for k in items:
-		game.workshop.cargo.erase(k)
+		game.quality.receive(game.workshop.cargo,game.workshop.cargo.find(k))
 		game.bag.append(k)
 	result = Loc.t("지상 창고에서 재료 %d개를 가져왔어요.") % items.size()
 	game.sound.play("find")
@@ -131,7 +131,7 @@ func attempt(i):
 	var change = outcome(odds(i),rng.randi_range(0,99))
 	game.cash -= price
 	for k in needs:
-		for n in needs[k]: game.bag.erase(k)
+		for n in needs[k]: game.quality.take(game.bag,k)
 	if i==CHARM:
 		charm = true
 		result = Loc.t("브로치 제작 완료   ·   성공률 +10%p")

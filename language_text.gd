@@ -2,6 +2,22 @@ extends RefCounted
 
 # Korean source text → English, Japanese
 const TEXT = {
+	"   ·   광부의 회중시계는 F로 줍기": ["   ·   F to pick up the miner’s watch", "   ·   Fで鉱夫の懐中時計を拾う"],
+	"종유석 회랑": ["Dripstone Gallery", "鍾乳石の回廊"],
+	"물안개 폭포": ["Mistfall", "霧の滝"],
+	"끊어진 철길": ["Broken Rails", "途切れた線路"],
+	"거대 수정실": ["Crystal Cathedral", "巨晶の間"],
+	"잊힌 석문": ["Forgotten Gate", "忘れられた石門"],
+	"용암 샘": ["Lava Spring", "溶岩の泉"],
+	"황금 균열": ["Golden Rift", "黄金の裂け目"],
+	"벽 너머로 물소리가 들려요": ["Water echoes beyond the wall", "壁の向こうから水音がする"],
+	"벽 너머로 울림이 느껴져요": ["A hollow echo behind the wall", "壁の奥から反響が聞こえる"],
+	"최고가": ["Most valuable", "最高額"],
+	"고급": ["Fine", "上質"],
+	"완벽": ["Flawless", "完璧"],
+	"기본가": ["Base", "基本額"],
+	"첫 발견   ·   %s   ·   %dm": ["First find · %s · %dm", "初発見 · %s · %dm"],
+	"최고 품질   ·   %s   ·   %s": ["Best · %s · %s", "最高品質 · %s · %s"],
 	"광산 %d": ["Mine %d", "鉱山 %d"],
 	"빈 광산에서 새 탐험 시작": ["Start in a new mine", "新しい鉱山で探検を開始"],
 	"저장된 광산 불러오기": ["Load saved mine", "保存した鉱山を読み込む"],

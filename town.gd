@@ -118,7 +118,7 @@ func refine(i):
 	if not game.workshop.surface() or not built[1] or recipe>=0 or units()>=slots() or available(i)<3: return
 	var machine = mini(3,copper) if i==0 else 0
 	copper -= machine
-	for n in 3-machine: game.bag.erase(ORES[i])
+	for n in 3-machine: game.quality.take(game.bag,ORES[i])
 	recipe = i
 	finish(GOODS[i]+Loc.t(" 정제 시작   ·   창을 닫으면 작업이 진행됩니다"))
 
