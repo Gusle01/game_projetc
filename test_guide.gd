@@ -13,6 +13,9 @@ func run():
 	g.bag = [0,0,0,0,0,0,0,0,0,0]
 	assert(g.guide.goal().contains("매입소"))
 	g.player.position.y = -5
+	assert(g.guide.goal().contains("사다리 제작"))
+	g.travel.stock = 1
+	g.travel.stones = 1
 	assert(g.guide.goal().contains("사다리") and g.guide.goal().contains("귀환석 5초"))
 	g.home()
 	assert(g.guide.goal().contains("매입소"))

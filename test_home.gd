@@ -46,7 +46,7 @@ func run():
 	for i in 5: h.expand(i)
 	var balance = game.cash
 	h.expand(0)
-	assert(game.cash==balance and game.express and game.lift)
+	assert(game.cash==balance and game.lodge.expanded.has(4) and not game.express and not game.lift)
 	game.bag = [0,0]
 	assert(game.total()==110)
 	game.trade(2)
@@ -79,7 +79,14 @@ func run():
 	h.leave()
 	loaded.deepest = Vector3(0,-12,4)
 	press(loaded,KEY_V)
-	assert(loaded.player.position==loaded.deepest)
+	assert(loaded.menu.shop==loaded.menu.TRAVEL and loaded.travel.page==1)
+	assert(loaded.travel.at_terminal() and loaded.player.position.y>=0)
+	loaded.travel.ride(0)
+	assert(loaded.player.position.y>=0)
+	loaded.travel.tier = 1
+	loaded.travel.stations[0] = Vector3(0,-49.5,4)
+	loaded.travel.ride(0)
+	assert(loaded.player.position==loaded.travel.stations[0])
 	loaded.free()
 	DirAccess.remove_absolute(path)
 	print("HOME PASS")

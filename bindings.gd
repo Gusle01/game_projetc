@@ -7,7 +7,7 @@ const DIG = -MOUSE_BUTTON_LEFT
 const CANCEL = -MOUSE_BUTTON_RIGHT
 const _GROUPS = [
 	{KEY_W:"앞으로 / 오르기",KEY_S:"뒤로 / 내리기",KEY_A:"왼쪽",KEY_D:"오른쪽",KEY_SPACE:"점프",DIG:"채굴 / 발파",CANCEL:"발파 취소",KEY_X:"폭약",KEY_F:"줍기",KEY_E:"상호작용",KEY_B:"빵 먹기",KEY_L:"랜턴"},
-	{KEY_Z:"사다리",KEY_V:"승강기 / 구조",KEY_R:"귀환석 / 집 나가기",KEY_T:"탐지기",KEY_C:"루미",KEY_G:"건설 / 전시 교체",KEY_1:"장비 1",KEY_2:"장비 2",KEY_3:"장비 3",KEY_4:"장비 4",KEY_H:"목표 표시",KEY_F6:"소리"},
+	{KEY_Z:"사다리",KEY_V:"탐험 준비 / 구조",KEY_R:"귀환석 / 집 나가기",KEY_T:"탐지기",KEY_C:"루미",KEY_G:"건설 / 전시 교체",KEY_1:"장비 1",KEY_2:"장비 2",KEY_3:"장비 3",KEY_4:"장비 4",KEY_H:"목표 표시",KEY_F6:"소리"},
 	{KEY_TAB:"가방",KEY_J:"발견 도감",KEY_K:"장비 도감",KEY_I:"탐험 수첩",KEY_Y:"정산",KEY_Q:"의뢰",KEY_U:"공방",KEY_P:"마을",KEY_N:"주민",KEY_F1:"도움말",KEY_F5:"저장",KEY_M:"지하 지도"}
 ]
 static var GROUPS:
@@ -228,7 +228,7 @@ func help(m):
 			label.text = GROUPS[i][id]
 			label.add_theme_font_size_override("font_size",17)
 			grid.add_child(label)
-	m.info.text = Loc.t("가만히 서서 R을 5초간 눌러 귀환석 사용   ·   고립 시 V 구조 요청") if m.game.travel.underground() else Loc.t("광물을 조준하고 F로 줍기   ·   매입소에서 E로 대화 후 판매")
+	m.info.text = m.game.guide.return_tip() if m.game.travel.underground() else Loc.t("광물을 조준하고 F로 줍기   ·   매입소에서 E로 대화 후 판매")
 	m.choice(Loc.t("조작키 설정"),open.bind(m))
 
 func headings():

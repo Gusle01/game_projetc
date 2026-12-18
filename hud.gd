@@ -107,7 +107,7 @@ func draw_stats():
 	fit_caption(73,102,141,name_tag,game.Catalog.TINTS[game.engraving.tiers[game.equipped]],17)
 	var depth = clampf(0.5-game.player.position.y,0,game.terrain.LIMIT)
 	right_label(286,102,Loc.t("내 집") if game.lodge.inside else (Loc.t("지상") if depth<0.1 else "%.1f m" % depth),"a4dbe2")
-	fit_caption(994,102,160,Loc.t("판매가  ")+money(game.total()),"c0e2e7",17)
+	fit_caption(994,102,160,Loc.t("판매가  ")+money(game.net_sale()),"c0e2e7",17)
 	var minutes = int(game.day_time*1440)%1440
 	right_label(1239,102,"%02d:%02d" % [minutes/60,minutes%60],"fff0ca",17)
 	var clock = Vector2(1169,95)
@@ -127,7 +127,7 @@ func shortcuts():
 	if game.player.position.y>=0:
 		return [["WASD",Loc.t("이동")],[Loc.t("좌클릭"),Loc.t("채굴")],["Tab",Loc.t("가방")],["K",Loc.t("장비")],["U",Loc.t("공방")],["M",Loc.t("지도")],["N",Loc.t("축제") if game.social.festival() else Loc.t("주민")],["F1",Loc.t("도움말")]]
 	var scan = game.lodge.made.has(0) or game.lodge.made.has(1)
-	return [["T",Loc.t("탐지기")] if scan else [Loc.t("좌클릭"),Loc.t("채굴")],["F",Loc.t("줍기")],["Tab",Loc.t("가방")],["M",Loc.t("지도")],["G",Loc.t("건설")],["Z",Loc.t("사다리 %d") % game.travel.stock],["R",Loc.t("귀환석 %d") % game.travel.stones],["V",Loc.t("승강기")]]
+	return [["T",Loc.t("탐지기")] if scan else [Loc.t("좌클릭"),Loc.t("채굴")],["F",Loc.t("줍기")],["Tab",Loc.t("가방")],["M",Loc.t("지도")],["G",Loc.t("건설")],["Z",Loc.t("사다리 %d") % game.travel.stock],["R",Loc.t("귀환석 %d") % (game.travel.stones+game.travel.swift)],["V",Loc.t("탐험 준비")]]
 
 func draw_hints():
 	if game.notice.visible and not game.notice.text.is_empty():
@@ -239,7 +239,7 @@ func _draw():
 			key_label(game.keys.key(KEY_X),1112,655,32,true)
 			caption(1155,674,Loc.t("폭약 %d개") % game.blasting.stock,"ffdb95",17)
 	if game.recall>0:
-		var progress = clampf(game.recall/game.travel.CHARGE,0,1)
+		var progress = clampf(game.recall/game.travel.duration(),0,1)
 		draw_arc(Vector2(640,360),30,0,TAU,64,Color("102b36cc"),7,true)
 		draw_arc(Vector2(640,360),30,-PI/2,TAU*progress-PI/2,64,Color("74ffdb"),5,true)
 	if game.lodge.scan_left>0:
@@ -278,7 +278,7 @@ func draw_lesson(goal):
 	while px>12 and font.get_string_size(goal,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x>544: px -= 1
 	draw_string(font,Vector2(366,85),goal,HORIZONTAL_ALIGNMENT_CENTER,548,px,Color("fff6db"))
 	var cost = game.guide.steel_price()
-	var funds = game.cash+game.total()
+	var funds = game.cash+game.net_sale()
 	var tint = Color("6ae4ba" if funds>=cost else "ffce69")
 	var label = Loc.t("강철 삽   ·   판매 후 %s / %s") % [money(funds),money(cost)]
 	fit_caption(382,122,270,label,tint,16)

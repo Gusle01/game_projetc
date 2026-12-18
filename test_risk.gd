@@ -77,7 +77,7 @@ func run():
 	assert(g.resumed and r.rooms==layout and r.paid.has(0) and r.gear.size()==2)
 	assert(r.active==5 and r.elapsed==13 and g.deposits.loose.has(vein))
 	assert(r.tick(11,0))
-	cash -= ceili(cash*0.1)
+	cash -= ceili(cash*0.2)
 	assert(g.player.position.y>0 and g.bag==[2,3] and g.cash==cash and g.stamina==g.maximum)
 	g.player.position = Vector3(layout[7])
 	r.tick(0.1,0)

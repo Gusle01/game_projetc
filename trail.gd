@@ -226,6 +226,8 @@ func exposed():
 
 func tick(dt):
 	if game.player.position.y< -0.5: begin()
+	elif game.player.position.y>=0 and game.player.is_on_floor() and current.get("depth",0)>1 and finish():
+		game.SaveData.write(game)
 	if warning<=0: return
 	warning = maxf(0,warning-dt)
 	if warning>0: return
@@ -237,6 +239,9 @@ func tick(dt):
 		var damage = 3 if game.risk.gear.has(0) else 12
 		if game.building.nearby(6,4): damage = ceili(damage*0.5)
 		game.stamina = maxf(0,game.stamina-damage)
+		if game.stamina<=0 and game.travel.underground():
+			game.travel.rescue()
+			return
 		game.message(Loc.t("낙석에 맞았어요   ·   체력 −%d") % damage)
 	else: game.message(Loc.t("낙석을 피했어요!"))
 
@@ -253,7 +258,7 @@ func report(m):
 	var rows = [
 		[Loc.t("가장 값진 발견   ·   ")+best,Loc.t("광물과 동굴 보상 합계   ·   판매 전 기본가"),game.hud.money(run.value),Loc.t("획득 가치")],
 		[Loc.t("보물방 보너스"),Loc.t("낙석 %d회    ·    지하수 %d회") % [run.rocks,run.water],game.hud.money(run.coins),Loc.t("이미 지급됨")],
-		[Loc.t("현재 가방   %d / %d") % [game.bag.size(),game.capacity],Loc.t("보관 %d개와 운송 창고 제외") % game.reserved_count(),game.hud.money(game.total()),Loc.t("매입소 판매 예상액")]
+		[Loc.t("현재 가방   %d / %d") % [game.bag.size(),game.capacity],Loc.t("보관 %d개와 운송 창고 제외") % game.reserved_count(),game.hud.money(game.net_sale()),Loc.t("매입소 판매 예상액")]
 	]
 	if run.get("survey",0)>0:
 		rows.insert(2,[Loc.t("위험 지역 조사"),Loc.t("누적 조사 %d / %d") % [game.risk.paid.size(),game.risk.rooms.size()],game.hud.money(run.survey),Loc.t("이미 지급됨")])

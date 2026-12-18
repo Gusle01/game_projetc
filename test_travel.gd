@@ -24,7 +24,7 @@ func run():
 	var t = g.travel
 	var m = g.menu
 	var k = g.keys
-	assert(t.stock==3 and t.stones==1)
+	assert(t.stock==0 and t.stones==0)
 	m.show_page(-4)
 	k.open(m)
 	k.select(KEY_E)
@@ -51,9 +51,11 @@ func run():
 	button.button_index = MOUSE_BUTTON_MIDDLE
 	g._input(button)
 	assert(g.bread==0 and g.stamina==80)
-	g.cash = 380
+	g.cash = 920
 	m.show_page(1)
 	t.buy(true)
+	t.buy(true)
+	t.buy(false,3)
 	t.buy(false)
 	assert(t.stock==4 and t.stones==2 and g.cash==0)
 	m.dismiss()
@@ -76,10 +78,8 @@ func run():
 	for event in g.progress.DEPTHS.size(): g.progress.events[event] = "완료"
 	# The 400m stop shares space with the cavern whose first visit can pay 150.
 	for room in g.expedition.FLOORS.size(): g.expedition.visited[room] = 0
-	g.cash = 43000
-	for i in t.DEPTHS.size():
-		var part = t.PARTS[i].keys()[0]
-		for n in t.PARTS[i][part]: g.bag.append(part)
+	g.cash = 2500
+	for i in t.ROUTE:
 		var pos = Vector3(0,3-t.DEPTHS[i],4)
 		g.terrain.excavate(pos,2.7)
 		g.player.position = pos
@@ -88,13 +88,13 @@ func run():
 		assert(t.station()==i and g.player.is_on_floor())
 		press(g,KEY_V)
 		assert(m.shop==m.TRAVEL)
-		g.held[part] = true
-		t.repair(i)
+		t.tier = 0
+		t.install_stop(i)
 		assert(not t.stations.has(i))
-		g.held.clear()
-		t.repair(i)
+		t.tier = 4
+		t.install_stop(i)
 		assert(t.stations.has(i))
-		t.repair(i)
+		t.install_stop(i)
 		m.dismiss()
 	assert(g.cash==2500 and g.bag.is_empty())
 	for id in [1,4,0,5,3,2]:
@@ -118,7 +118,7 @@ func run():
 	g.save_path = path
 	root.add_child(g)
 	t = g.travel
-	assert(t.stones==1 and t.stock==2 and t.stations.size()==6 and t.ladders.size()==2)
+	assert(t.stones==1 and t.stock==2 and t.stations.size()==7 and t.ladders.size()==2)
 	assert(g.keys.key(KEY_Z)=="O" and g.keys.action(-MOUSE_BUTTON_MIDDLE)==KEY_B)
 	g.player.position = Vector3(0,-12,4)
 	t.stones = 0
@@ -128,7 +128,7 @@ func run():
 	t.request()
 	assert(g.cash==2500 and g.player.position.y<0)
 	t.request()
-	assert(g.cash==2250 and g.bag==[2] and g.player.position.y>=0)
+	assert(g.cash==2000 and g.bag==[2] and g.player.position.y>=0)
 	g.keys.open(g.menu)
 	g.keys.defaults()
 	assert(g.keys.custom.is_empty() and g.keys.action(KEY_Z)==KEY_Z)

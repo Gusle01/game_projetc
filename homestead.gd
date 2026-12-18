@@ -15,7 +15,7 @@ static var GOODS:
 	get: return Loc.group("homestead.GOODS", _GOODS)
 
 const EXPENSE = [1200,900,500,1200,650]
-const _BONUS = ["판매가 +10%","채굴 간격 10% 단축","빵 하나 더","체력 강화 +30으로 변경","급행 개통과 지상 V 호출"]
+const _BONUS = ["판매가 +10%","채굴 간격 10% 단축","빵 하나 더","체력 강화 +30으로 변경","지상 어디서나 V로 개통한 역 호출"]
 static var BONUS:
 	get: return Loc.group("homestead.BONUS", _BONUS)
 
@@ -305,9 +305,6 @@ func craft(i):
 func expand(i):
 	if expanded.has(i) or not game.pay(EXPENSE[i]): return
 	expanded[i] = true
-	if i==4:
-		game.lift = true
-		game.express = true
 	extend_shop(i)
 	game.town.art.decorate()
 	finish(game.SHOPS[i]+Loc.t(" 확장 완료"))

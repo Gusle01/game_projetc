@@ -24,16 +24,17 @@ func run():
 	assert(m.options.get_child(1).disabled)
 	m.options.get_child(2).pressed.emit()
 	assert(g.progress.levels[4]==1 and g.cash==0 and m.action.disabled)
-	g.cash = 300
+	g.cash = 1500
+	g.player.position = g.shops[4]+Vector3.BACK*2
 	m.show_page(4)
-	m.confirm()
-	assert(g.lift and g.cash==0)
-	m.show_page(4)
-	assert(m.action.disabled and m.express.disabled and m.express.visible)
-	g.cash = 600
-	g.checkpoint = Vector3(0,-18,1)
+	assert(m.action.disabled)
+	g.bag = [0,0,0]
 	m.refresh()
-	assert(not m.action.disabled and not m.express.disabled)
+	assert(not m.action.disabled)
+	m.confirm()
+	assert(g.travel.tier==1 and g.cash==0 and g.bag.is_empty() and g.building.wood==0)
+	assert(m.action.disabled)
+	g.cash = 600
 	m.show_page(-4)
 	assert(not m.action.has_node("Offer") and not m.action.disabled)
 	m.settings.switches.mute.button_pressed = true

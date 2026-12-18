@@ -102,12 +102,13 @@ func run():
 	for i in range(1,5):
 		s.points[i] = 90
 		g.player.position = g.shops[i]+Vector3.BACK*2.5
-		g.cash = 1000
+		g.cash = 2000
+		if i==4: g.bag = [0,0,0]
 		m.show_page(i)
-		var cost = [0,425,43,213,255][i]
+		var cost = [0,425,43,213,1275][i]
 		assert(m.action.get_node("Offer").price==g.hud.money(cost))
 		m.confirm()
-		assert(g.cash==1000-cost)
+		assert(g.cash==2000-cost)
 		m.dismiss()
 	g.SaveData.write(g)
 	g.free()

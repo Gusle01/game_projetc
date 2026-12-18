@@ -15,7 +15,7 @@ const NEED = [{8:1},{0:3,2:1},{},{9:2},{},{9:5},{9:1}]
 const SIZE = [Vector3(0.32,1.5,0.32),Vector3(0.58,1.7,0.58),Vector3(1.8,0.17,1.8),Vector3(1.1,0.82,0.8),Vector3(1.57,1.6,0.2),Vector3(1.8,1.5,1.8),Vector3(1.92,2.46,0.3),Vector3(1.3,0.81,0.7)]
 var game
 var art = preload("res://building_art.gd").new()
-var wood = 12
+var wood = 5
 var kits = {0:2}
 var placed = {}
 var models = {}

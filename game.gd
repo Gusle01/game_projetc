@@ -4,7 +4,7 @@ const Loc = preload("res://locales.gd")
 
 const SPAWN = Vector3(0,0.55,4)
 const SHOP_BATCHES = [1,3,5]
-const PRICES = {"steel":220,"drill":500,"bag":400,"bread":50,"stamina":250,"lift":300,"express":600}
+const PRICES = {"steel":220,"drill":500,"bag":400,"bread":50,"stamina":250}
 const _SHOPS = ["매입소", "철물점", "빵집", "연구소", "승강기"]
 static var SHOPS:
 	get: return Loc.group("game.SHOPS", _SHOPS)
@@ -322,7 +322,7 @@ func message(s):
 	timer = 3.5
 
 func _input(event):
-	if closing: return
+	if closing or travel.trip!=null: return
 	var raw = 0
 	if event is InputEventKey and event.pressed and not event.echo: raw = event.keycode
 	if event is InputEventMouseButton and event.pressed: raw = -event.button_index
@@ -433,10 +433,7 @@ func _input(event):
 			KEY_C: workshop.scan()
 			KEY_T: lodge.scan()
 			KEY_Z: travel.ladder()
-			KEY_V:
-				if lodge.expanded.has(4) and not lodge.inside and player.position.y>=0 and nearby()!=4:
-					express_lift()
-				elif not lodge.inside: travel.open()
+			KEY_V: travel.open()
 			KEY_R:
 				if lodge.inside:
 					recall_latched = true
@@ -470,10 +467,13 @@ func nearby():
 			result = i
 	return result
 
+func net_sale():
+	return maxi(0,total()-travel.debt)
+
 func sale_offer():
 	var amount = total()
 	if amount==0: return Loc.t("판매할 물건이 없습니다")
-	return (Loc.t("보관분 제외 판매") if reserved_count()>0 else Loc.t("전부 판매"))+Loc.t("  +%d원") % amount
+	return (Loc.t("보관분 제외 판매") if reserved_count()>0 else Loc.t("전부 판매"))+Loc.t("  +%d원") % maxi(0,amount-travel.debt)
 
 func reserve_limit(kind):
 	return capacity if held.has(kind) else lodge.required(kind)+orders.required(kind)+forge.required(kind)
@@ -548,9 +548,12 @@ func trade(i,batches=1):
 				message(Loc.t("판매할 물건이 없습니다"))
 				return
 			guide.sold = true
+			var paid = mini(travel.debt,amount)
+			travel.debt -= paid
+			amount -= paid
 			cash += amount
 			bag = kept
-			message(Loc.t("판매 완료   +%d원") % amount + (Loc.t("   ·   %d개 보관") % kept.size() if not kept.is_empty() else ""))
+			message(Loc.t("판매 완료   +%d원") % amount + (Loc.t("   ·   구조비 −%d원") % paid if paid else "") + (Loc.t("   ·   %d개 보관") % kept.size() if not kept.is_empty() else ""))
 		1:
 			if drill and capacity<20 and pay(social.price(1,PRICES.bag)):
 				capacity += 10
@@ -570,29 +573,18 @@ func trade(i,batches=1):
 				stamina += amount
 				message(Loc.t("최대 체력 +%d") % amount)
 		4:
-			if not lift:
-				if pay(social.price(4,PRICES.lift)):
-					lift = true
-					message(Loc.t("승강기 개통!   E로 다시 탑승"))
-			elif checkpoint != null:
-				player.position = checkpoint
-				player.velocity = Vector3.ZERO
-			else: message(Loc.t("귀환석이나 승강기로 돌아오면 위치가 기록됩니다"))
-
+			travel.build()
+			return
 	if cash != before: sound.play("sale")
 	SaveData.write(self)
 
-func express_lift():
-	if not express:
-		if pay(social.price(4,PRICES.express)):
-			express = true
-			message(Loc.t("급행 개통 · 가장 깊은 귀환 지점을 기억합니다"))
-			sound.play("sale")
-	elif deepest != null:
-		player.position = deepest
-		player.velocity = Vector3.ZERO
-	else:
-		message(Loc.t("지하에서 먼저 귀환해 주세요"))
+func legacy_return(fast):
+	if not travel.at_terminal() or not (express if fast else lift): return
+	var target = deepest if fast else checkpoint
+	if target==null: return
+	if menu.visible: menu.dismiss()
+	player.position = target
+	player.velocity = Vector3.ZERO
 	SaveData.write(self)
 
 func master_strike(hit,normal):
@@ -633,7 +625,7 @@ func pickup():
 		message(Loc.t("가까이에 주울 물건이 없어요"))
 		return
 	if bag.size()>=capacity:
-		message(Loc.t("가방이 가득 찼어요   ·   Tab 가방   /   R 귀환석"))
+		message(Loc.t("가방이 가득 찼어요   ·   Tab 가방   /   V 탐험 준비"))
 		return
 	var kind = deposits.take(key)
 	if key is Vector3i: trail.record(kind)
@@ -645,7 +637,7 @@ func pickup():
 	pickup_target = null
 	if bag.size()==capacity and workshop.automatic: workshop.send()
 	if bag.size()==capacity and timer<=0:
-		message(Loc.t("가방이 가득 찼어요   ·   Tab 가방   /   R 귀환석"))
+		message(Loc.t("가방이 가득 찼어요   ·   Tab 가방   /   V 탐험 준비"))
 
 func pickup_hint():
 	var reach = pickup_range()
@@ -703,7 +695,7 @@ func dig(hit,normal=Vector3.UP,blast=false):
 	if risk.active<0: trail.strike(removed)
 	if blast: SaveData.write(self)
 
-func home(show_report=false):
+func home(show_report=false,record_point=true):
 	building.cancel()
 	travel.climbing = -1
 	travel.docked = false
@@ -711,7 +703,7 @@ func home(show_report=false):
 	var completed = trail.finish()
 	blasting.cancel()
 	workshop.banner_left = 0.0
-	if player.position.y < -0.5:
+	if record_point and player.position.y < -0.5:
 		checkpoint = player.position
 		if deepest == null or checkpoint.y < deepest.y: deepest = checkpoint
 	player.position = Vector3(-8,0.56,-7.5)
@@ -725,7 +717,7 @@ func home(show_report=false):
 	if show_report and completed: menu.show_page(menu.REPORT)
 
 func _physics_process(dt):
-	if menu.visible or closing: return
+	if menu.visible or closing or travel.trip!=null: return
 	hud.interaction = ""
 	engraving.remaining = maxf(0,engraving.remaining-dt)
 	hud.slots.update_state(self,dt)
@@ -771,6 +763,7 @@ func _physics_process(dt):
 	if player.is_on_floor() and keys.down(KEY_SPACE): player.velocity.y = 6.5
 	player.velocity.y -= 18*dt
 	travel.move(dir,keys.down(KEY_SPACE))
+	travel.step_up(dt,keys.down(KEY_SPACE))
 	var falling = player.velocity.y
 	player.move_and_slide()
 	sound.walk(player,falling)
@@ -782,12 +775,13 @@ func _physics_process(dt):
 	player.position.x = clamp(player.position.x,-14,14)
 	player.position.z = clamp(player.position.z,-14,14)
 	if player.position.y < -terrain.LIMIT-6:
-		travel.rescue(true)
+		travel.rescue()
 		return
 	atlas.survey()
 	expedition.enter(expedition.room())
 	progress.cross(0.5-player.position.y)
 	trail.tick(dt)
+	if travel.trip!=null: return
 	if risk.tick(dt,falling): return
 	if travel.charge(dt,keys.down(KEY_R),dir!=Vector3.ZERO or keys.down(KEY_SPACE) or keys.down(keys.DIG)): return
 	if not keys.down(keys.DIG):
@@ -849,5 +843,5 @@ func _physics_process(dt):
 	if building.selecting<0 and travel.climbing>=0 and hud.interaction.is_empty(): hint.text = travel.hint()
 	if release_to_dig or recall>0:
 		hud.interaction = ""
-		hint.text = Loc.t("귀환석 사용 중   %d%%   ·   움직이면 취소") % (recall*20) if recall>0 else Loc.t("동굴 발견   ·   채굴을 계속하려면 채굴 키를 놓고 다시 누르세요")
+		hint.text = Loc.t("귀환석 사용 중   %d%%   ·   움직이면 취소") % (recall*100/travel.duration()) if recall>0 else Loc.t("동굴 발견   ·   채굴을 계속하려면 채굴 키를 놓고 다시 누르세요")
 	hint.text = keys.text(hint.text)

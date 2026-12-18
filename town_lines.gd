@@ -37,9 +37,7 @@ static func greeting(g,i):
 			if g.discovered.has(6): return Loc.t("황동 열쇠에 새겨진 숫자… 42m의 시계와 관련 있겠군.")
 			return Loc.t("26m에서 이상한 빛을 봤네. Q로 내 기록을 읽어 보게.")
 		4:
-			if not g.lift: return Loc.t("개통비는 딱 한 번이에요. 돌아온 깊이까지 태워 드리죠.")
-			if g.checkpoint==null: return Loc.t("지하에서 V로 정거장을 수리하면 지상과 연결돼요.")
-			return Loc.t("문 닫습니다! 이번 정차역은 지하 %.1fm예요.") % (0.5-g.checkpoint.y)
+			return Loc.t("원하는 깊이까지 직접 파세요. 역을 설치하면 제가 데리러 갈게요.")
 	return ""
 
 static func aside(g,i):

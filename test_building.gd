@@ -38,7 +38,7 @@ func run():
 	g.cash = 1500
 	m.show_page(1)
 	b.buy()
-	assert(g.cash==1400 and b.wood==17)
+	assert(g.cash==1400 and b.wood==10)
 	m.dismiss()
 	for x in range(-5,6):
 		for z in range(-5,6):

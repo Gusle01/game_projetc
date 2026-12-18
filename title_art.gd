@@ -160,4 +160,4 @@ func _draw():
 	star(accent_x,110,24,"fff4c0")
 	star(accent_x+40,151,12,"fff4c0")
 	draw_start()
-	caption(104,682,"v0.28","ffdda3",17)
+	caption(104,682,"v0.29","ffdda3",17)

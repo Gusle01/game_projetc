@@ -226,7 +226,7 @@ func panel(m):
 		tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		tab.disabled = map_open==(j==1)
 	if map_open:
-		m.info.text = Loc.t("구역 안에서 5초 조사 후 E   ·   고대 봉인은 발판 3곳에서 E   ·   구조비 10%")
+		m.info.text = Loc.t("구역 안에서 5초 조사 후 E   ·   고대 봉인은 발판 3곳에서 E   ·   구조비 20% · 최소 50원")
 		for i in NAMES.size():
 			var label = "%dm" % DEPTHS[i]
 			var tip = EQUIP[GUARD[i]] if i!=7 else Loc.t("발판")

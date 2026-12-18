@@ -42,13 +42,13 @@ func run():
 	var supplies = m.options.get_child(2)
 	assert(supplies.get_child(1).disabled)
 	supplies.get_child(0).pressed.emit()
-	assert(g.travel.stock==6 and g.cash==108)
+	assert(g.travel.stock==3 and g.cash==108)
 	g.building.buy(3)
-	assert(g.building.wood==12 and g.cash==108)
+	assert(g.building.wood==5 and g.cash==108)
 	g.cash = 270
 	m.refresh()
 	m.options.get_child(2).get_child(2).pressed.emit()
-	assert(g.building.wood==27 and g.cash==0)
+	assert(g.building.wood==20 and g.cash==0)
 	g.cash = 215
 	g.lodge.expanded[2] = true
 	g.social.points[2] = 90
@@ -62,7 +62,7 @@ func run():
 	m.dismiss()
 	g.travel.stones = 0
 	g.travel.stock = 0
-	assert(g.guide.return_tip().contains("10%"))
+	assert(g.guide.return_tip().contains("사다리 제작"))
 	var first = Vector3i(0,0,4)
 	for i in 4: d.ores[first+Vector3i.DOWN*i] = 0
 	d.ores[first+Vector3i.DOWN*4] = 2
