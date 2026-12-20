@@ -18,6 +18,12 @@ func run():
 		sounds[sample] = true
 		assert(fx.shard(layer)==fx.shard(layer))
 	assert(fx.surface(-226)==fx.surface(-30) and fx.surface(-402)==fx.surface(-280))
+	for i in 8: fx.scatter(Vector3.UP,Vector3.UP,1,Color.WHITE)
+	assert(fx.chips.size()==16)
+	for tick in 100: fx._process(1.0/60.0)
+	for chip in fx.chips:
+		assert(not chip.node.visible and chip.node.position.y>=0.5)
+	assert(not fx.is_processing())
 	g.drill = true
 	g.steel = true
 	g.rewarded = true

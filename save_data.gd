@@ -8,6 +8,7 @@ static func write(game):
 	var data = {
 		"layout": game.layout.data,
 		"quality": game.quality.state(),
+		"assay": game.assay.state(),
 		"social": game.social.state(),
 		"hollows": game.hollows.state(),
 		"trail": game.trail.state(),
@@ -77,6 +78,7 @@ static func restore(game):
 	game.held = data.get("held",{})
 	game.orders.restore(data.get("orders",{}))
 	game.quality.restore(data.get("quality",{}))
+	game.assay.restore(data.get("assay",{}))
 	game.layout.data = data.get("layout",{})
 	game.terrain.holes = data.holes
 	game.sites.restore(data.get("sites",{}))

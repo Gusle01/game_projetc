@@ -25,12 +25,12 @@ func run():
 	a.update(0)
 	assert(a.beam.visible and not g.village.sun.visible)
 	if rendered:
-		assert(env.ssao_enabled and env.volumetric_fog_enabled)
+		assert(env.ssao_enabled and env.volumetric_fog_enabled and a.beam.shadow_enabled)
 		await RenderingServer.frame_post_draw
 	g.tool.reduced = true
 	a.update(0)
 	assert(not env.ssao_enabled and not env.volumetric_fog_enabled)
-	assert(env.fog_enabled and not a.dust.visible)
+	assert(env.fog_enabled and not a.dust.visible and not a.beam.shadow_enabled)
 	g.tool.reduced = false
 	g.player.position = g.SPAWN
 	a.update(0)

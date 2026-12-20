@@ -2,6 +2,23 @@ extends RefCounted
 
 # Korean source text → English, Japanese
 const TEXT = {
+	"판매 완료   ·   소지금 %s": ["Sold   ·   Balance %s", "売却完了   ·   所持金 %s"],
+	"다음 광석 감정": ["Assay next ore", "次の鉱石を鑑定"],
+	"광석 감정 · 선별": ["Ore assay & sorting", "鉱石の鑑定・選別"],
+	"최근 정산   %s ×%d   ·   순도 %.1f%%   ·   수령 %s": ["Last sale   %s ×%d   ·   Purity %.1f%%   ·   Paid %s", "前回   %s ×%d   ·   純度 %.1f%%   ·   受取額 %s"],
+	"무료 감정   ·   가방의 판매 가능 원석만 묶어서 분석합니다": ["Free assay   ·   Only unreserved ore in your bag is included", "無料鑑定   ·   バッグの売却可能な原石をまとめて分析します"],
+	"감정할 원석이 없어요. 보관 중인 광석과 가공품은 제외돼요.": ["No eligible ore. Reserved items and processed goods are excluded.", "鑑定できる原石がありません。保管品と加工品は対象外です。"],
+	"원석": ["Raw", "原石"],
+	"선별 %d%%": ["Sort %d%%", "選別 %d%%"],
+	"순도 80% 도달 시 가산금   ·   더 강하게 선별하면 유효 성분도 일부 잃습니다": ["Bonus at 80% purity   ·   Stronger sorting also removes some valuable material", "純度80%到達でボーナス   ·   強く選別すると有用成分も一部失われます"],
+	"중량   %d g  →  %d g": ["Mass   %d g  →  %d g", "重量   %d g  →  %d g"],
+	"순도   %.1f%%  →  %.1f%%": ["Purity   %.1f%%  →  %.1f%%", "純度   %.1f%%  →  %.1f%%"],
+	"유효 성분   %d g  →  %d g   ·   회수율 %.1f%%": ["Yield   %d g  →  %d g   ·   Recovery %.1f%%", "有用成分   %d g  →  %d g   ·   回収率 %.1f%%"],
+	"감정가 %s   ·   선별비 %s   ·   구조비 %s": ["Value %s   ·   Fee %s   ·   Rescue %s", "査定額 %s   ·   選別費 %s   ·   救助費 %s"],
+	"원석 대비 순이익 차이   %s": ["Net gain vs. raw   %s", "原石売却との差額   %s"],
+	"원석 판매": ["Sell raw", "原石を売却"],
+	"선별 후 판매": ["Sort & sell", "選別して売却"],
+	"실수령 %s": ["Payout %s", "受取額 %s"],
 	"   ·   광부의 회중시계는 F로 줍기": ["   ·   F to pick up the miner’s watch", "   ·   Fで鉱夫の懐中時計を拾う"],
 	"종유석 회랑": ["Dripstone Gallery", "鍾乳石の回廊"],
 	"물안개 폭포": ["Mistfall", "霧の滝"],

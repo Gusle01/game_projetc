@@ -28,7 +28,10 @@ func setup(owner):
 	beam.spot_angle = 34
 	beam.spot_angle_attenuation = 1.1
 	beam.spot_attenuation = 0.6
-	# The headlamp shares the camera view. Avoid self-shadowing on tunnel walls.
+	beam.shadow_bias = 0.045
+	beam.shadow_normal_bias = 0.9
+	beam.shadow_opacity = 0.76
+	beam.shadow_blur = 1.4
 	game.camera.add_child(fill)
 	fill.position = Vector3(-0.18,0.24,-0.22)
 	fill.light_cull_mask = 2
@@ -127,6 +130,7 @@ func update(dt):
 	env.fog_light_color = Color("7086b1").lerp(Color("c5d9e4"),town.daylight) if haze>0 else palette.lerp(Color("313538"),0.52)
 	game.terrain.mat.set_shader_parameter("rain",town.weather.rain)
 	beam.visible = enabled and blend>0.01
+	beam.shadow_enabled = advanced and not quiet and beam.visible
 	beam.light_energy = blend*brightness*0.01*(1.15 if room>=0 or inside else 1.68)
 	fill.light_energy = blend*0.31
 	game.lamp.light_energy = blend*(0.22 if enabled else 0.12)*(1.0-deep*0.26)

@@ -3,6 +3,8 @@ shader_type spatial;
 // Broad facet reflections follow the viewer without animated flashes.
 uniform vec3 tint : source_color;
 uniform sampler2D geology : repeat_enable, filter_linear_mipmap;
+uniform float grade = 0.0;
+uniform bool copper = false;
 uniform bool coin = false;
 uniform bool rough_ore = false;
 uniform bool crystal = false;
@@ -26,9 +28,24 @@ void fragment() {
 	vec4 grain = texture(geology,sample_at*1.75);
 	float fleck = smoothstep(0.39,0.61,grain.g+0.25*(grain.b-0.5));
 	if (rough_ore) {
-		vec3 host = vec3(0.16,0.15,0.13)*(0.5+grain.r);
-		body = mix(host,body*(0.73+0.67*grain.r),0.24+0.76*fleck);
-		lustre *= 0.32+0.68*fleck;
+		vec4 grit = texture(geology, sample_at*6.3);
+		float seam = abs(sin(23.0*local.y+local.x*11.0-local.z*8.0+grain.r*5.0+grit.g));
+		float field = grain.g+0.3*(grit.r-0.5)+0.12*(grain.b-0.5)+0.24*(0.6-seam)+grade*0.034;
+		fleck = smoothstep(0.47,0.55,field);
+		vec3 host = vec3(0.125,0.115,0.106)*(0.22+grain.r+0.54*grit.r);
+		if (copper) host = mix(host,vec3(0.04,0.26,0.19),smoothstep(0.37,0.50,field)*0.78);
+		body = mix(host,body*(0.44+1.28*grit.r),fleck)*(1.0-grain.a*0.44);
+		lustre *= 0.10+0.9*fleck;
+		AO = 1.0-0.52*grain.a;
+		NORMAL = normalize(n+vec3(dFdx(field),dFdy(field),0.0)*0.55);
+	} else if (crystal) {
+		float plane = local.y+0.28*local.x+0.018*grain.g;
+		float cloud = smoothstep(0.50,0.69,grain.r+0.12*grain.a);
+		float line = pow(0.5+0.5*sin(plane*146.0),10.0);
+		body *= 0.68+0.53*height+0.2*grain.b;
+		body = mix(body,lustre,0.24*cloud+0.11*line);
+		body = mix(vec3(0.12,0.11,0.10)*(0.46+grain.r),body,smoothstep(-0.25,-0.1,plane+0.14*(grain.g-0.5)+0.025*grade));
+		lustre *= 0.64+height*0.52;
 	} else {
 		body *= 0.84+0.28*grain.g-0.12*grain.a;
 	}
@@ -43,8 +60,8 @@ void fragment() {
 		body *= 0.66+0.38*grain.g+0.19*grain.b+0.55*border-0.53*rim_line-0.46*seal;
 	}
 	ALBEDO = body;
-	ROUGHNESS = crystal ? 0.28 : (rough_ore ? 0.79-0.45*fleck : 0.38);
-	METALLIC = crystal ? 0.15 : (rough_ore ? 0.54*fleck : 0.57);
-	EMISSION = body * (crystal ? 0.29 : 0.11)
+	ROUGHNESS = crystal ? 0.17+0.16*grain.g : (rough_ore ? 0.89-0.62*fleck : 0.38);
+	METALLIC = crystal ? 0.15 : (rough_ore ? 0.71*fleck : 0.57);
+	EMISSION = body * (crystal ? 0.19 : 0.075)
 		+ lustre * (0.14*stripe + 0.16*rim + 0.035*height);
 }

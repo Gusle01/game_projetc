@@ -24,13 +24,22 @@ static func surface(y):
 
 static func shard(layer):
 	if meshes.has(layer): return meshes[layer]
-	var mesh = PrismMesh.new()
-	mesh.size = SHAPE[layer]*0.112
-	mesh.left_to_right = 0.28
+	var st = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_smooth_group(-1)
+	var rim = [Vector3(-0.41,0,0.23),Vector3(0.18,-0.12,0.51),Vector3(0.51,0.14,0.15),
+		Vector3(0.26,-0.06,-0.46),Vector3(-0.48,0.09,-0.26)]
+	for j in rim.size():
+		var a = rim[j]
+		var b = rim[(j+1)%rim.size()]
+		for v in [b,a,Vector3(0.16,0.43,0),a,b,Vector3(-0.19,-0.37,0.1)]:
+			st.add_vertex(v*SHAPE[layer]*0.13)
+	st.generate_normals()
+	var mesh = st.commit()
 	var mat = StandardMaterial3D.new()
 	mat.vertex_color_use_as_albedo = true
 	mat.roughness = 0.88
-	mesh.material = mat
+	mesh.surface_set_material(0,mat)
 	meshes[layer] = mesh
 	if not taper:
 		taper = Curve.new()
@@ -46,6 +55,7 @@ func burst(hit,normal,layer,tint,tool,ore,reduced):
 	var origin = hit+normal*0.38
 	spray(origin,normal,layer,tint.lightened(0.16),count,SPEED[layer],fast,false)
 	if reduced: return
+	scatter(origin,normal,layer,tint)
 	plume(origin,normal,tint,layer in [0,3,4])
 	if ore>=0:
 		var hue = Color(preload("res://catalog.gd").COLORS[ore])
@@ -113,12 +123,62 @@ func reflect_at(origin,tint):
 	set_process(true)
 	_process(0.0)
 
+# Larger chips use the excavated voxel grid. Reuse a bounded set even
+# during continuous drilling. These never participate in pickup queries.
+var chips = []
+var cursor = 0
+
+func scatter(origin,normal,layer,tint):
+	for i in 4:
+		if cursor==chips.size():
+			var node = MeshInstance3D.new()
+			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			node.material_override = StandardMaterial3D.new()
+			add_child(node)
+			chips.append({"node":node,"life":0.0})
+		var chip = chips[cursor]
+		cursor = (cursor+1)%16
+		chip.node.mesh = shard(layer)
+		chip.node.material_override.albedo_color = tint.lightened(randf_range(0.03,0.24))
+		chip.node.position = origin
+		chip.size = randf_range(0.74,1.42)
+		chip.node.scale = Vector3.ONE*chip.size
+		chip.node.show()
+		chip.velocity = (normal+Vector3(randf_range(-0.8,0.8),randf_range(-0.6,1.0),randf_range(-0.8,0.8))).normalized()*randf_range(1.5,3.4)
+		chip.spin = randf_range(-14,14)
+		chip.life = 1.55
+	set_process(true)
+
 func _process(dt):
 	remaining = maxf(0.0,remaining-dt)
-	bounce.light_energy = 0.72*pow(remaining/0.14,2)
-	if remaining<=0.0:
-		bounce.hide()
-		set_process(false)
+	if bounce:
+		bounce.light_energy = 0.62*pow(remaining/0.14,2)
+		bounce.visible = remaining>0
+	var active = remaining>0
+	for chip in chips:
+		if chip.life<=0: continue
+		chip.life -= dt
+		var node = chip.node
+		if chip.life<=0:
+			node.hide()
+			continue
+		active = true
+		var h = minf(dt,0.05)
+		chip.velocity.y -= 9.81*h
+		for axis in [0,2,1]:
+			var target = node.position
+			target[axis] += chip.velocity[axis]*h
+			var probe = target
+			probe[axis] += signf(chip.velocity[axis])*0.044
+			if get_parent().terrain.solid(Vector3i(probe.round())):
+				chip.velocity[axis] *= -0.32
+				chip.velocity *= 0.74
+				chip.spin *= 0.54
+			else:
+				node.position = target
+		node.rotate_x(chip.spin*h)
+		node.scale = Vector3.ONE*chip.size*smoothstep(0.0,0.38,chip.life)
+	set_process(active)
 
 static var mist_mesh: QuadMesh
 
@@ -126,17 +186,22 @@ func plume(origin,normal,tint,soft):
 	if not mist_mesh:
 		mist_mesh = QuadMesh.new()
 		mist_mesh.size = Vector2.ONE*0.88
-		var texture = GradientTexture2D.new()
-		texture.fill = GradientTexture2D.FILL_RADIAL
-		texture.fill_from = Vector2(0.5,0.5)
-		texture.fill_to = Vector2(1.0,0.5)
-		texture.gradient = Gradient.new()
-		texture.gradient.colors = PackedColorArray([Color.WHITE,Color(1,1,1,0)])
+		var image = Image.create(96,96,false,Image.FORMAT_RGBA8)
+		var noise = FastNoiseLite.new()
+		noise.frequency = 0.069
+		for y in 96:
+			for x in 96:
+				var r = Vector2(x-48,y-48).length()/48.0
+				var density = (1.0-smoothstep(0.04,1.0,r))*(0.69+noise.get_noise_2d(x,y))
+				image.set_pixel(x,y,Color(1,1,1,clampf(density,0,1)))
+		image.generate_mipmaps()
+		var texture = ImageTexture.create_from_image(image)
 		var mat = StandardMaterial3D.new()
 		mat.albedo_texture = texture
 		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		mat.vertex_color_use_as_albedo = true
-		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT_WRAP
+		mat.roughness = 1.0
 		mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 		mat.billboard_keep_scale = true
 		mat.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
@@ -148,21 +213,26 @@ func plume(origin,normal,tint,soft):
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	p.one_shot = true
 	p.amount = 10 if soft else 6
-	p.lifetime = 0.51 if soft else 0.32
+	p.lifetime = 1.18 if soft else 0.87
 	p.explosiveness = 0.94
 	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
 	p.emission_sphere_radius = 0.38
 	p.direction = normal
 	p.spread = 88
-	p.gravity = Vector3.UP*0.72
+	p.gravity = Vector3.DOWN*0.49
+	p.damping_min = 1.2
+	p.damping_max = 2.3
+	p.angle_max = 360
+	p.angular_velocity_min = -42
+	p.angular_velocity_max = 42
 	p.initial_velocity_min = 0.74
 	p.initial_velocity_max = 1.94
-	p.color = Color(tint.lightened(0.28),0.36 if soft else 0.24)
+	p.color = Color(tint.lightened(0.28),0.52 if soft else 0.42)
 	p.color_ramp = Gradient.new()
 	p.color_ramp.colors = PackedColorArray([Color.WHITE,Color(1,1,1,0)])
 	p.scale_amount_curve = Curve.new()
 	p.scale_amount_curve.add_point(Vector2(0,0.4))
-	p.scale_amount_curve.add_point(Vector2(1,1.0))
+	p.scale_amount_curve.add_point(Vector2(1,1.86))
 	p.position = origin
 	p.finished.connect(p.queue_free)
 	add_child(p)

@@ -40,6 +40,8 @@ const TOWN = -19
 const SITE = -18
 const HELP = -13
 const ORDERS = -14
+const ASSAY = -28
+var assay_panel = preload("res://assay_panel.gd").new()
 const DEEP = -15
 const BOOK = -17
 var book = preload("res://equipment_book.gd").new()
@@ -450,6 +452,11 @@ func refresh_content():
 		action.hide()
 		book.refresh()
 		return
+	if shop==ASSAY:
+		card.custom_minimum_size.x = 820
+		shade.material = backdrop
+		assay_panel.draw(self)
+		return
 	if shop==WORKSHOP:
 		workbench.draw()
 		return
@@ -646,6 +653,7 @@ func refresh_content():
 		actions.add_theme_constant_override("separation",8)
 		options.add_child(actions)
 		choice(order_label(),show_page.bind(ORDERS),actions).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		choice(Loc.t("광석 감정 · 선별"),assay_panel.open.bind(self),actions).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		if game.bag.has(game.Catalog.SEALED):
 			choice(Loc.t("유물 1개 감정   ·   80원"),appraise,actions).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	if shop==0 and not game.workshop.cargo.is_empty():
@@ -774,6 +782,9 @@ func tool_stats(i):
 	return Loc.t("간격 %.2f초    반경 %.2fm    체력 −%d") % [game.DELAYS[i],game.RADII[i],game.COSTS[i]]
 
 func confirm():
+	if shop==ASSAY:
+		assay_panel.confirm(self)
+		return
 	if not action.visible or action.disabled: return
 	if shop==-3:
 		game.started = true
@@ -815,6 +826,9 @@ func exit_game():
 	game.notification(NOTIFICATION_WM_CLOSE_REQUEST)
 
 func dismiss():
+	if shop==ASSAY:
+		show_page(0)
+		return
 	if shop==TRAVEL:
 		if game.travel.confirming:
 			game.travel.confirming = false

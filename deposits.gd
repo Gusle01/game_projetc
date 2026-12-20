@@ -139,7 +139,8 @@ func graded(kind,q):
 	var tint = Color(Quality.COLORS[q])
 	var mat = obj.material_override.duplicate()
 	if mat is ShaderMaterial:
-		mat.set_shader_parameter("tint",Color(COLORS[kind]).lerp(tint,0.14+q*0.08))
+		mat.set_shader_parameter("grade",float(q))
+		mat.set_shader_parameter("tint",Color(COLORS[kind]).lerp(tint,0.08+q*0.05))
 	else:
 		mat.emission_enabled = true
 		mat.emission = mat.emission.lerp(tint,0.13*q)
@@ -406,11 +407,11 @@ func illuminate(eye):
 			lamp.light_energy = 0.85
 			if glow_art: glow_art.halo(lamp,Vector3.ZERO,1.05,"ffffff",0.46)
 			pool.append(lamp)
-		pool[i].light_energy = 0.85 + 0.14*Catalog.TIERS[nearest[i][2]]
+		pool[i].light_energy = 0.55 + 0.105*Catalog.TIERS[nearest[i][2]]
 		pool[i].position = nearest[i][1]
-		pool[i].light_color = Color(COLORS[nearest[i][2]])
+		pool[i].light_color = Color(COLORS[nearest[i][2]]).lightened(0.14)
 		if pool[i].get_child_count()>0:
-			pool[i].get_child(0).mesh.material.albedo_color = Color(pool[i].light_color,0.45)
+			pool[i].get_child(0).mesh.material.albedo_color = Color(pool[i].light_color,0.22)
 		pool[i].show()
 
 func consider(nearest,eye,kind,pos,light_pos):
@@ -434,42 +435,59 @@ func nugget(kind):
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	surface.set_smooth_group(-1)
 	var prior = []
-	for row in 3:
+	var sides = 12
+	for row in 5:
 		var ring = []
-		for j in 8:
-			var radius = [0.15,0.23,0.15][row]*rng.randf_range(0.77,1.12)
-			var offset = Vector3.RIGHT.rotated(Vector3.UP,TAU*j/8+row*0.33)*radius
-			ring.append(offset+Vector3.UP*(0.116*(row-1)+rng.randf_range(-0.041,0.041)))
-		for j in 8:
-			var k = (j+1)%8
+		for j in sides:
+			var radius = [0.106,0.19,0.232,0.204,0.12][row]*rng.randf_range(0.77,1.12)
+			var offset = Vector3.RIGHT.rotated(Vector3.UP,TAU*j/sides+row*0.17+rng.randf_range(-0.08,0.08))*radius
+			ring.append(offset+Vector3.UP*(0.077*(row-2)+rng.randf_range(-0.029,0.029)+offset.x*0.12))
+		for j in sides:
+			var k = (j+1)%sides
 			if row==0:
 				for v in [ring[j],ring[k],Vector3.DOWN*0.196]: surface.add_vertex(v)
 			else:
 				for v in [prior[j],ring[j],ring[k],prior[j],ring[k],prior[k]]: surface.add_vertex(v)
-			if row==2:
+			if row==4:
 				for v in [ring[k],ring[j],Vector3.UP*0.19]: surface.add_vertex(v)
 		prior = ring
 	surface.generate_normals()
 	nuggets[kind] = surface.commit()
 	return nuggets[kind]
 
+var crystals = {}
+
 func crystal(kind):
+	if crystals.has(kind): return crystals[kind]
 	var sides = 4 if kind==13 else (5 if kind==5 else 6)
 	var width = 0.24 if kind in [4,13] else 0.155
 	var height = 0.23 if kind in [4,13] else 0.36
 	var surface = SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	surface.set_smooth_group(-1)
-	for j in sides:
-		var a = Vector3.RIGHT.rotated(Vector3.UP,TAU*j/sides)*width
-		var b = a.rotated(Vector3.UP,TAU/sides)
-		var u = Vector3.UP*height
-		var h = u*(0.18 if kind==13 else 0.48)
-		var l = -u*0.57
-		for point in [u,b+h,a+h,a+h,b+h,b+l,b+l,a+l,a+h,a+l,b+l,-u]:
-			surface.add_vertex(point)
+	var prior = []
+	for row in 4:
+		var ring = []
+		for j in sides:
+			var angle = TAU*j/sides
+			var radius = width*[0.76,1.0,0.96,0.27][row]*(1+0.08*sin(kind+angle*2))
+			var y = [-0.75,-0.51,0.28 if kind==13 else 0.52,0.92][row]
+			var point = Vector3.RIGHT.rotated(Vector3.UP,angle)*radius
+			point.y = height*(y+0.11*sin(angle+kind)*radius/width)
+			point.x += width*y*0.19
+			ring.append(point)
+		for j in sides:
+			var k = (j+1)%sides
+			if row==0:
+				for v in [ring[j],ring[k],Vector3.DOWN*height]: surface.add_vertex(v)
+			else:
+				for v in [prior[j],ring[j],ring[k],prior[j],ring[k],prior[k]]: surface.add_vertex(v)
+			if row==3:
+				for v in [ring[k],ring[j],Vector3(width*0.25,height,0)]: surface.add_vertex(v)
+		prior = ring
 	surface.generate_normals()
-	return surface.commit()
+	crystals[kind] = surface.commit()
+	return crystals[kind]
 
 # Decorative copies have independently animated materials. Only real loot
 # shares these finishes, including when a dropped item is restored.
@@ -486,6 +504,7 @@ func loot_model(kind):
 		finish.set_shader_parameter("crystal",gem)
 		finish.set_shader_parameter("rough_ore",nuggets.has(kind))
 		finish.set_shader_parameter("coin",kind==1)
+		finish.set_shader_parameter("copper",kind==0)
 		finish.set_shader_parameter("geology",preload("res://geology.res"))
 		finishes[kind] = finish
 	obj.material_override = finishes[kind]

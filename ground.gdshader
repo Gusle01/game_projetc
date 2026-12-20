@@ -105,8 +105,18 @@ void fragment() {
 	}
 	AO = clamp(cavity,0.18,1.0);
 	AO_LIGHT_AFFECT = 0.28;
+	// Follow the bed through corners, including freshly excavated faces.
+	float depth_mix = rock*smoothstep(3.0,7.0,-world.y);
+	float bedding = world.y+0.17*world.x-0.09*world.z+0.11*sin(world.z*1.4)+0.22*coarse.r+0.043*chips.g;
+	float split = abs(sin(bedding*4.7));
+	float crack = depth_mix*(1.0-smoothstep(0.018,0.12,split))*close;
+	float calcite = depth_mix*(1.0-smoothstep(0.012,0.09,abs(split-0.17)))*smoothstep(0.39,0.63,coarse.g)*close;
+	float seep = depth_mix*(1.0-abs(n.y))*smoothstep(0.62,0.86,noise2(vec2((world.x+world.z)*4.8,world.y*0.32))+grit*0.16);
+	wet = min(1.0,wet+0.58*seep);
+	base *= mix(vec3(1.0),vec3(1.15,0.92,0.76),depth_mix*smoothstep(0.1,0.83,sin(bedding*2.35)));
+	base = base*(1.0-0.54*crack)+vec3(0.21,0.185,0.14)*calcite;
 	base *= 1.0 - wet*0.3;
-	float relief = close * mix(0.012*dirt,0.019*stone-0.003*vein+0.001*strata,rock);
+	float relief = close * mix(0.012*dirt,0.019*stone-0.003*vein+0.001*strata-0.003*crack+0.001*calcite,rock);
 	vec3 dx = dFdx(VERTEX);
 	vec3 dy = dFdy(VERTEX);
 	vec3 r1 = cross(dy,NORMAL);
@@ -140,7 +150,7 @@ void fragment() {
 		float spill = 1.0-smoothstep(0.31,0.82,r);
 		float reach = 1.0/(1.0+dist*dist*0.072);
 		float diffuse = max(0.0,dot(NORMAL,VIEW));
-		float beam = (0.48*core+0.29*spill)*reach*lamp_power;
+		float beam = (0.33*core+0.22*spill)*reach*lamp_power;
 		EMISSION += (base*vec3(1.0,0.93,0.81)+vec3(0.012))*beam*(0.17+0.83*diffuse);
 		EMISSION += vec3(1.0,0.98,0.92)*pow(diffuse,32.0)*wet*beam*0.23;
 	}
@@ -150,7 +160,7 @@ void fragment() {
 		float radius = abs(sources[i].w);
 		float range_fade = 1.0 - smoothstep(0.0, radius * 0.8, length(delta));
 		float facing = max(0.0, dot(NORMAL, normalize(mat3(VIEW_MATRIX) * delta)));
-		vec3 hue = sources[i].w < 0.0 ? vec3(0.29,0.76,0.96) : vec3(1.0,0.44,0.13);
+		vec3 hue = sources[i].w < 0.0 ? vec3(0.48,0.79,0.96) : vec3(1.0,0.56,0.23);
 		EMISSION += (base * 0.75 + vec3(0.055)) * hue * range_fade * (0.25+facing);
 	}
 	ALBEDO = base;
