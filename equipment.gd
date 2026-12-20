@@ -5,6 +5,8 @@ const Loc = preload("res://locales.gd")
 var blades = []
 var grip = Node3D.new()
 var sleeve = Node3D.new()
+var cuff: Node3D
+var glove_material: ShaderMaterial
 var bit: Node3D
 var age = 0.0
 var resistance = 1.0
@@ -49,6 +51,17 @@ func part(parent, pos, mesh, tint):
 		mat.roughness = 0.27
 	mat.emission_enabled = true
 	mat.emission = Color(tint)*0.13
+	if tint in ["ffc454","ceeafa","e2e6ef","bfd6df","ffd05e","e1ecff","fbb755","b78d49","b8b2a4"]:
+		mat.albedo_color = Color(tint).darkened(0.19)
+		mat.metallic = 0.54
+		mat.roughness = 0.4
+		mat.normal_enabled = true
+		mat.normal_texture = PAINT.normal_texture
+		mat.normal_scale = 0.45
+		mat.uv1_triplanar = true
+		mat.uv1_scale = Vector3.ONE*3.4
+		mat.roughness_texture = PAINT.roughness_texture
+		mat.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GREEN
 	node.material_override = mat
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(node)
@@ -75,34 +88,27 @@ func _ready():
 	add_child(grip)
 	add_child(sleeve)
 	if display_only: return
-	surface(tube(sleeve,Vector3.ZERO,1,0.078,0.11,"384943"),"384943",2)
-	surface(tube(sleeve,Vector3.UP*0.36,0.18,0.081,0.098,"715039"),"715039",2)
-	for y in [0.29,0.41]:
-		tube(sleeve,Vector3.UP*y,0.012,0.098 if y<0.3 else 0.087,0.098 if y<0.3 else 0.087,"c69c62")
-	tube(sleeve,Vector3.UP*0.47,0.09,0.077,0.085,"302923")
+	var canvas = tube(sleeve,Vector3.ZERO,1,0.069,0.105,"34463e")
+	canvas.material_override = workwear(false)
 
-func surface(node,tint,finish):
+func workwear(is_glove):
 	var mat = ShaderMaterial.new()
 	mat.shader = preload("res://workwear.gdshader")
-	mat.set_shader_parameter("tint",Color(tint))
 	mat.set_shader_parameter("grain_map",preload("res://geology.res"))
-	mat.set_shader_parameter("finish",finish)
-	node.material_override = mat
-	if finish==0: blades.append(mat)
+	mat.set_shader_parameter("hide",LEATHER.albedo_texture)
+	mat.set_shader_parameter("glove",is_glove)
+	return mat
+
+const LEATHER = preload("res://workshop/brown_leather.res")
+const PAINT = preload("res://workshop/rusty_painted_metal.res")
+const SPADE = preload("res://workshop/spade.res")
+const GRIPS = [preload("res://workshop/spade_glove.res"),preload("res://workshop/drill_glove.res")]
+const WRIST = Vector3(0.069,-0.014,0.116)
 
 func contact(color):
 	for mat in blades:
 		mat.set_shader_parameter("residue",color)
 		mat.set_shader_parameter("buildup",0.92)
-
-func glove(pos,dims,tint):
-	var mesh = SphereMesh.new()
-	mesh.radial_segments = 14
-	mesh.rings = 8
-	var node = part(grip,pos,mesh,tint)
-	surface(node,tint,2)
-	node.scale = dims
-	return node
 
 func equip(index,level=0,attachment=0,quality=0):
 	grade = quality
@@ -132,100 +138,133 @@ func equip(index,level=0,attachment=0,quality=0):
 	animate(0,0,0)
 
 func hands():
-	glove(Vector3(0.043,0,0),Vector3(0.12,0.171,0.155),"67402c")
-	for i in 4:
-		var y = 0.054-i*0.035
-		var length = 0.097-0.008*abs(i-1)
-		glove(Vector3(0.009,y,0.049),Vector3(length,0.042,0.063),"91613c").rotate_z(0.09)
-		glove(Vector3(-0.036,y,0.027),Vector3(0.052,0.041,0.083),"714326").rotate_y(0.56)
-		glove(Vector3(0.003,y-0.002,0.077),Vector3(length*0.69,0.024,0.012),"5b3828").rotate_z(0.09)
-	glove(Vector3(-0.042,0.045,-0.012),Vector3(0.062,0.111,0.082),"986441").rotate_z(-0.68)
-	glove(Vector3(-0.052,0.06,0.027),Vector3(0.044,0.051,0.066),"a57348").rotate_y(0.49)
+	var glove = part(grip,Vector3.ZERO,GRIPS[int(kind>=2)],"70442e")
+	glove_material = workwear(true)
+	glove_material.set_shader_parameter("wrist",WRIST)
+	glove.material_override = glove_material
+	cuff = Node3D.new()
+	grip.add_child(cuff)
+	cuff.position = WRIST
+	cuff.rotation.x = PI/2
+	tube(cuff,Vector3.UP*0.027,0.102,0.079,0.067,"573c28").material_override = LEATHER
+	for y in [-0.017,0.066]:
+		var radius = 0.069 if y<0 else 0.079
+		tube(cuff,Vector3.UP*y,0.005,radius,radius,"c19759")
+	tube(cuff,Vector3.UP*0.03,0.038,0.079,0.078,"302925")
+	block(cuff,Vector3(-0.071,0.031,0),Vector3(0.018,0.047,0.064),"86745b")
+	block(cuff,Vector3(-0.081,0.031,0),Vector3(0.004,0.026,0.044),"392c23")
 
 func shovel(steel):
-	var rim = "69e3dd" if steel else "d5e4ea"
-	var shaft = tube(grip,Vector3.UP*0.08,0.6,0.029,0.033,"39455a" if steel else "985a32")
-	if not steel: surface(shaft,"985a32",1)
-	for h in [0.1,0.245,0.29]:
-		tube(grip,Vector3.UP*h,0.026,0.037,0.037,"a27a48")
+	var tool = part(grip,Vector3.ZERO,SPADE,"ffffff")
+	tool.material_override = null
+	for i in SPADE.get_surface_count():
+		var mat = ShaderMaterial.new()
+		mat.shader = preload("res://spade.gdshader")
+		mat.set_shader_parameter("color_map",preload("res://workshop/spade_diff.res"))
+		mat.set_shader_parameter("arm",preload("res://workshop/spade_arm.res"))
+		mat.set_shader_parameter("relief",preload("res://workshop/spade_nor_gl.res"))
+		mat.set_shader_parameter("steel",steel)
+		tool.set_surface_override_material(i,mat)
+		blades.append(mat)
 	if steel:
+		for h in [0.102,0.193,0.247]:
+			collar(grip,h,0.015,0.035,"a7b6b6")
 		for side in [-1,1]:
-			block(grip,Vector3(0.103*side,0.412,0.052),Vector3(0.022,0.19,0.028),rim).rotation.z = -side*0.1
-		for i in 3:
-			block(grip,Vector3(0.046*(i-1),0.568,0.012),Vector3(0.032,0.092,0.032),rim)
-	blade(false,"4c636d" if steel else "797b78")
-	blade(true,rim)
-	tube(grip,Vector3(0,0.34,0.021),0.17,0.018,0.04,"4a6171")
-	# Rolled shoulders and rivets catch the light on the back of the blade.
-	for side in [-1,1]:
-		var lip = block(grip,Vector3(side*0.136,0.43,0.053),Vector3(0.017,0.16,0.021),rim)
-		lip.rotate_z(side*0.034)
-		for h in [0.36,0.47]:
-			block(grip,Vector3(side*0.083,h,0.021),Vector3(0.017,0.017,0.012),"efac49")
+			var rail = block(grip,Vector3(0.117*side,0.426,0.032),Vector3(0.013,0.204,0.013),"687d84")
+			rail.rotation.x = 0.15
 	if rank>0: reinforce_blade()
-	for h in [0.32,0.38]:
-		block(grip,Vector3(0,h,0.052),Vector3.ONE*0.013,rim)
-
-func blade(edge,tint):
-	var st = SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for i in range(-5,5):
-		for index in [0,1,2,2,1,3]:
-			var t = (i+index%2)/5.0
-			var end = 0.59-0.078*t*t
-			var h = end if index>=2 else end-0.026
-			if not edge: h = end-0.026 if index>=2 else 0.31+0.038*pow(t,6)
-			st.add_vertex(Vector3(t*0.145,h,t*t*0.053))
-	st.generate_normals()
-	var scoop = part(grip,Vector3.ZERO,st.commit(),tint)
-	surface(scoop,tint,0)
 
 func drill(solar):
 	var casing = "753852" if solar else "e58b2d"
 	if rank>=2: casing = "392c50" if solar else "274467"
 	var accent = "ffce48" if solar else "64dfe5"
 	if rank>=3: accent = hue()
-	tube(grip,Vector3.ZERO,0.28,0.042,0.05,"283443")
+	tube(grip,Vector3.ZERO,0.264,0.038,0.042,"282b29")
+	for j in 4:
+		collar(grip,-0.081-j*0.012,0.006,0.043,"3e403f")
+	collar(grip,-0.132,0.021,0.049,"69645b")
 	var motor = Node3D.new()
 	grip.add_child(motor)
 	motor.position = Vector3(0,0.18,-0.08)
 	motor.rotation.x = -PI/2
-	tube(motor,Vector3.ZERO,0.38,0.105,0.124,casing)
-	for h in [-0.19,-0.155,0.12,0.19]:
-		tube(motor,Vector3.UP*h,0.028,0.127,0.127,"263747")
-	for h in [-0.21,-0.08,0.155]:
-		var band = tube(motor,Vector3.UP*h,0.024,0.122,0.122,accent)
-		band.material_override.emission = Color(accent)*0.75
-	tube(motor,Vector3.DOWN*0.235,0.035,0.108,0.085,"36445a")
-	tube(motor,Vector3.DOWN*0.256,0.012,0.044,0.044,accent)
+	var housing = tube(motor,Vector3.ZERO,0.38,0.105,0.121,casing)
+	housing.mesh.radial_segments = 32
+	var paint = ShaderMaterial.new()
+	paint.shader = preload("res://motor.gdshader")
+	paint.set_shader_parameter("paint",PAINT.albedo_texture)
+	paint.set_shader_parameter("bump",PAINT.normal_texture)
+	paint.set_shader_parameter("arm",PAINT.roughness_texture)
+	paint.set_shader_parameter("tint",Color(casing))
+	housing.material_override = paint
+	for h in [-0.18,-0.145,0.116,0.184]:
+		collar(motor,h,0.022,0.129,"393b3a").mesh.radial_segments = 32
+	for h in [-0.158,0.132]:
+		collar(motor,h,0.009,0.127,"96968b").mesh.radial_segments = 32
+	for h in [-0.084,0.158]:
+		var band = tube(motor,Vector3.UP*h,0.009,0.124,0.124,accent)
+		band.mesh.radial_segments = 32
+		band.material_override.emission = Color(accent)*0.48
+	var cap = tube(motor,Vector3.DOWN*0.21,0.046,0.124,0.104,"3e4243")
+	cap.mesh.radial_segments = 32
+	cap.material_override = paint
+	collar(motor,-0.235,0.012,0.105,"5e5c56")
+	collar(motor,-0.242,0.012,0.086,"151819")
+	for j in range(-3,4):
+		var width = sqrt(0.078*0.078-pow(j*0.019,2))*2.0
+		block(motor,Vector3(0,-0.25,j*0.019),Vector3(width,0.009,0.008),"484a46")
+	for j in 6:
+		var p = Vector3.RIGHT.rotated(Vector3.UP,j*TAU/6)*0.095
+		var bolt = collar(motor,-0.245,0.009,0.007,"b8b2a4")
+		bolt.position += p
+		bolt.mesh.radial_segments = 6
+	collar(motor,-0.257,0.012,0.031,"454745")
+	collar(motor,-0.264,0.006,0.018,accent)
 	if solar:
 		for i in 8:
 			var angle = TAU*i/8
 			var fin = block(motor,Vector3(sin(angle)*0.138,0.018,cos(angle)*0.138),Vector3(0.022,0.19,0.057),accent)
 			fin.rotation.y = angle
-			fin.material_override.emission = Color("ff9524")*0.6
+			fin.material_override.emission = Color("ff9524")*0.22
 	else:
 		for j in 4:
 			block(motor,Vector3(-0.107,-0.033+j*0.03,0),Vector3(0.035,0.012,0.11),"273647")
 	bit = Node3D.new()
 	motor.add_child(bit)
-	for j in 7:
-		var r = 0.094-j*0.012
-		tube(bit,Vector3.UP*(0.236+0.045*j),0.054,r*0.65,r,"bed0d8" if j%2 else "57718b").rotation.y = j*0.25
-
-	# Two helical cutting edges make the bit rotation legible.
-	for j in 12:
-		var a = j*0.79
-		var r = 0.099-j*0.0068
-		for side in [-1,1]:
-			var tooth = block(bit,Vector3(side*cos(a)*r,0.227+0.025*j,side*sin(a)*r),Vector3(0.018,0.029,r*0.89),"ffce48" if solar else "bed0d8")
-			tooth.rotation.y = -a
-			tooth.rotate_object_local(Vector3.RIGHT,side*0.42)
+	var chuck = tube(bit,Vector3.UP*0.215,0.058,0.092,0.119,"5e6464")
+	chuck.mesh.radial_segments = 24
+	tube(bit,Vector3.UP*0.38,0.31,0.005,0.066,"444b50")
+	part(bit,Vector3.ZERO,auger(),"b78d49" if solar else "bed0d8")
 	for side in [-1,1]:
 		for j in 3:
-			var lamp = block(motor,Vector3(side*0.065,0.093,-0.13+j*0.038),Vector3(0.026,0.022,0.022),accent)
+			var lamp = block(motor,Vector3(side*0.074,0.026+j*0.022,-0.085),Vector3(0.016,0.012,0.016),accent)
 			lamp.material_override.emission = Color(accent)*0.66
 	if rank>0: reinforce_motor(motor)
+
+# Two continuous flutes taper towards the point. Both share the bit pivot.
+static var cutter: ArrayMesh
+static func auger():
+	if cutter: return cutter
+	var st = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for start in [0.0,PI]:
+		var last = []
+		for j in 81:
+			var t = j/80.0
+			var a = start+t*TAU*2.15
+			var direction = Vector3(cos(a),0,sin(a))
+			var axis = Vector3.UP*(0.233+0.298*t)
+			var inner = direction*lerpf(0.061,0.003,t)
+			var outer = direction*lerpf(0.108,0.009,t)
+			var half = Vector3.UP*lerpf(0.012,0.003,t)
+			var row = [axis+inner-half,axis+outer-half*0.42,axis+outer+half*0.42,axis+inner+half]
+			if j>0:
+				for k in 3:
+					for p in [last[k],row[k],row[k+1],last[k],row[k+1],last[k+1]]: st.add_vertex(p)
+			last = row
+	st.generate_normals()
+	st.index()
+	cutter = st.commit()
+	return cutter
 
 func reinforce_blade():
 	var trim = "ffc454" if rank!=2 else "ceeafa"
@@ -330,7 +369,7 @@ func animate(dt, swing, speed):
 	hit *= strength
 	lift *= strength
 	var sway = 0.0 if reduced else 0.004*sin(age*2)+speed*0.002*sin(age*10)
-	grip.position = Vector3(0.48,-0.408+sway,-0.62)
+	grip.position = Vector3(0.48,-0.324+sway,-0.65)
 	if kind<2:
 		var steel = kind==1
 		grip.position += Vector3(-0.224 if steel else -0.188,0.106,-0.22)*hit
@@ -343,14 +382,19 @@ func animate(dt, swing, speed):
 	else:
 		var solar = kind==3
 		var pulse = 0.0 if reduced else sin(t*TAU*(2 if solar else 3))*hit*resistance
-		grip.position += Vector3(0.036,-0.024,-0.052)+Vector3(-0.096,0.033,-0.15)*hit
+		grip.position += Vector3(0.05,-0.012,-0.066)+Vector3(-0.096,0.033,-0.15)*hit
 		grip.position.z += 0.033*lift+0.023*pulse+0.074*rebound
-		grip.rotation = Vector3(-0.17+0.045*lift+0.065*rebound,0.48-0.08*hit,0.075*hit if solar else 0.035*pulse)
+		grip.rotation = Vector3(-0.17+0.045*lift+0.065*rebound,0.68-0.11*hit,0.075*hit if solar else 0.035*pulse)
 		if swing>0 and not reduced: bit.rotate_y(dt*(16+hit*(46 if solar else 27)))
 	grip.position.z += compression*(0.042 if kind<2 else 0.028)
 	grip.rotation.x += compression*(0.082 if kind<2 else 0.032)
-	var wrist = grip.position + Vector3(0.046,-0.015,0.045)
-	var elbow = Vector3(0.57,-0.56,-0.1)
+	# Bend the leather and strap about the same wrist, leaving the fingers on the grip.
+	var elbow = Vector3(0.71,-0.58,-0.09)
+	var forearm = grip.transform.affine_inverse()*elbow-WRIST
+	var bend = Basis(Quaternion(Vector3.BACK,forearm.normalized()))
+	cuff.basis = bend * Basis(Vector3.RIGHT,PI/2)
+	glove_material.set_shader_parameter("bend",bend)
+	var wrist = grip.transform * (cuff.transform * (Vector3.UP*0.067))
 	sleeve.position = (wrist+elbow)*0.5
 	sleeve.basis = Basis(Quaternion(Vector3.UP,(wrist-elbow).normalized()))
 	sleeve.scale.y = wrist.distance_to(elbow)

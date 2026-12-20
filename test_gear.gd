@@ -19,6 +19,22 @@ func run():
 		g.equip(i)
 		var held = g.tool
 		assert(held.kind==i and held.rank==3 and not held.lights.is_empty())
+		assert(held.grip.get_child(0).mesh==held.GRIPS[int(i>=2)])
+		for phase in [0.0,0.4,0.8,1.0]:
+			held.animate(0.016,phase,0)
+			var cuff_end = held.grip.transform * (held.cuff.transform * (Vector3.UP*0.067))
+			assert(cuff_end.is_equal_approx(held.sleeve.transform*(Vector3.UP*0.5)))
+			var bend = held.glove_material.get_shader_parameter("bend")
+			assert(is_equal_approx(bend.determinant(),1.0))
+		if i<2:
+			assert(held.blades.size()==2)
+			assert(held.blades[0].get_shader_parameter("steel")==(i==1))
+		else:
+			var cutter = held.auger()
+			assert(cutter.surface_get_array_len(0)>500)
+			var angle_before = held.bit.rotation.y
+			held.animate(0.02,0.8,0)
+			assert(held.bit.rotation.y!=angle_before)
 		book.open(i)
 		assert(book.view.visible and book.view.rig!=held and book.view.rig.rank==3)
 		assert(book.view.viewport.world_3d!=g.get_world_3d())
@@ -28,6 +44,7 @@ func run():
 			book.preview(rank)
 			var model = book.view.rig
 			assert(model.kind==i and model.rank==rank)
+			assert(model.cuff==null and model.sleeve.get_child_count()==0)
 			assert(model.lights.is_empty()==(rank<3))
 			assert(model.get_child_count()==2 and model.display_only)
 			var count = model.find_children("*","MeshInstance3D",true,false).size()

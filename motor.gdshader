@@ -1,0 +1,31 @@
+shader_type spatial;
+uniform sampler2D paint : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D bump : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D arm : repeat_enable, filter_linear_mipmap;
+uniform vec3 tint : source_color;
+varying vec3 local;
+
+void vertex() {
+	local = VERTEX;
+}
+void fragment() {
+	vec2 uv = UV*vec2(0.84,0.73);
+	vec3 chips = texture(paint,uv).rgb;
+	vec3 packed_map = texture(arm,uv).rgb;
+	float value = dot(chips,vec3(0.3,0.56,0.14));
+	float wear = smoothstep(0.1,0.22,packed_map.b + 1.7*abs(value-0.08)+0.58*(1.0-packed_map.r));
+	float brightness = clamp(0.66+4.8*(value-0.08),0.18,1.05);
+	vec3 enamel = mix(tint*brightness,vec3(0.085)+chips*0.42,wear);
+	// A worn diagonal safety stripe wraps the gearbox.
+	float band = abs(local.y+0.113);
+	float hashmark = step(0.5,fract(atan(local.x,local.z)*3.82+local.y*25.0));
+	if (band<0.020) {
+		enamel = mix(enamel,mix(vec3(0.025),vec3(0.88,0.52,0.095),hashmark),0.91-0.7*wear);
+	}
+	ALBEDO = enamel;
+	METALLIC = mix(0.19,0.78,wear);
+	ROUGHNESS = clamp(packed_map.g*0.81+0.15,0.35,0.95);
+	NORMAL_MAP = texture(bump,uv).rgb;
+	NORMAL_MAP_DEPTH = 0.63;
+	EMISSION = ALBEDO*0.18;
+}
