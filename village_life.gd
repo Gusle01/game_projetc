@@ -6,7 +6,6 @@ var game
 var age = 0.0
 var puffs = []
 var bugs = []
-var flags = []
 var glow = StandardMaterial3D.new()
 var string_lights = StandardMaterial3D.new()
 
@@ -41,29 +40,31 @@ func build(village):
 			var bead = Parts.ball(self,a+Vector3.DOWN*0.38,Vector3(0.19,0.24,0.19),"ffd892")
 			bead.material_override = string_lights
 			bead.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		var banner = MeshInstance3D.new()
-		var st = SurfaceTool.new()
-		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		for p in [Vector3(-0.34,0,0),Vector3(0,-0.72,0.06),Vector3(0.34,0,0)]: st.add_vertex(p)
-		st.generate_normals()
-		banner.mesh = st.commit()
-		var m = StandardMaterial3D.new()
-		m.cull_mode = BaseMaterial3D.CULL_DISABLED
-		m.albedo_color = Color(["ffbd40","f36b59","fff2c3","2ec8ba"][j%4])
-		banner.material_override = m
-		add_child(banner)
-		banner.position = rope.position
-		banner.rotation.z = rope.rotation.z
-		flags.append(banner)
-	for j in 5:
-		var puff = Parts.ball(town.crowns[1],Vector3.ZERO,Vector3.ONE,"d1cbc2")
+	var haze = GradientTexture2D.new()
+	haze.gradient = Gradient.new()
+	haze.gradient.colors = PackedColorArray([Color.WHITE,Color(1,1,1,0)])
+	haze.fill = GradientTexture2D.FILL_RADIAL
+	haze.fill_from = Vector2(0.5,0.5)
+	haze.fill_to = Vector2(1,0.5)
+	var quad = QuadMesh.new()
+	for j in 9:
+		var puff = MeshInstance3D.new()
+		town.crowns[1].add_child(puff)
+		puff.mesh = quad
+		var smoke = StandardMaterial3D.new()
+		smoke.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		smoke.billboard_keep_scale = true
+		smoke.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		smoke.albedo_texture = haze
+		smoke.albedo_color = Color("b7b4b0")
+		puff.material_override = smoke
 		puff.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		puffs.append(puff)
 	for i in game.shops.size():
 		var stand = game.shops[i]+Vector3(0,0.04,2.58)
-		game.box(self,stand,Vector3(2.25,0.025,0.89),game.COLORS[i])
+		game.box(self,stand,Vector3(2.25,0.025,0.89),game.COLORS[i]).material_override = game.WOOD
 		for sign_ in [-1,1]:
-			game.box(self,stand+Vector3(sign_*0.94,0.015,0),Vector3(0.05,0.008,0.84),"fff1c3")
+			game.box(self,stand+Vector3(sign_*0.94,0.015,0),Vector3(0.05,0.008,0.84),"ab8960")
 			var corner = stand+Vector3(sign_*1.47,0.17,-0.43)
 			game.box(self,corner,Vector3(0.4,0.46,0.4),"a5533d")
 			Parts.ball(self,corner+Vector3.UP*0.28,Vector3(0.57,0.44,0.55),"539c58")
@@ -88,11 +89,11 @@ func _process(dt):
 func animate():
 	string_lights.emission_energy_multiplier = 1.45*(1.0-town.daylight)+0.34*town.weather.rain
 	glow.emission_energy_multiplier = 1.8-1.68*town.daylight
-	for i in flags.size(): flags[i].rotation.x = 0.14+0.22*sin(age*2.1-i*0.74)
 	for i in puffs.size():
-		var t = fposmod(age*0.23+i*0.2,1.0)
+		var t = fposmod(age*0.23+float(i)/puffs.size(),1.0)
+		puffs[i].material_override.albedo_color.a = 0.46*(1.0-t)
 		puffs[i].position = Vector3(-0.95+1.68*t*t,1.83+2.9*t,0)
-		puffs[i].scale = Vector3.ONE*(0.05+0.62*sin(PI*t))
+		puffs[i].scale = Vector3.ONE*(0.54+1.72*t)
 	for i in bugs.size():
 		var pair = bugs[i]
 		pair[0].visible = town.daylight<0.45 and town.weather.rain<0.1

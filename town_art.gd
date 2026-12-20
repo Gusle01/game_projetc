@@ -23,13 +23,15 @@ func construct(i):
 	add_child(base)
 	if i==2:
 		base.position = Vector3(0,4.15,10.1)
-		block(base,0,0.54,0,3.0,1.94,2.8,"e3a768")
+		block(base,0,0.54,0,3.0,1.94,2.8,"e3a768").material_override = game.WOOD
 		for side in [-1,1]:
-			block(base,side*0.86,1.79,0,2.05,0.19,3.4,"21646a").rotate_z(-side*0.44)
+			var tile = block(base,side*0.86,1.79,0,2.05,0.19,3.4,"21646a")
+			tile.material_override = game.SLATE
+			tile.rotate_z(-side*0.44)
 			block(base,side*0.63,0.77,-1.43,1,1.16,0.13,"674332")
 			block(base,side*0.63,0.77,-1.52,0.83,0.97,0.08,"ffdc83")
 			block(base,side*0.63,0.77,-1.59,0.09,1,0.09,"674332")
-		block(base,0,1.72,0,1.6,0.46,2.8,"e3a768")
+		block(base,0,1.72,0,1.6,0.46,2.8,"e3a768").material_override = game.WOOD
 		block(base,0,0.14,-1.54,3.45,0.19,0.44,"794536")
 		return
 	base.position = FRONT[i]+Vector3.BACK*2

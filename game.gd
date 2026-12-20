@@ -166,18 +166,9 @@ func yard():
 		shops.append(p)
 		box(self,p+Vector3(0,1.4,-0.3),Vector3(3.6,2.8,2.0),"f6dfae",true).material_override = WOOD
 		box(self,p+Vector3(0,0.85,1.61),Vector3(3.2,0.2,0.38),"995435",true).material_override = WOOD
-		box(self,p+Vector3.UP*2.95,Vector3(3.95,0.45,3.7),COLORS[i])
-		for side in [-1,1]:
-			box(self,p+Vector3(side*1.65,1.35,1.32),Vector3(0.21,2.7,0.22),COLORS[i]).material_override = WOOD
-			var roof = box(self,p+Vector3(0,3.45,side*0.93),Vector3(4.0,0.22,2.15),COLORS[i])
-			roof.material_override = SLATE
-			roof.rotate_x(side*0.42)
-			box(self,p+Vector3(side*1.29,1.93,1.48),Vector3(0.18,0.32,0.2),"ffcf69")
-		for j in range(-4,5):
-			box(self,p+Vector3(j*0.41,2.45,1.6),Vector3(0.41,0.25,1),COLORS[i] if j%2==0 else "fff2c4").rotate_x(0.21)
 		var signboard = Label3D.new()
 		Loc.sign_text(signboard,_SHOPS[i])
-		signboard.font_size = 75
+		signboard.font_size = 68
 		signboard.pixel_size = 0.0055
 		signboard.outline_size = 18
 		add_child(signboard)

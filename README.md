@@ -4,6 +4,19 @@ Steam 출시를 목표로 하는 1인칭 채굴 탐험 게임. 지하 500m까지
 
 ![광산 선택 화면](docs/screenshots/v029-mines.png)
 
+## v0.33 광산 마을과 주민
+
+| 철물점 주인 단비 | 마당에서 본 상점가 |
+| --- | --- |
+| ![작업복과 보호 안경을 착용한 단비](docs/screenshots/v033-dialogue.png) | ![목조 상점과 승강기 권양탑](docs/screenshots/v033-village.png) |
+| 전시실과 공방 | 상점 다섯 곳을 확장한 밤 |
+| ![목조 주택의 현관과 굴뚝](docs/screenshots/v033-house.png) | ![상점 2층 창문과 저녁 조명](docs/screenshots/v033-expanded.png) |
+
+- 마을 상인 5명과 지하 안내원 3명의 체형과 얼굴을 바꿨습니다. 대화할 때 눈과 입의 움직임, 안경과 모자, 앞치마와 작업복을 가까이서 볼 수 있습니다.
+- 마당에서 굴뚝과 승강기 권양탑을 찾아보세요. 상점을 확장하면 지붕과 함께 설비가 올라가고 밤에는 2층 창문에 불이 들어옵니다.
+- 도구를 쥔 장갑의 손가락과 소매를 다듬었습니다. v0.32의 저장 형식과 조작법은 그대로입니다.
+- 새 광산에서 첫 보물방을 만들 때 타임캡슐이 묻힌 칸을 보존합니다. 이미 저장한 방의 위치는 바뀌지 않습니다.
+
 ## v0.32 숲과 갱도 · Godot Forward+
 
 | 마을 진입로 | 횃불과 전등이 있는 갱도 |
@@ -689,6 +702,7 @@ godot --headless --script test_building.gd --fixed-fps 60 --quit-after 200
 godot --headless --script test_travel.gd --fixed-fps 60 --quit-after 950
 godot --headless --script test_risk.gd --fixed-fps 60 --quit-after 180
 godot --headless --script test_residents.gd --fixed-fps 60 --quit-after 180
+godot --headless --script test_settlement.gd --fixed-fps 60 --quit-after 150
 godot --headless --script test_weather.gd --fixed-fps 60 --quit-after 150
 godot --headless --script test_village.gd --fixed-fps 60 --quit-after 100
 godot --headless --script test_depth.gd --fixed-fps 60 --quit-after 16000

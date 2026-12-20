@@ -65,7 +65,7 @@ func setup(owner):
 	room.visible = inside
 	refresh_gallery()
 	place_pet(0)
-	game.box(self,Vector3(0,3.06,7.57),Vector3(2.65,0.58,0.16),"1f5054")
+	game.box(self,Vector3(0,3.06,7.57),Vector3(2.65,0.58,0.16),"1f5054").material_override = game.WOOD
 	placard(self,"전시실  ·  공방",Vector3(0,3.06,7.47),0.006,PI)
 
 func intact_cell(cell):
@@ -314,13 +314,12 @@ func expand(i):
 func extend_shop(i):
 	game.village.crowns[i].position.y += 1.3
 	var p = game.shops[i]
-	var color = game.COLORS[i]
-	game.box(self,p+Vector3.UP*4.12,Vector3(3.55,1.65,2.65),color)
-	game.box(self,p+Vector3.UP*5.04,Vector3(3.94,0.25,3.05),"6b4036")
+	game.box(self,p+Vector3(0,3.81,0.19),Vector3(3.61,1.44,3.44),"614530").material_override = game.WOOD
 	for x in [-1,0,1]:
-		game.box(self,p+Vector3(x,4.33,1.35),Vector3(0.82,0.86,0.09),"512d2d")
-		game.village.glow(p+Vector3(x,4.33,1.42),Vector3(0.64,0.68,0.06))
-		game.box(self,p+Vector3(x,4.33,1.47),Vector3(0.055,0.73,0.05),"5d3e29")
+		game.box(self,p+Vector3(x,3.86,1.93),Vector3(0.82,0.86,0.09),"38291e")
+		game.village.glow(p+Vector3(x,3.86,1.99),Vector3(0.64,0.68,0.06))
+		game.box(self,p+Vector3(x,3.86,2.04),Vector3(0.055,0.73,0.05),"493522")
+		game.box(self,p+Vector3(x,3.94,2.04),Vector3(0.69,0.048,0.05),"493522")
 
 const Parts = preload("res://character.gd")
 var body = Node3D.new()

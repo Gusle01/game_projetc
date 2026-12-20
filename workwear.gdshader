@@ -38,6 +38,13 @@ void fragment(){
 		body *= 0.51+0.68*fibres+0.074*sin(rings)+0.19*(specks-0.5);
 		ROUGHNESS = 0.68;
 		EMISSION = body*0.13;
+	} else if (finish==3) {
+		// Use local metres so sleeve and jacket weave share a scale.
+		float fold = sin(plane.y*105.0 + 4.0*mottling.r + 2.0*plane.x);
+		float weave = texture(grain_map,plane*vec2(20.0,7.0)).g;
+		body *= 0.54+0.42*mottling.g+0.31*weave+0.046*fold;
+		ROUGHNESS = 0.89;
+		SPECULAR = 0.19;
 	} else {
 		vec4 hide = texture(grain_map,UV*2.0);
 		body *= 0.58+0.61*hide.g+0.22*hide.b-0.15*hide.a;

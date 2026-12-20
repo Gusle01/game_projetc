@@ -75,9 +75,11 @@ func _ready():
 	add_child(grip)
 	add_child(sleeve)
 	if display_only: return
-	tube(sleeve,Vector3.ZERO,1,0.078,0.11,"255363")
-	tube(sleeve,Vector3.UP*0.38,0.12,0.084,0.09,"f3a93d")
-	tube(sleeve,Vector3.UP*0.47,0.09,0.077,0.085,"293543")
+	surface(tube(sleeve,Vector3.ZERO,1,0.078,0.11,"384943"),"384943",2)
+	surface(tube(sleeve,Vector3.UP*0.36,0.18,0.081,0.098,"715039"),"715039",2)
+	for y in [0.29,0.41]:
+		tube(sleeve,Vector3.UP*y,0.012,0.098 if y<0.3 else 0.087,0.098 if y<0.3 else 0.087,"c69c62")
+	tube(sleeve,Vector3.UP*0.47,0.09,0.077,0.085,"302923")
 
 func surface(node,tint,finish):
 	var mat = ShaderMaterial.new()
@@ -94,7 +96,10 @@ func contact(color):
 		mat.set_shader_parameter("buildup",0.92)
 
 func glove(pos,dims,tint):
-	var node = part(grip,pos,SphereMesh.new(),tint)
+	var mesh = SphereMesh.new()
+	mesh.radial_segments = 14
+	mesh.rings = 8
+	var node = part(grip,pos,mesh,tint)
 	surface(node,tint,2)
 	node.scale = dims
 	return node
@@ -127,10 +132,15 @@ func equip(index,level=0,attachment=0,quality=0):
 	animate(0,0,0)
 
 func hands():
-	glove(Vector3(0.043,0,0),Vector3(0.12,0.17,0.15),"754737")
+	glove(Vector3(0.043,0,0),Vector3(0.12,0.171,0.155),"67402c")
 	for i in 4:
-		glove(Vector3(-0.012,0.054-i*0.035,0.035),Vector3(0.122,0.045,0.092),"835330").rotate_z(0.08)
-	glove(Vector3(-0.047,0.043,-0.015),Vector3(0.067,0.114,0.088),"9f673f").rotate_z(-0.65)
+		var y = 0.054-i*0.035
+		var length = 0.097-0.008*abs(i-1)
+		glove(Vector3(0.009,y,0.049),Vector3(length,0.042,0.063),"91613c").rotate_z(0.09)
+		glove(Vector3(-0.036,y,0.027),Vector3(0.052,0.041,0.083),"714326").rotate_y(0.56)
+		glove(Vector3(0.003,y-0.002,0.077),Vector3(length*0.69,0.024,0.012),"5b3828").rotate_z(0.09)
+	glove(Vector3(-0.042,0.045,-0.012),Vector3(0.062,0.111,0.082),"986441").rotate_z(-0.68)
+	glove(Vector3(-0.052,0.06,0.027),Vector3(0.044,0.051,0.066),"a57348").rotate_y(0.49)
 
 func shovel(steel):
 	var rim = "69e3dd" if steel else "d5e4ea"

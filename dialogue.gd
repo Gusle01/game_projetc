@@ -26,16 +26,21 @@ func _ready():
 	display.add_child(portrait)
 	var camera = Camera3D.new()
 	portrait.add_child(camera)
-	camera.position = Vector3(0,1.47,3.2)
+	camera.position = Vector3(0,1.563,1.22)
 	camera.fov = 25
 	camera.environment = Environment.new()
 	camera.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	camera.environment.ambient_light_color = Color("fff3df")
-	camera.environment.ambient_light_energy = 0.63
+	camera.environment.ambient_light_energy = 0.43
 	var light = DirectionalLight3D.new()
 	portrait.add_child(light)
 	light.rotation_degrees = Vector3(-36,-28,0)
-	light.light_energy = 0.62
+	light.light_energy = 0.82
+	var rim = DirectionalLight3D.new()
+	portrait.add_child(rim)
+	rim.rotation_degrees = Vector3(-21,136,0)
+	rim.light_color = Color("b2d3ff")
+	rim.light_energy = 0.68
 	for label in [speaker,speech]:
 		add_child(label)
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

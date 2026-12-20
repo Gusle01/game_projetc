@@ -2,7 +2,7 @@ extends Node3D
 
 const SKIN = ["f3bc8a","c98562","f9c386","e2ac7e","ae704b","dba373","efbb96","cb8861"]
 const HAIR = ["85412b","302532","ce7641","d4d3bd","322438","573327","543321","453139"]
-const COATS = ["e78735","347482","cc5255","7563aa","39445a","e19131","3f9a82","ac5f42"]
+const COATS = ["845332","356063","99483e","50556a","354359","976537","446759","774636"]
 var head = Node3D.new()
 var eyes = []
 var arms = []
@@ -31,93 +31,142 @@ static func ball(parent,pos,dims,col):
 	node.material_override = mat
 	return node
 
+const Batch = preload("res://village_batch.gd")
+const EYE_HEIGHT = 1.62
+
+# Horizontal sections in metres, bottom to top. Each section specifies
+# height, half width, front depth and back depth relative to the pivot.
+func form(parent,tint,rows):
+	var st = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	const N = 20
+	for k in rows.size():
+		var r = rows[k]
+		for j in N:
+			var a = j*TAU/N
+			var z = lerpf(r[3],r[2],0.5+0.5*cos(a))
+			st.add_vertex(Vector3(r[1]*sin(a),r[0],z))
+			if k==0: continue
+			var b = k*N+j
+			var c = k*N+(j+1)%N
+			for idx in [b-N,b,c,c,c-N,b-N]: st.add_index(idx)
+	st.generate_normals()
+	var part = MeshInstance3D.new()
+	part.mesh = st.commit()
+	var mat
+	if tint in SKIN or tint in HAIR:
+		mat = StandardMaterial3D.new()
+		mat.albedo_color = Color(tint)
+		mat.roughness = 0.78
+	else:
+		mat = ShaderMaterial.new()
+		mat.shader = preload("res://workwear.gdshader")
+		mat.set_shader_parameter("grain_map",preload("res://geology.res"))
+		mat.set_shader_parameter("finish",3)
+		mat.set_shader_parameter("tint",Color(tint))
+	part.material_override = mat
+	parent.add_child(part)
+	return part
+
 func build(i):
 	phase = i*1.74
 	var coat = COATS[i]
-	var hair = HAIR[i]
 	var skin = SKIN[i]
+	var leather = "53372a" if i!=2 else "dbc89e"
 	add_child(head)
-	head.position.y = 1.48
-	ball(self,Vector3(0,0.88,0),Vector3(0.71,0.92,0.52),coat)
-	ball(self,Vector3(0,1.2,0),Vector3(0.59,0.16,0.54),"ffd16e" if i%2 else "497877")
-	ball(self,Vector3(0,0.91,0.16),Vector3(0.46,0.6,0.27),"f5ddac" if i in [2,3] else "423b42")
-	ball(head,Vector3.ZERO,Vector3(0.71,0.66,0.65),skin)
-	ball(head,Vector3(0,0.1,-0.09),Vector3(0.76,0.63,0.61),hair)
-	ball(head,Vector3(0,-0.048,0.323),Vector3(0.09,0.066,0.056),"c47750")
-	mouth = ball(head,Vector3(0,-0.131,0.30),Vector3(0.109,0.038,0.029),"7c3740")
-	for side in [-1,1]:
-		ball(self,Vector3(side*0.16,0.39,0),Vector3(0.275,0.73,0.31),"284052")
-		ball(self,Vector3(side*0.17,0.12,0.06),Vector3(0.32,0.25,0.46),"4e3733")
+	head.position.y = EYE_HEIGHT
+	face(i,skin,HAIR[i])
+	form(self,skin,[[1.35,0.1,0.09,-0.1],[1.49,0.065,0.07,-0.08],[1.61,0.067,0.07,-0.08]])
+	form(self,coat,[[0.82,0.17,0.12,-0.11],[0.92,0.19,0.14,-0.14],[1.04,0.17,0.13,-0.12],[1.26,0.205,0.154,-0.14],[1.405,0.226,0.114,-0.116],[1.463,0.095,0.09,-0.092],[1.47,0.055,0.05,-0.06]])
+	form(self,leather,[[0.91,0.197,0.149,-0.147],[0.98,0.189,0.144,-0.14]])
+	ball(self,Vector3(0,0.945,0.147),Vector3(0.077,0.052,0.018),"bc915b")
+	for j in 5:
+		ball(self,Vector3(0,1.04+j*0.074,0.156-abs(j-3)*0.006),Vector3.ONE*0.016,"c9af86")
+	for s in [-1,1]:
+		form(self,"384047",[[0.12,0.071,0.076,-0.081],[0.4,0.084,0.08,-0.09],[0.48,0.082,0.101,-0.086],[0.86,0.106,0.125,-0.131],[0.92,0.096,0.105,-0.11]]).position.x = s*0.099
+		ball(self,Vector3(s*0.105,0.086,0.055),Vector3(0.184,0.172,0.32),"392920")
+		ball(self,Vector3(s*0.105,0.029,0.055),Vector3(0.19,0.062,0.33),"201e1c")
+		ball(self,Vector3(s*0.061,1.408,0.107),Vector3(0.049,0.128,0.03),"cfb589" if i==2 else "372e2a").rotate_z(s*0.75)
+		ball(self,Vector3(s*0.126,1.209,0.112),Vector3(0.05,0.516,0.054),leather).rotate_z(s*0.066)
+		ball(self,Vector3(s*0.125,1.265,0.14),Vector3(0.045,0.032,0.014),"bb9058")
 		var arm = Node3D.new()
 		add_child(arm)
 		arms.append(arm)
-		arm.position = Vector3(0.33*side,1.11,0)
-		ball(arm,Vector3(0,-0.16,0),Vector3(0.25,0.51,0.26),coat)
-		ball(arm,Vector3(0,-0.4,0.03),Vector3(0.22,0.23,0.23),skin)
-		ball(head,Vector3(0.335*side,0,0),Vector3(0.12,0.165,0.18),skin)
-		ball(head,Vector3(side*0.19,-0.07,0.265),Vector3(0.106,0.04,0.025),"ed906d")
+		arm.position = Vector3(0.219*s,1.35,0)
+		form(arm,coat,[[-0.49,0.052,0.149,0.035],[-0.32,0.079,0.095,-0.061],[-0.29,0.075,0.09,-0.079],[-0.25,0.083,0.093,-0.092],[-0.16,0.078,0.082,-0.085],[0,0.086,0.095,-0.095],[0.063,0.055,0.066,-0.067],[0.073,0,0,0]])
+		form(arm,"373739",[[-0.535,0.049,0.172,0.067],[-0.474,0.061,0.146,0.024]])
+		ball(arm,Vector3(0,-0.568,0.143),Vector3(0.087,0.152,0.112),leather)
+		for j in 4:
+			ball(arm,Vector3(-s*0.009,-0.633,0.117+j*0.022),Vector3(0.047,0.104-abs(j-2)*0.011,0.029),leather).rotate_z(-s*0.28)
+		ball(arm,Vector3(-s*0.03,-0.573,0.195),Vector3(0.042,0.098,0.043),leather)
+		Batch.combine(arm)
+	if i in [1,2,5]:
+		form(self,leather,[[0.69,0.221,0.171,-0.148],[0.99,0.186,0.153,-0.139],[1.25,0.146,0.17,0.062]])
+		ball(self,Vector3(0,1.095,0.16),Vector3(0.172,0.105,0.019),"856042" if i!=2 else "c1aa82")
+	Batch.combine(self)
+	rest()
+
+func face(i,skin,hair):
+	var jaw = 0.063 if i in [1,2,6] else 0.076
+	form(head,skin,[[-0.128,0,0.082,0.082],[-0.12,0.039,0.104,0.009],[-0.084,jaw,0.111,-0.059],[-0.032,0.089,0.116,-0.098],[0,0.088,0.105,-0.114],[0.031,0.092,0.113,-0.117],[0.083,0.085,0.096,-0.093],[0.119,0.043,0.049,-0.055],[0.127,0,0,0]])
+	form(head,skin,[[-0.055,0.01,0.118,0.1],[-0.042,0.018,0.141,0.097],[-0.029,0.013,0.137,0.092],[0.024,0.009,0.11,0.089]])
+	ball(head,Vector3(0,-0.081,0.11),Vector3(0.041,0.012,0.009),"b4715e")
+	ball(head,Vector3(0,0.032,-0.043),Vector3(0.201,0.227,0.192),hair)
+	for s in [-1,1]:
+		ball(head,Vector3(s*0.088,-0.021,0),Vector3(0.039,0.072,0.047),skin)
+		ball(head,Vector3(s*0.094,-0.019,0.017),Vector3(0.015,0.039,0.015),"ad6751")
+		ball(head,Vector3(s*0.014,-0.046,0.119),Vector3(0.02,0.016,0.021),skin)
+		ball(head,Vector3(s*0.012,-0.051,0.127),Vector3(0.009,0.004,0.007),"623e33")
+		ball(head,Vector3(s*0.082,0.036,0.036),Vector3(0.031,0.135,0.084),hair)
 		var eye = Node3D.new()
 		eyes.append(eye)
 		head.add_child(eye)
-		eye.position = Vector3(0.126*side,0.012,0.303)
-		ball(eye,Vector3.ZERO,Vector3(0.065,0.094,0.046),"261e26")
-		ball(eye,Vector3(-0.009,0.017,0.021),Vector3.ONE*0.018,"fff5df")
-		var brow = ball(head,Vector3(0.125*side,0.105,0.29),Vector3(0.114,0.036,0.036),hair)
-		brow.rotate_z(side*0.12)
+		eye.position = Vector3(s*0.035,0,0.098)
+		eye.rotation.y = s*0.39
+		ball(eye,Vector3.ZERO,Vector3(0.037,0.017,0.014),"e2d5c3")
+		ball(eye,Vector3(-s*0.002,0,0.006),Vector3(0.015,0.016,0.007),"302720")
+		ball(eye,Vector3(-s*0.002-0.002,0.003,0.01),Vector3.ONE*0.0038,"fff8e8")
+		ball(eye,Vector3(0,0.008,0.003),Vector3(0.039,0.004,0.009),hair)
+		var brow = Node3D.new()
+		head.add_child(brow)
+		brow.position = Vector3(s*0.035,0.021,0.102)
+		brow.rotation.y = s*0.41
+		ball(brow,Vector3.ZERO,Vector3(0.049,0.011,0.017),hair).rotate_z(s*0.08)
 		brows.append(brow)
-		ball(head,Vector3(side*0.051,-0.122,0.299),Vector3(0.044,0.023,0.024),"7c3740").rotate_z(side*0.58)
-		ball(arm,Vector3(0,-0.305,0.01),Vector3(0.242,0.115,0.237),"ffd88e")
-		ball(self,Vector3(side*0.122,1.157,0.24),Vector3(0.26,0.16,0.108),["457677","ffd168","cf354a","765099","e59544"][i%5]).rotate_z(side*0.34)
 		if i in [0,3,7]:
 			var rim = TorusMesh.new()
-			rim.inner_radius = 0.088
-			rim.outer_radius = 0.101
-			rim.rings = 18
-			rim.ring_segments = 5
-			var frame = ball(head,Vector3(0.118*side,0.01,0.335),Vector3.ONE,"412c27")
+			rim.rings = 24
+			rim.ring_segments = 6
+			rim.inner_radius = 0.026
+			rim.outer_radius = 0.029
+			var frame = ball(head,Vector3(0.036*s,0,0.123),Vector3.ONE,"382f27")
 			frame.mesh = rim
 			frame.rotate_x(PI/2)
-		if i in [0,5]:
-			ball(head,Vector3(0.066*side,-0.092,0.326),Vector3(0.16,0.068,0.06),hair).rotate_z(-side*0.26)
-		if i in [1,6]:
-			ball(head,Vector3(side*0.326,-0.1,-0.06),Vector3(0.17,0.53,0.3),hair)
-	if i in [2,3]:
-		for j in range(-2,3):
-			ball(head,Vector3(j*0.137,0.34-abs(j)*0.036,0),Vector3(0.32,0.43,0.57),"fff2d9" if i==2 else hair)
+			if s==1: ball(head,Vector3(0,0.004,0.126),Vector3(0.021,0.005,0.006),"564330")
+		if i in [0,3,5]:
+			ball(head,Vector3(s*0.019,-0.065,0.115),Vector3(0.05,0.022,0.023),hair).rotate_z(-s*0.28)
+		if i in [1,2,6]:
+			ball(head,Vector3(s*0.085,-0.086,-0.044),Vector3(0.072,0.316,0.125),hair)
+	if i in [3,5]:
+		form(head,hair,[[-0.163,0.02,0.08,0.05],[-0.121,0.068,0.118,-0.019],[-0.091,0.079,0.114,-0.047],[-0.062,0.087,0.084,-0.058]])
+	if i in [2,3,6]:
+		for j in range(-3,4):
+			ball(head,Vector3(j*0.025,0.102-j*j*0.004,0.046),Vector3(0.073,0.085,0.143),hair).rotate_z(-0.52)
+		if i!=3: ball(head,Vector3(0,0.09,-0.122),Vector3(0.143,0.145,0.145),hair)
 	else:
-		var color = "dfaa58" if i in [0,6,7] else coat
-		ball(head,Vector3(0,0.26,0),Vector3(0.81,0.47,0.77),color)
-		ball(head,Vector3(0,0.203,0.045),Vector3(1.04 if i==6 else 0.88,0.083,0.91),color)
-		ball(head,Vector3(0,0.28,0.32),Vector3(0.19,0.19,0.1),"fff1a5" if i!=6 else "f87470")
-
-	# Pins, braids, goggles and a work scarf distinguish the shopkeepers.
-	ball(self,Vector3(0,1.146,0.31),Vector3.ONE*0.102,"ffc456")
-	for j in 2: ball(self,Vector3(0,1.035-0.099*j,0.295),Vector3.ONE*0.042,"ffce77")
-	match i:
-		0,7:
-			ball(head,Vector3(0,0.251,0.01),Vector3(0.82,0.153,0.78),"924931")
-			ball(head,Vector3(0.22,0.33,0.34),Vector3(0.093,0.26,0.068),"77ccc2").rotate_z(-0.5)
-		1,5:
-			for side in [-1,1]:
-				ball(head,Vector3(side*0.136,0.288,0.345),Vector3(0.259,0.215,0.13),"3e3646")
-				ball(head,Vector3(side*0.136,0.292,0.389),Vector3(0.193,0.159,0.069),"61bbc4")
-				ball(head,Vector3(side*0.136-0.035,0.321,0.423),Vector3(0.066,0.036,0.018),"f8ffed")
-		2,6:
-			for side in [-1,1]:
-				for j in 3:
-					ball(head,Vector3(side*0.319,0.071-0.109*j,0.065),Vector3(0.13,0.174,0.22),hair)
-			if i==2: ball(head,Vector3(0,0.196,0),Vector3(0.804,0.125,0.77),"ce5250")
-			for j in 5:
-				var a = j*TAU/5
-				ball(head,Vector3(0.24+0.068*cos(a),0.21+0.068*sin(a),0.302),Vector3.ONE*0.099,"fff5d7")
-			ball(head,Vector3(0.24,0.21,0.351),Vector3.ONE*0.096,"ffb832")
-		3:
-			ball(head,Vector3(0,-0.211,0.177),Vector3(0.245,0.27,0.184),hair)
-			ball(head,Vector3(0,0.03,0.332),Vector3(0.065,0.029,0.021),"ffce69")
-		4:
-			ball(head,Vector3(0,0.26,0.03),Vector3(0.845,0.105,0.76),"e8973c")
-			for side in [-1,1]:
-				ball(head,Vector3(side*0.351,0.0,0),Vector3(0.15,0.308,0.295),"503e48")
+		var hat = "bc782b" if i in [4,5,7] else COATS[i]
+		form(head,hat,[[0.063,0.114,0.138,-0.141],[0.099,0.117,0.132,-0.143],[0.151,0.079,0.083,-0.096],[0.17,0,0,0]])
+		ball(head,Vector3(0,0.063,0.071),Vector3(0.235,0.017,0.251),hat)
+		form(head,"3a3029",[[0.075,0.119,0.139,-0.148],[0.104,0.118,0.132,-0.145]])
+		if i in [1,5]:
+			for s in [-1,1]:
+				ball(head,Vector3(s*0.048,0.101,0.12),Vector3(0.094,0.082,0.079),"352f27")
+				ball(head,Vector3(s*0.048,0.101,0.139),Vector3(0.078,0.064,0.053),"608988")
+	if i in [4,7]:
+		ball(head,Vector3(0,0.108,0.137),Vector3(0.081,0.078,0.06),"383631")
+		ball(head,Vector3(0,0.108,0.158),Vector3(0.062,0.062,0.032),"e1d6ba")
+	Batch.combine(head)
+	mouth = ball(head,Vector3(0,-0.073,0.112),Vector3(0.046,0.005,0.008),"482421")
 
 func speak(duration):
 	speaking = duration
@@ -126,11 +175,11 @@ func speak(duration):
 
 func rest():
 	head.rotation = Vector3.ZERO
-	head.position.y = 1.48
-	mouth.scale = Vector3(0.109,0.038,0.029)
+	head.position.y = EYE_HEIGHT
+	mouth.scale = Vector3(0.046,0.005,0.008)
 	for eye in eyes: eye.scale.y = 1.0
-	for brow in brows: brow.position.y = 0.105
-	arms[0].rotation.x = -0.32
+	for brow in brows: brow.position.y = 0.021
+	arms[0].rotation.x = -0.16
 	arms[1].rotation.z = 0.18
 
 func _process(dt):
@@ -149,14 +198,14 @@ func _process(dt):
 	age += dt
 	speaking = maxf(0,speaking-dt)
 	var talking = minf(1,speaking*5)
-	mouth.scale.y = 0.038+talking*0.044*abs(sin(age*(13+phase*0.5)))
-	mouth.scale.x = 0.109+0.022*talking*cos(age*10)
-	for brow in brows: brow.position.y = 0.105+0.021*talking*(0.65+0.35*sin(age*8))
+	mouth.scale.y = 0.005+talking*0.009*abs(sin(age*(13+phase*0.5)))
+	mouth.scale.x = 0.046+0.005*talking*cos(age*10)
+	for brow in brows: brow.position.y = 0.021+0.006*talking*(0.65+0.35*sin(age*8))
 	head.rotation.x = talking*0.09*sin(age*5+phase)
 	var t = age+phase
-	head.position.y = 1.48+0.013*sin(t*2.4)
+	head.position.y = EYE_HEIGHT+0.005*sin(t*2.4)
 	head.rotation.y = clampf(to_local(global_position+offset).x*0.15,-0.48,0.48)
 	head.rotation.z = 0.036*sin(t*1.4)+0.083*talking*sin(age*3.2)
 	for eye in eyes: eye.scale.y = 0.09 if fmod(t,4.15)<0.12 else 1.0
-	arms[0].rotation.x = -0.32+0.1*sin(t*2.2)
-	arms[1].rotation.z = 0.18+sin(PI*gesture)*(1.78+0.29*sin(t*14))
+	arms[0].rotation.x = -0.16+0.1*sin(t*2.2)
+	arms[1].rotation.z = 0.18+sin(PI*gesture)*(0.94+0.29*sin(t*14))
