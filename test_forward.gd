@@ -19,6 +19,15 @@ func run():
 		for i in lib.get_item_list():
 			var m = lib.get_item_mesh(i).surface_get_material(0)
 			assert(m.normal_texture and m.roughness_texture and m.albedo_texture)
+	assert(woods.OUTCROP.get_item_list().size()==5)
+	assert(woods.OUTCROP.get_meta("license").contains("2026 Renard Noir"))
+	for id in woods.OUTCROP.get_item_list():
+		assert(woods.OUTCROP.get_item_mesh(id).get_surface_count()==1)
+	for tex in [woods.BARK.albedo_texture,woods.BARK.normal_texture,woods.BARK.roughness_texture]:
+		assert(tex.get_image().has_mipmaps() and tex.resource_path.begins_with("res://nature/"))
+	var tree = g.village.weather.foliage[0].mesh
+	assert(tree.surface_get_material(0)==woods.BARK and tree.surface_get_material(1) is ShaderMaterial)
+	assert(tree.surface_get_arrays(0)[Mesh.ARRAY_TANGENT].size()>0)
 	var rendered = DisplayServer.get_name()!="headless"
 	if rendered: assert(a.advanced)
 	g.player.position = Vector3(0,-18,4)

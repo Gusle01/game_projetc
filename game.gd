@@ -176,19 +176,6 @@ func yard():
 		add_child(signboard)
 		signboard.position = p+Vector3(0,2.98,2.12)
 		keeper(p+Vector3(0,0,1.15),i)
-	for i in range(-6,7,2):
-		for side in [-1,1]:
-			box(self,Vector3(side*6.95,0.8,i),Vector3(0.2,0.8,0.2),"b47343")
-	for side in [-1,1]:
-		for z in [-2,3,7]:
-			var p = Vector3(side*8.5,0.5,z)
-			box(self,p+Vector3.UP*0.2,Vector3(1.15,0.45,1.8),"ae664b")
-			for j in 6:
-				var stem = p+Vector3((j%2)*0.5-0.25,0.62,(floor(j/2.0)-1)*0.52)
-				box(self,stem,Vector3(0.09,0.4,0.09),"3d7946")
-				box(self,stem+Vector3.UP*0.24,Vector3(0.28,0.28,0.28),"ffba36" if j%2 else "ed6471").rotate_y(j)
-		for z in range(-6,6,2):
-			box(self,Vector3(side*6.95,0.96,z+1),Vector3(0.12,0.14,2),"d49a55")
 	box(self,Vector3(0,2,11),Vector3(7,3,5),"ffd69d",true).material_override = WOOD
 	add_child(village)
 	village.build(env.environment,sun)
