@@ -43,7 +43,12 @@ func run():
 	assert(shallow_fog>0 and shallow_fog<0.03)
 	g.player.position.y = -451
 	g.atmosphere.update(0)
-	assert(is_equal_approx(town.env.fog_density,0.044))
+	if g.atmosphere.advanced:
+		assert(town.env.volumetric_fog_enabled)
+		assert(is_equal_approx(town.env.volumetric_fog_density,0.009))
+		assert(is_equal_approx(town.env.fog_density,0.036))
+	else:
+		assert(is_equal_approx(town.env.fog_density,0.044))
 	assert(town.env.ambient_light_energy<shallow_light)
 	g.player.position.y = -52
 	g.discovered[2] = true
@@ -51,13 +56,24 @@ func run():
 	g.atmosphere.update(0)
 	w.tick(0.1)
 	assert(not town.env.fog_enabled and not w.shower.visible)
+	assert(not town.sun.visible)
+	var studio = g.lodge.interior
+	assert(studio.windows.size()==4 and studio.keys.size()==2)
+	assert(studio.keys[0].shadow_enabled==(g.atmosphere.advanced and not g.tool.reduced))
+	g.tool.reduced = true
+	g.atmosphere.update(0)
+	assert(not studio.keys[0].shadow_enabled)
+	g.tool.reduced = false
+	var bright = studio.windows[0].light_energy
 	var gallery = g.lodge.gallery
 	assert(gallery.exhibited.size()==1 and gallery.panes.size()==4)
 	gallery.update_light()
-	var day = gallery.panes[0].albedo_color
+	var day = gallery.panes[0].get_shader_parameter("sky_color")
 	town.update(0.89)
 	gallery.update_light()
-	assert(day!=gallery.panes[0].albedo_color and w.rain==0)
+	assert(day!=gallery.panes[0].get_shader_parameter("sky_color") and w.rain==0)
+	g.atmosphere.update(0)
+	assert(studio.windows[0].light_energy<bright)
 	g.lodge.leave()
 	town.update(0.26)
 	assert(w.mist==1 and w.surface_fog()>0.02)

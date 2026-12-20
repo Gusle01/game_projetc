@@ -25,8 +25,8 @@
 
 | 모델 | 제작자 | 적용 |
 | --- | --- | --- |
-| [Large Castle Door](https://polyhaven.com/a/large_castle_door) | Tina | 공방의 문틀과 양쪽 문짝 |
+| [Large Castle Door](https://polyhaven.com/a/large_castle_door) | Tina | 공방과 집 내부의 문틀과 양쪽 문짝 |
 | [Modular Factory Facade](https://polyhaven.com/a/modular_factory_facade) | James Ray Cock | 공방의 window_centered_medium_02 모듈 |
 | [Industrial Wall Lamp](https://polyhaven.com/a/industrial_wall_lamp) | Kuutti Siitonen | 공방 벽등 |
-| [Hanging Industrial Lamp](https://polyhaven.com/a/hanging_industrial_lamp) | Kuutti Siitonen | 상점의 펜던트 조명 |
+| [Hanging Industrial Lamp](https://polyhaven.com/a/hanging_industrial_lamp) | Kuutti Siitonen | 상점과 집의 펜던트 조명 |
 | [Wooden Display Shelves 01](https://polyhaven.com/a/wooden_display_shelves_01) | James Ray Cock | 판매대 뒤 진열장과 서랍 |

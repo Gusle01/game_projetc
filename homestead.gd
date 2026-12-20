@@ -31,6 +31,7 @@ var opened = {}
 var buried = {}
 var page = 0
 var room = Node3D.new()
+var interior = preload("res://interior.gd").new()
 var display = Node3D.new()
 var gallery = preload("res://gallery_art.gd").new()
 var pet = Node3D.new()
@@ -110,30 +111,34 @@ func placard(parent,text,pos,scale_value=0.005,angle=0.0):
 	label.rotation.y = angle
 
 func box(pos,dimensions,color,fixed=false):
-	return game.box(room,pos,dimensions,color,fixed)
+	var node = game.box(room,pos,dimensions,color,fixed)
+	match color:
+		"22505a","e5b881":
+			node.material_override = interior.surface(game,"436162" if color=="22505a" else "c2af93",false,true)
+		"985939","d99c58":
+			node.material_override = interior.surface(game,"ffdfbf",false,false,true)
+		"683d2b","794331","814329","753c2a":
+			node.material_override = interior.surface(game,"d3b092",true)
+		"623929","734532","643821":
+			node.material_override = interior.surface(game,"b99b86")
+		"e4ad59":
+			node.material_override.metallic = 0.7
+			node.material_override.roughness = 0.35
+	return node
 
 func build():
 	box(Vector3(0,-0.14,0),Vector3(14,0.28,12),"985939",true)
-	for j in range(-11,12):
-		box(Vector3(0,0.002,j*0.5),Vector3(14,0.008,0.48),"ac6f48" if j%2 else "b87c50")
 	box(Vector3(0,4.6,0),Vector3(14,0.24,12),"623929",true)
 	for side in [-1,1]:
 		box(Vector3(0,2.25,side*6),Vector3(14,4.5,0.24),"22505a",true)
 		box(Vector3(side*7,2.25,0),Vector3(0.25,4.5,12),"e5b881",true)
 		for j in range(-3,4):
+			if side==1 and j==0: continue
 			box(Vector3(j*2.2,2.25,side*5.78),Vector3(0.16,4.5,0.22),"683d2b")
 		for z in [-4,0,4]:
 			box(Vector3(side*6.8,2.3,z),Vector3(0.25,4.6,0.27),"794331")
-			box(Vector3(0,4.35,z),Vector3(13.8,0.23,0.25),"734532")
-		for z in [-2,2]:
-			var light = OmniLight3D.new()
-			room.add_child(light)
-			light.position = Vector3(side*3,3.55,z)
-			light.light_color = Color("ffe0b0")
-			light.omni_range = 7.4
-			light.light_energy = 1.15
-			box(light.position+Vector3.UP*0.32,Vector3(0.55,0.38,0.55),"ffd579").material_override.emission_enabled = true
-	box(Vector3(0,1.35,5.77),Vector3(1.9,2.7,0.23),"824736")
+			if side==1: box(Vector3(0,4.35,z),Vector3(13.8,0.23,0.25),"734532")
+	interior.build(self)
 	placard(room,"마당으로",Vector3(0,2,5.59),0.006,PI)
 	box(Vector3(0,3.32,-5.55),Vector3(6.7,0.95,0.21),"643821")
 	placard(room,"지 하   발 굴   박 물 관",Vector3(0,3.43,-5.36),0.009)
@@ -146,7 +151,7 @@ func build():
 	box(Vector3(5.67,1.19,1.05),Vector3(1.94,0.13,3.5),"d99c58")
 	placard(room,"제작대",Vector3(5.7,2.1,0.9),0.006,-PI/2)
 	for i in 3:
-		var ore = game.deposits.model(i)
+		var ore = game.deposits.loot_model(i)
 		room.add_child(ore)
 		ore.position = Vector3(5.5,1.55,i)
 	for i in 3:

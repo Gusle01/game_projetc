@@ -114,11 +114,16 @@ func update(dt):
 	var town = game.village
 	var env = town.env
 	town.sun.light_energy = town.surface_sun*(1.0-blend)
-	town.sun.visible = town.sun.light_energy>0.0
-	env.ambient_light_color = town.surface_tint.lerp(Color("b5c3cc").lerp(palette,0.14),blend)
+	town.sun.visible = not game.lodge.inside and town.sun.light_energy>0.0
 	var deep = smoothstep(18.0,390.0,depth)
-	env.ambient_light_energy = lerpf(town.surface_ambient,0.15-0.072*deep,blend)
-	var haze = town.weather.surface_fog()
+	if game.lodge.inside:
+		env.ambient_light_color = Color("bfd1df")
+		env.ambient_light_energy = 0.16+town.daylight*0.09
+		game.lodge.interior.lighting(town.daylight,town.weather.rain,advanced and not quiet)
+	else:
+		env.ambient_light_color = town.surface_tint.lerp(Color("b5c3cc").lerp(palette,0.14),blend)
+		env.ambient_light_energy = lerpf(town.surface_ambient,0.15-0.072*deep,blend)
+	var haze = 0.0 if game.lodge.inside else town.weather.surface_fog()
 	env.fog_enabled = blend>0.01 or haze>0.0001
 	env.fog_density = blend*(0.028+0.016*deep)+haze
 	if advanced:

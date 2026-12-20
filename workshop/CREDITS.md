@@ -14,6 +14,6 @@
 | --- | --- | --- |
 | [Rusted Spade 01](https://polyhaven.com/a/rusted_spade_01) | Blemonade | 나무 삽과 강철 삽의 메시, 색상, 노멀, 주변광 차폐·거칠기·금속성 지도 |
 | [Brown Leather](https://polyhaven.com/a/brown_leather) | Rob Tuytel | 장갑과 손목 보호대의 가죽 재질 |
-| [Rusty Painted Metal](https://polyhaven.com/a/rusty_painted_metal) | Amal Kumar | 드릴 모터 도장과 강화 금속의 표면 |
+| [Rusty Painted Metal](https://polyhaven.com/a/rusty_painted_metal) | Amal Kumar | 드릴 모터 도장, 강화 금속과 가공실 설비의 표면 |
 
 삽의 1K glTF를 1인칭 도구의 손잡이 원점과 강화 부품 위치에 맞추고 날과 자루로 나눴다. 두 종류의 삽은 마감과 보강재가 다르다. 드릴 본체, 모터 통풍구, 볼트, 나선형 날은 equipment.gd에서 생성한다.
