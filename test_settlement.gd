@@ -39,6 +39,14 @@ func run():
 		assert(rig.get_bone_pose_rotation(actor.JAW).is_equal_approx(Quaternion.IDENTITY))
 	assert(g.village.ENTRY.get_item_list().size()==3)
 	assert(g.village.bulbs.size()==2)
+	var kit = g.village.kit
+	assert(kit.KIT.get_item_list().size()==23)
+	assert(g.village.has_node("MinersLodge/Roof_RoundTiles_6x8"))
+	var day_glass = kit.glass_material.emission
+	g.village.update(0.87)
+	assert(kit.glass_material.emission!=day_glass)
+	for node in g.village.get_node("MinersLodge").find_children("*","MeshInstance3D",true,false):
+		assert(node.mesh!=null)
 	for i in g.shops.size():
 		var top = g.village.crowns[i]
 		var tiles = []
@@ -51,6 +59,10 @@ func run():
 		g.lodge.extend_shop(i)
 		assert(tiles[0].global_position.is_equal_approx(before+Vector3.UP*1.3))
 		assert(g.shops[i]==counter)
+		var loft = g.village.get_node("ShopLoft%d" % i)
+		assert(loft.has_node("Balcony_Cross_Straight"))
+		g.player.position = counter+Vector3.BACK*2.53
+		assert(g.nearby()==i)
 	g.free()
 	for i in 6: await process_frame
 	print("SETTLEMENT PASS")

@@ -174,7 +174,7 @@ func yard():
 		signboard.pixel_size = 0.0055
 		signboard.outline_size = 18
 		add_child(signboard)
-		signboard.position = p+Vector3(0,2.98,2.12)
+		signboard.position = p+Vector3(0,2.96,2.17)
 		keeper(p+Vector3(0,0,1.15),i)
 	box(self,Vector3(0,2,11),Vector3(7,3,5),"ffd69d",true).material_override = WOOD
 	add_child(village)

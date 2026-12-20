@@ -319,13 +319,7 @@ func expand(i):
 
 func extend_shop(i):
 	game.village.crowns[i].position.y += 1.3
-	var p = game.shops[i]
-	game.box(self,p+Vector3(0,3.81,0.19),Vector3(3.61,1.44,3.44),"614530").material_override = game.WOOD
-	for x in [-1,0,1]:
-		game.box(self,p+Vector3(x,3.86,1.93),Vector3(0.82,0.86,0.09),"38291e")
-		game.village.glow(p+Vector3(x,3.86,1.99),Vector3(0.64,0.68,0.06))
-		game.box(self,p+Vector3(x,3.86,2.04),Vector3(0.055,0.73,0.05),"493522")
-		game.box(self,p+Vector3(x,3.94,2.04),Vector3(0.69,0.048,0.05),"493522")
+	game.village.kit.loft(i)
 
 const Parts = preload("res://character.gd")
 var body = Node3D.new()

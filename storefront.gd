@@ -13,15 +13,12 @@ func build(town,id,p):
 	var accent = "a5814e"
 	block(0,1.52,0.74,3.34,1.95,0.1,WALL[id]).material_override = game.WOOD
 	block(0,0.79,1.805,3.34,0.09,0.08,accent)
-	block(0,0.12,1.81,3.34,0.16,0.09,"563839")
-	block(0,2.99,1.97,2.13,0.68,0.07,WALL[id])
 	block(0,2.67,1.95,3.93,0.085,0.13,"593137")
 	for side in [-1,1]:
 		var x = side*1.63
 		block(x,1.29,1.71,0.17,2.48,0.16,"633f32").material_override = game.WOOD
 		for y in [0.29,1.04,2.09]:
 			block(x,y,1.71,0.23,0.1,0.21,accent)
-		block(side*0.89,2.97,2.076,0.09,0.09,0.04,accent).rotate_z(PI/4)
 		town.fixture(town.CABINET,p+Vector3(side*1.01,0.5,1.00),Vector3(1.08,1.15,0.97),PI/2)
 		for j in 3:
 			var sx = side*(0.69+j*0.29)

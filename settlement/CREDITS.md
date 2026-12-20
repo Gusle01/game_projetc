@@ -30,3 +30,11 @@
 | [Industrial Wall Lamp](https://polyhaven.com/a/industrial_wall_lamp) | Kuutti Siitonen | 공방 벽등 |
 | [Hanging Industrial Lamp](https://polyhaven.com/a/hanging_industrial_lamp) | Kuutti Siitonen | 상점과 집의 펜던트 조명 |
 | [Wooden Display Shelves 01](https://polyhaven.com/a/wooden_display_shelves_01) | James Ray Cock | 판매대 뒤 진열장과 서랍 |
+
+## v0.37 상점 거리와 광부의 집
+
+[Godot Asset Store의 Medieval Village MegaKit](https://store.godotengine.org/asset/quaternius/medieval-village-megakit/) · Quaternius · Standard 1.0 무료판(다운로드 142) · [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)
+
+- glTF 원본에서 벽체·모서리·출입문 테두리, 창문·덧문, 지붕·굴뚝, 발코니, 덩굴, 상자, 수레 등 23개 모듈을 추려 Godot 4.4.1 MeshLibrary인 `merchant_row.res`에 저장했다. 지붕과 목재, 석재 텍스처는 최대 512px, 나머지는 최대 256px로 변환했다. 재질을 공유하고 간판·차양·덧문의 배색은 가게별로 조정했다.
+- `village_kit.gd`에서 신규 부품과 기존 Poly Haven의 문, 조명, 목재, 슬레이트를 조합한다. 차양은 직접 생성한다. 원본 ZIP과 추가 플러그인은 실행에 필요 없다.
+- 원본 ZIP SHA-256 · `e60dea67c10f30dccccfbff92a7933f5ea5cfe99be0e2a0fa5118cceabeec5c4`

@@ -34,7 +34,7 @@ func build(owner):
 		crane.add_child(c)
 		crates.append(c)
 		c.position = Vector3((j-1)*0.78,0.52,0.26)
-		block(c,Vector3.ZERO,Vector3(0.72,0.78,0.78),"bd723c")
+		game.village.kit.piece(c,"Prop_Crate",Vector3.DOWN*0.39,Vector3(0.66,0.73,0.71))
 		for sign_ in [-1,1]:
 			block(c,Vector3(sign_*0.24,0,0),Vector3(0.075,0.8,0.8),"ffcf6b")
 		block(c,Vector3(0,0,0.4),Vector3(0.2,0.2,0.03),"88ffe9",true).rotation.z = PI/4
@@ -43,8 +43,8 @@ func build(owner):
 	for side in [-1,1]:
 		block(crane,Vector3(side*0.21,1.33,0),Vector3(0.09,0.33,0.15),"394c5a").rotation.z = side*0.53
 	add_child(windmill)
-	windmill.position = Vector3(2.1,5.64,9.85)
-	block(windmill,Vector3(0,-0.87,0),Vector3(0.24,2.06,0.24),"744836")
+	windmill.position = Vector3(2.34,6.25,9.03)
+	block(windmill,Vector3(0,-1.26,0),Vector3(0.24,2.73,0.24),"744836").material_override = game.WOOD
 	var wheel = Node3D.new()
 	windmill.add_child(wheel)
 	wheel.position.z = -0.2

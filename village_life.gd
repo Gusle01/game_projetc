@@ -23,7 +23,7 @@ func build(village):
 		game.box(self,p,Vector3(0.15,8,0.15),"784f36")
 		lantern(p+Vector3.UP*4.05,0.4)
 		for j in 5:
-			var post = Vector3(side*6.95,1.33,j*2-5)
+			var post = Vector3(side*6.95,1.3,j*2-4)
 			lantern(post,0.21)
 		for j in 12:
 			var bug = Parts.ball(self,Vector3.ZERO,Vector3.ONE*0.056,"fff0a0")
@@ -66,10 +66,8 @@ func build(village):
 		for sign_ in [-1,1]:
 			game.box(self,stand+Vector3(sign_*0.94,0.015,0),Vector3(0.05,0.008,0.84),"ab8960")
 			var corner = stand+Vector3(sign_*1.47,0.17,-0.43)
-			game.box(self,corner,Vector3(0.4,0.46,0.4),"a5533d")
-			Parts.ball(self,corner+Vector3.UP*0.28,Vector3(0.57,0.44,0.55),"539c58")
-			for n in 3:
-				Parts.ball(self,corner+Vector3(0.15*(n-1),0.45-0.07*abs(n-1),0.13),Vector3.ONE*0.15,"ffdd72" if n==1 else "fff3c5")
+			town.kit.piece(self,"Prop_Crate",corner-Vector3.UP*0.2,Vector3(0.41,0.38,0.41))
+			town.kit.flowers(self,corner+Vector3.UP*0.19,Vector3(0.52,0.88,0.31),sign_*i*0.17)
 	animate()
 
 func lantern(p,s):
