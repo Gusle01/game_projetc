@@ -68,6 +68,10 @@ func layout(data):
 			game.deposits.ores[cell] = 3 if rooms[i][1] else GEMS[i]
 
 func clear(p):
+	# A room carved over the capsule would remove its cell before the player digs.
+	if game.layout.data.has("capsule"):
+		var delta = game.layout.data.capsule-p
+		if absi(delta.x)<=2 and absi(delta.z)<=2 and delta.y>=-1 and delta.y<=3: return false
 	for x in range(-2,3):
 		for z in range(-3,3):
 			for y in range(-1,4):
