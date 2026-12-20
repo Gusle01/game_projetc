@@ -49,6 +49,7 @@ func setup(owner):
 	room.add_child(gallery)
 	gallery.setup(game)
 	build()
+	game.refinery.art.build(game)
 	add_child(pet)
 	make_mole()
 	for i in expanded: extend_shop(i)

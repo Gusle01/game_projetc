@@ -970,7 +970,10 @@ func house_page():
 			title.text = Loc.t("내 집   ·   발굴 박물관")
 			choice(Loc.t("두더지 토리   ·   ")+(Loc.t("집에서 쉬기") if h.following else Loc.t("함께 탐험하기")),house_do.bind(h.befriend))
 			choice(Loc.t("제작대   ·   탐지기와 장갑"),show_page.bind(-10))
-			choice(Loc.t("집 꾸미기"),show_page.bind(-11))
+			var rooms = HBoxContainer.new()
+			options.add_child(rooms)
+			choice(Loc.t("집 꾸미기"),show_page.bind(-11),rooms).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			choice(Loc.t("광석 가공실"),workbench.open.bind(self,3),rooms).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			var town_links = HBoxContainer.new()
 			options.add_child(town_links)
 			choice(Loc.t("마을 상점 확장"),show_page.bind(-12),town_links).size_flags_horizontal = Control.SIZE_EXPAND_FILL
