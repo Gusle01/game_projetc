@@ -4,6 +4,20 @@ Steam 출시를 목표로 하는 1인칭 채굴 탐험 게임. 지하 500m까지
 
 ![광산 선택 화면](docs/screenshots/v029-mines.png)
 
+## v0.37 마을의 하늘과 빛
+
+[새벽부터 밤까지 날씨 변화 보기 · 14초, 무음](docs/screenshots/v037-weather.mp4)
+
+| 아침 안개 | 맑은 오전 |
+| --- | --- |
+| ![새벽 안개](docs/screenshots/v037-sky-dawn.png) | ![아침 구름과 그림자](docs/screenshots/v037-sky-morning.png) |
+| 소나기 | 해 질 무렵 |
+| ![비에 젖은 길](docs/screenshots/v037-sky-rain.png) | ![노을과 창문 조명](docs/screenshots/v037-sky-twilight.png) |
+
+- 풍향을 따라 구름이 이동하고, 해와 달의 위치에 맞춰 그림자 방향이 바뀝니다. 비가 오면 길에 물기가 돌고, [밤](docs/screenshots/v037-sky-night.png)에는 구름 사이에 별이 보입니다.
+- 효과 줄이기를 켜면 구름 이동과 빗줄기, 달빛 그림자, 지상의 빛 번짐을 끕니다. 날씨와 시간은 계속 변합니다. 실내 조명과 지하 헤드랜턴에는 지상 전용 색 보정을 적용하지 않습니다.
+- 영상은 게임 화면에서 HUD와 장비를 숨기고 시간과 구름 이동을 빠르게 재생해 촬영했습니다. 실제 게임의 하루는 기존과 같은 12분입니다.
+
 ## v0.37 지상 마을 건축 리뉴얼
 
 ![다섯 상점의 간판, 차양과 진열대](docs/screenshots/v037-market.png)

@@ -14,6 +14,7 @@ var surface_sun = 0.0
 var surface_ambient = 0.0
 var surface_tint = Color.WHITE
 var daylight = 1.0
+var twilight = 0.0
 
 const ENTRY = preload("res://settlement/large_castle_door.res")
 const SCONCE = preload("res://settlement/industrial_wall_lamp.res")
@@ -112,24 +113,42 @@ func build(environment, sunlight):
 func update(t):
 	var elevation = sin(TAU*(t-0.25))
 	daylight = smoothstep(-0.17,0.32,elevation)
-	var sunset = 1.0-smoothstep(0,0.38,abs(elevation))
+	var sunset = (1.0-smoothstep(0.13,0.72,abs(elevation)))*smoothstep(-0.33,0.13,elevation)
 	weather.forecast(t)
-	var cloud = weather.rain+0.35*weather.mist
-	var dusk = sunset*(1.0-cloud)
-	sun.rotation_degrees = Vector3(-max(7.0,elevation*68),-72+t*144,0)
-	sun.light_energy = daylight*(0.28+max(elevation,0.0)*1.02)*(1.0-0.87*cloud)
-	sun.light_color = Color("fff6e6").lerp(Color("ff9960"),dusk)
-	env.ambient_light_color = Color("92b7ff").lerp(Color("d3dff4"),daylight).lerp(Color("ffab91"),dusk*0.56).lerp(Color("b9d4ee"),cloud*0.64)
-	env.ambient_light_energy = lerp(0.16,0.32,daylight)
+	var cloud = weather.rain
+	twilight = sunset*(1.0-cloud)
+	# Godot lights point along -Z. Use the opposite direction for the disc.
+	# At night reuse the directional shadow map for the moon.
+	var altitude = deg_to_rad(68.0)*elevation
+	var azimuth = TAU*(t-0.5)+1.34
+	var solar = Basis.from_euler(Vector3(-altitude,azimuth,0)).z
+	var night = elevation<0.0
+	sun.rotation = Vector3(-absf(altitude),azimuth+(PI if night else 0.0),0)
+	var strength = smoothstep(0.0,0.18,absf(elevation))
+	var beam = 0.105 if night else 0.54+0.88*elevation
+	sun.light_energy = strength*beam*(1.0-0.91*cloud)
+	sun.light_color = Color("9dbeff") if night else Color("fff4df").lerp(Color("ff994d"),twilight)
+	# Distant trees need no second shadow cascade under faint moonlight.
+	var mode = DirectionalLight3D.SHADOW_ORTHOGONAL if night else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	if sun.directional_shadow_mode!=mode:
+		sun.directional_shadow_mode = mode
+		sun.directional_shadow_max_distance = 19.0 if night else 38.0
+	sun.shadow_enabled = not night or not game.tool.reduced
+	sun.shadow_blur = 1.08+0.68*twilight+0.45*cloud
+	sun.shadow_opacity = 0.94-0.42*cloud
+	env.ambient_light_color = Color("8facf4").lerp(Color("d2e4ff"),daylight).lerp(Color("ffd4ae"),twilight*0.34).lerp(Color("b9cce2"),cloud*0.68)
+	env.ambient_light_energy = lerpf(0.155,0.34,daylight)+0.08*cloud*daylight
 	surface_sun = sun.light_energy
 	surface_tint = env.ambient_light_color
 	surface_ambient = env.ambient_light_energy
+	game.terrain.mat.set_shader_parameter("sky_light",daylight)
 	sky.set_shader_parameter("daylight",daylight)
 	sky.set_shader_parameter("cloud",cloud)
-	sky.set_shader_parameter("dusk",dusk)
-	sky.set_shader_parameter("disc",Vector3(-sin(TAU*t)*0.47,0.48+elevation*1.31,-1).normalized())
-	sky.set_shader_parameter("moon",Vector3(-0.38+cos(TAU*t)*0.09,-elevation*0.78,-1).normalized())
-	var lamps = 1.0-daylight*(1.0-0.51*cloud)
+	sky.set_shader_parameter("dusk",sunset)
+	sky.set_shader_parameter("disc",solar)
+	sky.set_shader_parameter("drift",weather.breeze)
+	sky.set_shader_parameter("reduced",game.tool.reduced)
+	var lamps = maxf(0.43*twilight,1.0-daylight*(1.0-0.51*cloud))
 	for bulb in bulbs.values():
 		bulb.emission_energy_multiplier = 0.28+lamps*3.8
 	for fill in fill_lights: fill.light_energy = 0.53*daylight
@@ -138,7 +157,7 @@ func update(t):
 		l.light_energy = lamps*2
 	if kit.glass_material:
 		kit.glass_material.emission = Color("6481a2").lerp(Color("ffaf54")*1.4,lamps)
-		kit.glass_material.emission_energy_multiplier = 0.39+lamps*0.61
+		kit.glass_material.emission_energy_multiplier = 0.27+lamps*0.58
 	for mat in windows: mat.emission = Color("ffad44")*(0.2+lamps)
 
 const Parts = preload("res://character.gd")

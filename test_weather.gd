@@ -14,6 +14,33 @@ func run():
 	assert(g.village.find_children("*","MultiMeshInstance3D",true,false).size()>1)
 	assert(town.sun.visible)
 	assert(w.rain==0 and w.mist==0)
+	var sky = town.sky
+	assert(sky.get_shader_parameter("cloud_map").get_image().has_mipmaps())
+	for hour in [0.0,0.22,0.27,0.43,0.67,0.8,1.0]:
+		town.update(hour)
+		var disc = sky.get_shader_parameter("disc")
+		assert(is_equal_approx(disc.length(),1.0))
+		assert(town.sun.global_basis.z.is_equal_approx(-disc if disc.y<0 else disc))
+		assert(town.sun.light_energy>=0)
+	town.update(0.87)
+	assert(town.sun.directional_shadow_mode==DirectionalLight3D.SHADOW_ORTHOGONAL)
+	g.atmosphere.update(0)
+	assert(town.env.adjustment_enabled and town.env.glow_enabled==g.atmosphere.advanced)
+	var before = sky.get_shader_parameter("drift")
+	w.tick(0.1)
+	town.update(0.87)
+	assert(sky.get_shader_parameter("drift")>before)
+	g.tool.reduced = true
+	w.tick(0.1)
+	town.update(0.87)
+	g.atmosphere.update(0)
+	assert(not town.env.glow_enabled and not town.sun.shadow_enabled)
+	assert(sky.get_shader_parameter("reduced") and sky.get_shader_parameter("drift")==w.breeze)
+	g.tool.reduced = false
+	town.update(0.26)
+	assert(town.sun.directional_shadow_mode==DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS)
+	g.atmosphere.update(0)
+	assert(town.env.fog_height_density>0 and town.twilight>0)
 	g.day_time = 0.56
 	town.update(g.day_time)
 	w.tick(0.1)
@@ -38,6 +65,9 @@ func run():
 	w.tick(0.1)
 	assert(w.surface_fog()==0 and not w.shower.visible)
 	assert(not town.sun.visible)
+	assert(not town.env.adjustment_enabled and not town.env.glow_enabled)
+	assert(is_equal_approx(town.env.tonemap_exposure,0.86))
+	assert(town.env.fog_height_density==0 and town.env.fog_sun_scatter==0)
 	var shallow_fog = town.env.fog_density
 	var shallow_light = town.env.ambient_light_energy
 	assert(shallow_fog>0 and shallow_fog<0.03)
@@ -56,6 +86,7 @@ func run():
 	g.atmosphere.update(0)
 	w.tick(0.1)
 	assert(not town.env.fog_enabled and not w.shower.visible)
+	assert(not town.env.adjustment_enabled and not town.env.glow_enabled)
 	assert(not town.sun.visible)
 	var studio = g.lodge.interior
 	assert(studio.windows.size()==4 and studio.keys.size()==2)

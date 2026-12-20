@@ -142,6 +142,10 @@ func yard():
 	env.environment.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
 	var sky = ShaderMaterial.new()
 	sky.shader = preload("res://village_sky.gdshader")
+	sky.set_shader_parameter("cloud_map",preload("res://nature/cloud_noise.res"))
+	env.environment.glow_hdr_threshold = 1.14
+	env.environment.glow_hdr_scale = 1.15
+	env.environment.glow_strength = 0.91
 	env.environment.sky.sky_material = sky
 	env.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.environment.ambient_light_color = Color("fff4df")
@@ -151,10 +155,12 @@ func yard():
 	sun.rotation_degrees = Vector3(-55,-32,0)
 	sun.shadow_enabled = true
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-	sun.directional_shadow_max_distance = 32.0
+	sun.directional_shadow_max_distance = 38.0
+	sun.directional_shadow_split_1 = 0.26
+	sun.directional_shadow_fade_start = 0.79
 	sun.directional_shadow_blend_splits = true
 	sun.shadow_bias = 0.035
-	sun.shadow_normal_bias = 0.95
+	sun.shadow_normal_bias = 0.68
 	sun.shadow_blur = 1.35
 	sun.light_energy = 0.56
 	add_child(sun)

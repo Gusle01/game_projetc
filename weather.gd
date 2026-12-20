@@ -14,10 +14,13 @@ func setup(owner):
 	game = owner
 	process_mode = Node.PROCESS_MODE_PAUSABLE
 	var drop = BoxMesh.new()
-	drop.size = Vector3(0.009,0.22,0.009)
+	drop.size = Vector3(0.006,0.17,0.006)
 	var mat = StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
+	mat.distance_fade_min_distance = 1.0
+	mat.distance_fade_max_distance = 2.1
 	drop.material = mat
 	shower.mesh = drop
 	shower.emitting = false
@@ -53,7 +56,7 @@ func tick(dt):
 	var wet = moving and rain>0.02 and DisplayServer.get_name()!="headless"
 	if wet:
 		shower.global_position = Vector3(game.player.position.x,7.4,game.player.position.z)
-		shower.mesh.material.albedo_color = Color(0.72,0.88,1.0,0.46*rain)
+		shower.mesh.material.albedo_color = Color(0.72,0.88,1.0,0.33*rain)
 		if not shower.emitting: shower.restart()
 	shower.emitting = wet
 	shower.visible = wet
@@ -67,4 +70,4 @@ func tick(dt):
 
 func surface_fog():
 	if not outdoors(): return 0.0
-	return 0.032*mist+0.016*rain
+	return 0.025*mist+0.009*rain

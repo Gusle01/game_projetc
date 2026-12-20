@@ -8,6 +8,7 @@ uniform sampler2D forest_surface : repeat_enable, filter_linear_mipmap;
 uniform sampler2D cliff : source_color, repeat_enable, filter_linear_mipmap;
 uniform sampler2D cliff_surface : repeat_enable, filter_linear_mipmap;
 uniform float rain = 0.0;
+uniform float sky_light = 0.0;
 uniform vec3 aim;
 uniform float blast_radius = 0.0;
 uniform float fracture = 0.0;
@@ -163,6 +164,15 @@ void fragment() {
 		vec3 hue = sources[i].w < 0.0 ? vec3(0.48,0.79,0.96) : vec3(1.0,0.56,0.23);
 		EMISSION += (base * 0.75 + vec3(0.055)) * hue * range_fade * (0.25+facing);
 	}
-	ALBEDO = base;
-	ROUGHNESS = clamp(0.17+0.77*rough-0.26*wet+0.08*vein,0.28,1.0);
+	// Shallow water collects between stones on the outdoor path.
+	float pool = 0.0;
+	if (rain>0.0 && grass>0.0) {
+		float hollow = 0.76*coarse.g+0.18*chips.g+0.06*grit;
+		pool = grass*rain*smoothstep(0.55,0.69,hollow);
+		NORMAL = normalize(mix(NORMAL,mat3(VIEW_MATRIX)*n,pool*0.8));
+		float fresnel = pow(1.0-clamp(dot(VIEW,NORMAL),0.0,1.0),3.0);
+		EMISSION += vec3(0.135,0.17,0.21)*sky_light*pool*fresnel;
+	}
+	ALBEDO = base*(1.0-0.2*pool);
+	ROUGHNESS = mix(clamp(0.17+0.77*rough-0.26*wet+0.08*vein,0.28,1.0),0.13,pool);
 }

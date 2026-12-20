@@ -123,7 +123,18 @@ func update(dt):
 	else:
 		env.ambient_light_color = town.surface_tint.lerp(Color("b5c3cc").lerp(palette,0.14),blend)
 		env.ambient_light_energy = lerpf(town.surface_ambient,0.15-0.072*deep,blend)
-	var haze = 0.0 if game.lodge.inside else town.weather.surface_fog()
+	var exterior = 0.0 if game.lodge.inside else 1.0-blend
+	var haze = town.weather.surface_fog()
+	var gold = town.twilight
+	env.tonemap_exposure = 0.86+exterior*(0.053*(1.0-town.daylight)-0.035*gold)
+	env.adjustment_enabled = exterior>0.0
+	env.adjustment_contrast = 1.0+exterior*(0.047-0.02*town.weather.rain)
+	env.adjustment_saturation = 1.0-exterior*(0.09+0.14*town.weather.rain)
+	env.glow_enabled = advanced and not quiet and exterior>0.0
+	env.glow_intensity = exterior*(0.22+0.15*gold)
+	env.fog_sun_scatter = 0.26*exterior
+	env.fog_height = 0.44
+	env.fog_height_density = 0.35*town.weather.mist*exterior
 	env.fog_enabled = blend>0.01 or haze>0.0001
 	env.fog_density = blend*(0.028+0.016*deep)+haze
 	if advanced:
@@ -131,8 +142,8 @@ func update(dt):
 		if env.volumetric_fog_enabled!=mist: env.volumetric_fog_enabled = mist
 		if mist:
 			env.fog_density -= blend*(0.005+0.003*deep)
-			env.volumetric_fog_density = blend*0.009+haze*0.27
-	env.fog_light_color = Color("7086b1").lerp(Color("c5d9e4"),town.daylight) if haze>0 else palette.lerp(Color("313538"),0.52)
+			env.volumetric_fog_density = blend*0.009+haze*0.15
+	env.fog_light_color = Color("536994").lerp(Color("b7c9d5"),town.daylight).lerp(Color("ffbb82"),gold*0.75) if haze>0 else palette.lerp(Color("313538"),0.52)
 	game.terrain.mat.set_shader_parameter("rain",town.weather.rain)
 	beam.visible = enabled and blend>0.01
 	beam.shadow_enabled = advanced and not quiet and beam.visible
