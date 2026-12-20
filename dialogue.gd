@@ -26,7 +26,7 @@ func _ready():
 	display.add_child(portrait)
 	var camera = Camera3D.new()
 	portrait.add_child(camera)
-	camera.position = Vector3(0,1.563,1.22)
+	camera.position = Vector3(0,1.567,1.13)
 	camera.fov = 25
 	camera.environment = Environment.new()
 	camera.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR

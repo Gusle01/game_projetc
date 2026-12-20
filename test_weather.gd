@@ -25,10 +25,10 @@ func run():
 	for tick in 5: await physics_frame
 	assert(phase==w.breeze)
 	var actor = g.menu.dialogue.actor
-	assert(actor.brows.size()==2 and actor.speaking>0)
+	assert(actor.rig.find_bone("Brows")==actor.BROWS and actor.speaking>0)
 	g.tool.reduced = true
 	g.menu.dialogue.say("안녕하세요")
-	assert(actor.quiet and actor.gesture==0 and actor.mouth.scale.y>0)
+	assert(actor.quiet and actor.gesture==0 and actor.rig.get_bone_pose_rotation(actor.JAW).is_equal_approx(Quaternion.IDENTITY))
 	g.menu.dismiss()
 	w.tick(0.1)
 	assert(w.breeze==phase and not w.shower.visible)

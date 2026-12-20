@@ -190,7 +190,6 @@ func yard():
 	box(self,Vector3(0,2,11),Vector3(7,3,5),"ffd69d",true).material_override = WOOD
 	add_child(village)
 	village.build(env.environment,sun)
-	box(self,Vector3(0,1.7,8.47),Vector3(1.5,2.4,0.1),"704e43").material_override = WOOD
 
 func keeper(p,i):
 	var npc = preload("res://character.gd").new()

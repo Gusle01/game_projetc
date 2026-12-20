@@ -14,6 +14,35 @@ var surface_ambient = 0.0
 var surface_tint = Color.WHITE
 var daylight = 1.0
 
+const ENTRY = preload("res://settlement/large_castle_door.res")
+const SCONCE = preload("res://settlement/industrial_wall_lamp.res")
+const PENDANT = preload("res://settlement/hanging_industrial_lamp.res")
+const WINDOW = preload("res://settlement/modular_factory_facade.res")
+const CABINET = preload("res://settlement/wooden_display_shelves_01.res")
+var bulbs = {}
+
+func fixture(library, origin, size, facing=0.0):
+	var frame = Transform3D(Basis(Vector3.UP,facing),origin).scaled_local(size)
+	for id in library.get_item_list():
+		var node = MeshInstance3D.new()
+		node.mesh = library.get_item_mesh(id)
+		node.transform = frame * library.get_item_mesh_transform(id)
+		for surface in node.mesh.get_surface_count():
+			var mat = node.mesh.surface_get_material(surface)
+			if library==WINDOW and surface==1:
+				var pane = mat.duplicate()
+				pane.emission_enabled = true
+				pane.emission_energy_multiplier = 0.62
+				node.set_surface_override_material(surface,pane)
+				windows.append(pane)
+			elif mat.emission_enabled:
+				if not bulbs.has(mat):
+					bulbs[mat] = mat.duplicate()
+					bulbs[mat].emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
+					bulbs[mat].emission = Color("ffcb85")
+				node.set_surface_override_material(surface,bulbs[mat])
+		add_child(node)
+
 func glow(pos, dimensions):
 	var obj = game.box(self,pos,dimensions,"ffce74")
 	obj.material_override.emission_enabled = true
@@ -39,8 +68,7 @@ func build(environment, sunlight):
 		var p = game.shops[i]
 		lantern(p+Vector3(0,2.2,2.5))
 		for side in [-1,1]:
-			glow(p+Vector3(side*1.29,1.93,1.59),Vector3(0.15,0.28,0.04))
-			game.box(self,p+Vector3(side*1.54,2.11,1.61),Vector3(0.13,0.78,0.15),"643d32").rotate_z(-side*0.69)
+			fixture(PENDANT,p+Vector3(side*1.25,2.57,1.53),Vector3.ONE*0.60)
 		game.box(self,p+Vector3(0,2.93,0.26),Vector3(3.74,0.68,3.34),"59372b").material_override = game.WOOD
 		for x in [-1.63,1.63]:
 			game.box(self,p+Vector3(x,2.44,1.71),Vector3(0.21,0.58,0.22),"523527").material_override = game.WOOD
@@ -73,9 +101,7 @@ func build(environment, sunlight):
 		game.box(self,Vector3(side*3.34,2,8.42),Vector3(0.31,3.2,0.34),"7e4934").material_override = game.WOOD
 		var pos = Vector3(side*2.1,2.06,8.37)
 		game.box(self,pos,Vector3(1.69,1.58,0.18),"492f23").material_override = game.WOOD
-		glow(pos+Vector3.FORWARD*0.11,Vector3(1.48,1.35,0.06))
-		for size in [Vector3(1.55,0.09,0.1),Vector3(0.09,1.4,0.1)]:
-			game.box(self,pos+Vector3.FORWARD*0.17,size,"723f36")
+		fixture(WINDOW,pos+Vector3.FORWARD*0.18,Vector3(1.11,0.93,0.59))
 		game.box(self,pos+Vector3(0,-0.82,-0.16),Vector3(1.86,0.17,0.43),"674628").material_override = game.WOOD
 		lantern(pos+Vector3.FORWARD)
 		for z in [-6,0,6]:
@@ -103,27 +129,16 @@ func build(environment, sunlight):
 		game.box(self,Vector3(side*2.09,1.04,8.21),Vector3(1.89,0.18,0.19),"533b2e")
 		for j in 4:
 			game.box(self,Vector3(side*(1.33+j*0.505),0.73,8.21),Vector3(0.49,0.42,0.3),["595248","685f50","504a43"][j%3])
-		for j in 3:
-			game.box(self,Vector3(side*(0.13+j*0.24),1.67,8.407),Vector3(0.014,2.29,0.028),"271c18")
-		for h in [0.85,2.52]:
-			for x in [0.28,0.63]:
-				Parts.ball(self,Vector3(side*x,h,8.337),Vector3.ONE*0.037,"ad8850")
+		fixture(SCONCE,Vector3(side*1.04,2.23,8.12),Vector3.ONE,PI)
+	fixture(ENTRY,Vector3(-0.037,0.5,8.3),Vector3(0.83,0.81,0.92),PI)
 	for j in 13:
 		game.box(self,Vector3(-2,4.29+j*0.136,11),Vector3(0.83,0.132,0.81),["70483b","583831","673d30"][j%3])
 	game.box(self,Vector3(-2,6.04,11),Vector3(0.99,0.16,0.98),"433736")
 	game.box(self,Vector3(-2,6.19,11),Vector3(0.74,0.15,0.73),"342f2b")
 	# Trim stands proud of the planks without changing the doorway collider.
 	for side in [-1,1]:
-		game.box(self,Vector3(side*0.79,1.73,8.37),Vector3(0.12,2.46,0.16),"36251f")
 		game.box(self,Vector3(side*2.1,0.71,8.42),Vector3(2.6,0.38,0.29),"554a40")
 		game.box(self,Vector3(side*2.1,2.94,8.13),Vector3(1.94,0.12,0.48),"563326").rotate_x(-0.18)
-		for x in [-0.47,0.47]:
-			game.box(self,Vector3(side*2.1+x,2.06,8.19),Vector3(0.04,1.38,0.055),"4a3329")
-		for y in [0.85,2.52]:
-			game.box(self,Vector3(side*0.48,y,8.37),Vector3(0.51,0.069,0.055),"292b28")
-	game.box(self,Vector3(0,1.64,8.36),Vector3(1.41,0.13,0.06),"4a3022").rotate_z(0.79)
-	game.box(self,Vector3(0.5,1.61,8.29),Vector3(0.08,0.32,0.055),"302d27")
-	Parts.ball(self,Vector3(0.5,1.64,8.24),Vector3.ONE*0.14,"d9a348")
 	game.box(self,Vector3(0,3.04,8.14),Vector3(2.23,0.2,1.07),"864734").rotate_x(-0.22)
 	var woods = preload("res://woodland.gd").new()
 	add_child(woods)
@@ -153,7 +168,9 @@ func update(t):
 	sky.set_shader_parameter("disc",Vector3(-sin(TAU*t)*0.47,0.48+elevation*1.31,-1).normalized())
 	sky.set_shader_parameter("moon",Vector3(-0.38+cos(TAU*t)*0.09,-elevation*0.78,-1).normalized())
 	var lamps = 1.0-daylight*(1.0-0.51*cloud)
-	for fill in fill_lights: fill.light_energy = 0.79*daylight
+	for bulb in bulbs.values():
+		bulb.emission_energy_multiplier = 0.28+lamps*3.8
+	for fill in fill_lights: fill.light_energy = 0.53*daylight
 	for l in lights:
 		l.visible = lamps>0.01
 		l.light_energy = lamps*2

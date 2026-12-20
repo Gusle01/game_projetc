@@ -12,11 +12,33 @@ func run():
 		if node.get_script()==preload("res://character.gd"): actors.append(node)
 	assert(actors.size()==8)
 	for actor in actors:
-		assert(actor.eyes.size()==2 and actor.arms.size()==2)
-		assert(is_instance_valid(actor.mouth) and actor.mouth.get_parent()==actor.head)
+		var rig = actor.rig
+		var mesh = actor.model.mesh
+		assert(rig.get_bone_count()==11 and actor.model.skin.get_bind_count()==11)
+		assert(rig.get_bone_parent(actor.JAW)==actor.HEAD)
+		assert(rig.get_bone_parent(actor.LEFT_ELBOW)==actor.LEFT)
+		assert(mesh.get_surface_count()==6 and mesh.surface_get_array_len(0)>4000)
+		assert(mesh.surface_get_material(0).albedo_texture.get_width()==1024)
+		var bones = mesh.surface_get_arrays(0)[Mesh.ARRAY_BONES]
+		var weights = mesh.surface_get_arrays(0)[Mesh.ARRAY_WEIGHTS]
+		var active = {}
+		for j in weights.size():
+			if weights[j]>0.01: active[bones[j]] = true
+		for j in [actor.HEAD,actor.JAW,actor.UPPER_LIDS,actor.LOWER_LIDS,actor.LEFT,actor.RIGHT]:
+			assert(active.has(j))
+		var eye_level = rig.get_bone_global_rest(actor.HEAD).origin.y
+		assert(eye_level>1.5 and eye_level<1.8)
 		actor.speak(1)
+		actor.gesture = 0.5
+		actor.pose(1,0.2,0.02,1,1)
+		assert(not rig.get_bone_pose_rotation(actor.JAW).is_equal_approx(Quaternion.IDENTITY))
+		assert(rig.get_bone_pose_position(actor.UPPER_LIDS).y<0)
+		var elbow = rig.get_bone_pose_rotation(actor.LEFT_ELBOW)
 		actor.rest()
-		assert(actor.head.position.y>1.5 and actor.head.position.y<1.8)
+		assert(not elbow.is_equal_approx(rig.get_bone_pose_rotation(actor.LEFT_ELBOW)))
+		assert(rig.get_bone_pose_rotation(actor.JAW).is_equal_approx(Quaternion.IDENTITY))
+	assert(g.village.ENTRY.get_item_list().size()==3)
+	assert(g.village.bulbs.size()==2)
 	for i in g.shops.size():
 		var top = g.village.crowns[i]
 		var tiles = []

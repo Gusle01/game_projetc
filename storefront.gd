@@ -22,27 +22,13 @@ func build(town,id,p):
 		for y in [0.29,1.04,2.09]:
 			block(x,y,1.71,0.23,0.1,0.21,accent)
 		block(side*0.89,2.97,2.076,0.09,0.09,0.04,accent).rotate_z(PI/4)
-		block(side*1.29,1.93,1.36,0.21,0.31,0.17,"fff0bd")
-		for h in [1.75,2.1]:
-			block(side*1.29,h,1.6,0.29,0.065,0.25,"4b3736")
-		block(side*0.99,1.37,0.995,1.02,0.073,0.38,"ba7951").material_override = game.WOOD
-		block(side*0.99,1.31,1.15,1.02,0.045,0.089,"876240")
+		town.fixture(town.CABINET,p+Vector3(side*1.01,0.5,1.00),Vector3(1.08,1.15,0.97),PI/2)
 		for j in 3:
 			var sx = side*(0.69+j*0.29)
 			stock(id,sx,1.41,1.03,j)
 			stock(id,sx,0.956,1.61,2-j)
-		block(side*0.81,2.05,0.84,0.88,0.077,0.119,"504133")
-		for j in 3:
-			var hook = side*(0.56+0.25*j)
-			block(hook,2.05,0.912,0.025,0.043,0.04,"af946c")
-			if id in [0,1,4]:
-				block(hook,1.87,0.93,0.043,0.43,0.047,"976a43").rotate_z(0.06)
-				block(hook,1.708,0.93,0.16,0.085,0.065,"484a47" if j!=1 else "8c8880")
-			else:
-				block(hook,1.92,0.925,0.04,0.236,0.033,"8c6740")
-				Parts.ball(self,Vector3(hook,1.78,0.93),Vector3(0.118,0.192,0.046),"ae8050" if id==2 else "566a54")
-		for dx in [-0.092,0.092]:
-			block(side*1.29+dx,1.93,1.64,0.021,0.33,0.034,"393431")
+			if j!=1: stock(id,sx,1.837,1.035,1)
+			stock(id,sx,0.977,1.035,0)
 
 func stock(id,x,y,z,j):
 	match id:
