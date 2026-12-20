@@ -1,0 +1,45 @@
+extends SceneTree
+
+func _initialize(): run.call_deferred()
+
+func run():
+	var g = load("res://main.tscn").instantiate()
+	g.save_path = ""
+	root.add_child(g)
+	g.set_physics_process(false)
+	var env = g.village.env
+	var a = g.atmosphere
+	assert(ProjectSettings.get_setting("rendering/renderer/rendering_method")=="forward_plus")
+	assert(g.SLATE is ORMMaterial3D and g.WOOD.normal_enabled)
+	for key in ["forest","forest_surface","cliff","cliff_surface"]:
+		var map = g.terrain.mat.get_shader_parameter(key)
+		assert(map is Texture2D and map.get_width()==1024 and map.get_image().has_mipmaps())
+	var woods = preload("res://woodland.gd")
+	for lib in [woods.FERNS,woods.ROCKS]:
+		for i in lib.get_item_list():
+			var m = lib.get_item_mesh(i).surface_get_material(0)
+			assert(m.normal_texture and m.roughness_texture and m.albedo_texture)
+	var rendered = DisplayServer.get_name()!="headless"
+	if rendered: assert(a.advanced)
+	g.player.position = Vector3(0,-18,4)
+	a.update(0)
+	assert(a.beam.visible and not g.village.sun.visible)
+	if rendered:
+		assert(env.ssao_enabled and env.volumetric_fog_enabled)
+		await RenderingServer.frame_post_draw
+	g.tool.reduced = true
+	a.update(0)
+	assert(not env.ssao_enabled and not env.volumetric_fog_enabled)
+	assert(env.fog_enabled and not a.dust.visible)
+	g.tool.reduced = false
+	g.player.position = g.SPAWN
+	a.update(0)
+	assert(g.village.sun.visible and g.village.sun.shadow_enabled)
+	assert(not env.volumetric_fog_enabled)
+	if rendered:
+		assert(env.ssao_enabled)
+		await RenderingServer.frame_post_draw
+	g.free()
+	for i in 6: await process_frame
+	print("FORWARD PASS")
+	quit()

@@ -25,10 +25,11 @@ void fragment(){
 		float stain = smoothstep(0.52,0.75,mottling.g+0.17*(specks-0.5));
 		float grime = buildup*stain*smoothstep(0.39,0.52,lip)*(1.0-0.75*wear);
 		body *= 0.40+0.84*mottling.g+0.23*(scratches-0.5);
-		body = mix(body,vec3(0.68,0.68,0.63),wear*0.53);
+		body = mix(body,vec3(0.41,0.42,0.39),wear*0.43);
 		body = mix(body,residue*0.58,grime);
-		METALLIC = 0.66-0.51*grime;
-		ROUGHNESS = clamp(0.45+0.22*mottling.g-0.26*wear+0.27*grime,0.21,0.97);
+		METALLIC = 0.48-0.39*grime;
+		SPECULAR = 0.25;
+		ROUGHNESS = clamp(0.69+0.16*mottling.g-0.14*wear+0.27*grime,0.21,0.97);
 		float glint = pow(max(0.0,dot(reflect(-VIEW,NORMAL),normalize(vec3(0.23,0.81,0.52)))),6.0);
 		EMISSION = body*(0.19+0.32*glint+0.13*wear)*(1.0-0.65*grime);
 	} else if (finish==1) {

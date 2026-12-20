@@ -3,6 +3,10 @@ render_mode cull_disabled;
 varying vec3 world;
 varying vec3 axis;
 uniform sampler2D geology : repeat_enable, filter_linear_mipmap;
+uniform sampler2D forest : source_color, repeat_enable, filter_linear_mipmap;
+uniform sampler2D forest_surface : repeat_enable, filter_linear_mipmap;
+uniform sampler2D cliff : source_color, repeat_enable, filter_linear_mipmap;
+uniform sampler2D cliff_surface : repeat_enable, filter_linear_mipmap;
 uniform float rain = 0.0;
 uniform vec3 aim;
 uniform float blast_radius = 0.0;
@@ -59,16 +63,50 @@ void fragment() {
 	float material = mix(dirt,stone,rock);
 	float damp = smoothstep(0.47,0.70,coarse.g+0.17*(chips.g-0.5));
 	float wet = mix(rain,0.12+0.46*damp,smoothstep(0.0,8.0,-world.y));
-	vec3 base = COLOR.rgb;
+	vec3 base = OUTPUT_IS_SRGB ? COLOR.rgb : pow(COLOR.rgb,vec3(2.2));
 	base *= clamp(1.0+(material-0.49)*1.61+grit*0.31-0.43*vein*rock,0.24,1.58);
 	base *= 1.0 + rock*(strata*0.085 + band*0.052);
 	float earth = noise2(world.xz*0.43+vec2(world.y*0.82))+0.55*(dirt-0.5);
-	vec3 meadow = mix(vec3(0.22,0.29,0.12),vec3(0.52,0.56,0.26),earth);
-	meadow *= 0.68+0.60*dirt+0.19*grit;
-	base = mix(base,meadow,grass);
-	base *= 1.0 - wet*0.19;
-	float relief = close * mix(0.022*dirt,0.044*stone-0.007*vein+0.002*strata,rock);
-	relief += close*(0.005*chips.g+0.00055*grit);
+	// Surface maps store tangent normal XY, occlusion and roughness.
+	vec2 floor_uv = world.xz*0.31;
+	float cover = smoothstep(-1.4,0.35,world.y);
+	vec3 detail = vec3(0.0);
+	float rough = 0.91;
+	float cavity = 1.0;
+	if (cover>0.0) {
+		vec4 soil = texture(forest_surface,floor_uv);
+		vec3 leaves = texture(forest,floor_uv).rgb;
+		vec3 moss = mix(vec3(0.74,0.65,0.48),vec3(0.57,1.15,0.54),smoothstep(0.12,0.7,earth));
+		// A worn footpath branches from the house to the trading posts.
+		float path = min(abs(world.x+0.32*sin(world.z*0.74)),abs(world.z+6.22));
+		float wear = 1.0-smoothstep(0.48,1.48,path+0.76*(earth-0.5));
+		vec3 mulch = leaves*moss*0.74;
+		vec3 track = vec3(0.22,0.141,0.081)*(0.48+0.94*dirt+0.46*grit);
+		base = mix(base,mix(mulch,track,0.81*wear),grass);
+		detail += vec3(soil.x-0.5,0.0,0.5-soil.y)*grass*1.35;
+		rough = mix(rough,soil.a,grass);
+		cavity = mix(cavity,soil.b,grass);
+	}
+	float rock_mix = 1.0-cover;
+	if (rock_mix>0.0) {
+		vec3 uv = world*0.35;
+		vec3 skin = texture(cliff,uv.zy).rgb*w.x+texture(cliff,uv.xz).rgb*w.y+texture(cliff,uv.xy).rgb*w.z;
+		vec4 a = texture(cliff_surface,uv.zy);
+		vec4 b = texture(cliff_surface,uv.xz);
+		vec4 c = texture(cliff_surface,uv.xy);
+		vec4 wall = a*w.x+b*w.y+c*w.z;
+		vec3 slope_x = vec3(0.0,0.5-a.y,a.x-0.5);
+		vec3 slope_y = vec3(b.x-0.5,0.0,0.5-b.y);
+		vec3 slope_z = vec3(c.x-0.5,0.5-c.y,0.0);
+		detail += (slope_x*w.x+slope_y*w.y+slope_z*w.z)*rock_mix*1.45;
+		base = mix(base,skin*(vec3(0.2)+base*5.4),rock_mix*(0.37+0.43*rock));
+		rough = mix(rough,wall.a,rock_mix);
+		cavity = mix(cavity,wall.b,rock_mix);
+	}
+	AO = clamp(cavity,0.18,1.0);
+	AO_LIGHT_AFFECT = 0.28;
+	base *= 1.0 - wet*0.3;
+	float relief = close * mix(0.012*dirt,0.019*stone-0.003*vein+0.001*strata,rock);
 	vec3 dx = dFdx(VERTEX);
 	vec3 dy = dFdy(VERTEX);
 	vec3 r1 = cross(dy,NORMAL);
@@ -76,6 +114,7 @@ void fragment() {
 	float determinant = dot(dx,r1);
 	vec3 slope = r1*dFdx(relief)+r2*dFdy(relief);
 	NORMAL = normalize(NORMAL-sign(determinant)*slope/max(abs(determinant),0.000001));
+	NORMAL = normalize(NORMAL+mat3(VIEW_MATRIX)*(detail-n*dot(detail,n)));
 	if (blast_radius > 0.0) {
 		float d = distance(world, aim);
 		float edge = 1.0 - smoothstep(0.025, 0.09, abs(d-blast_radius));
@@ -101,7 +140,7 @@ void fragment() {
 		float spill = 1.0-smoothstep(0.31,0.82,r);
 		float reach = 1.0/(1.0+dist*dist*0.072);
 		float diffuse = max(0.0,dot(NORMAL,VIEW));
-		float beam = (0.49*core+0.35*spill)*reach*lamp_power;
+		float beam = (0.48*core+0.29*spill)*reach*lamp_power;
 		EMISSION += (base*vec3(1.0,0.93,0.81)+vec3(0.012))*beam*(0.17+0.83*diffuse);
 		EMISSION += vec3(1.0,0.98,0.92)*pow(diffuse,32.0)*wet*beam*0.23;
 	}
@@ -115,5 +154,5 @@ void fragment() {
 		EMISSION += (base * 0.75 + vec3(0.055)) * hue * range_fade * (0.25+facing);
 	}
 	ALBEDO = base;
-	ROUGHNESS = clamp(0.92-0.18*rock-0.25*wet+0.12*vein,0.28,1.0);
+	ROUGHNESS = clamp(0.17+0.77*rough-0.26*wet+0.08*vein,0.28,1.0);
 }

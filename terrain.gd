@@ -19,6 +19,10 @@ const SIGNS = [-1,1]
 
 func _ready():
 	mat.shader = preload("res://ground.gdshader")
+	mat.set_shader_parameter("forest",preload("res://nature/forest_floor.res"))
+	mat.set_shader_parameter("forest_surface",preload("res://nature/forest_floor_surface.res"))
+	mat.set_shader_parameter("cliff",preload("res://nature/rock_face.res"))
+	mat.set_shader_parameter("cliff_surface",preload("res://nature/rock_face_surface.res"))
 	mat.set_shader_parameter("geology",preload("res://geology.res"))
 
 func solid(p: Vector3i) -> bool:

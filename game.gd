@@ -120,11 +120,24 @@ func box(parent, pos, size, tint, fixed=false):
 		body.add_child(shape)
 	return obj
 
+const WOOD = preload("res://nature/weathered_brown_planks.res")
+const SLATE = preload("res://nature/roof_slates_02.res")
+
 func yard():
 	var env = WorldEnvironment.new()
 	env.environment = Environment.new()
 	env.environment.background_mode = Environment.BG_SKY
+	env.environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.environment.tonemap_exposure = 0.86
+	env.environment.ssao_radius = 0.78
+	env.environment.ssao_intensity = 1.65
+	env.environment.ssao_power = 1.28
+	env.environment.volumetric_fog_length = 18.0
+	env.environment.volumetric_fog_albedo = Color("a5b3bc")
+	env.environment.volumetric_fog_anisotropy = 0.24
+	env.environment.volumetric_fog_sky_affect = 0.0
 	env.environment.sky = Sky.new()
+	env.environment.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
 	var sky = ShaderMaterial.new()
 	sky.shader = preload("res://village_sky.gdshader")
 	env.environment.sky.sky_material = sky
@@ -136,27 +149,29 @@ func yard():
 	sun.rotation_degrees = Vector3(-55,-32,0)
 	sun.shadow_enabled = true
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-	sun.directional_shadow_max_distance = 36.0
+	sun.directional_shadow_max_distance = 32.0
+	sun.directional_shadow_blend_splits = true
+	sun.shadow_bias = 0.035
+	sun.shadow_normal_bias = 0.95
+	sun.shadow_blur = 1.35
 	sun.light_energy = 0.56
 	add_child(sun)
 	for side in [-1,1]:
-		box(self,Vector3(side*13,0,0),Vector3(10,1,36),"80b451",true)
-		box(self,Vector3(0,0,side*13),Vector3(16,1,10),"80b451",true)
-		for j in range(-3,4):
-			for p in [Vector3(side*16,0,j*5),Vector3(j*5,0,side*16)]:
-				box(self,p+Vector3.UP,Vector3(0.6,3,0.6),"724635")
-				village.pine(self,p,j)
+		box(self,Vector3(side*13,0,0),Vector3(10,1,36),"80b451",true).material_override = terrain.mat
+		box(self,Vector3(0,0,side*13),Vector3(16,1,10),"80b451",true).material_override = terrain.mat
 	for j in range(-9,10):
-		box(self,Vector3(j,0.505,-7.64),Vector3(0.97,0.025,1.5),"d8b684" if j%2 else "cfaa78")
+		box(self,Vector3(j,0.505,-7.64),Vector3(0.97,0.025,1.5),"cfaa78").material_override = WOOD
 	for i in SHOPS.size():
 		var p = Vector3((i-2)*4,0.5,-10)
 		shops.append(p)
-		box(self,p+Vector3(0,1.4,-0.3),Vector3(3.6,2.8,2.0),"f6dfae",true)
-		box(self,p+Vector3(0,0.85,1.61),Vector3(3.2,0.2,0.38),"995435",true)
+		box(self,p+Vector3(0,1.4,-0.3),Vector3(3.6,2.8,2.0),"f6dfae",true).material_override = WOOD
+		box(self,p+Vector3(0,0.85,1.61),Vector3(3.2,0.2,0.38),"995435",true).material_override = WOOD
 		box(self,p+Vector3.UP*2.95,Vector3(3.95,0.45,3.7),COLORS[i])
 		for side in [-1,1]:
-			box(self,p+Vector3(side*1.65,1.35,1.32),Vector3(0.21,2.7,0.22),COLORS[i])
-			box(self,p+Vector3(0,3.45,side*0.93),Vector3(4.0,0.22,2.15),COLORS[i]).rotate_x(side*0.42)
+			box(self,p+Vector3(side*1.65,1.35,1.32),Vector3(0.21,2.7,0.22),COLORS[i]).material_override = WOOD
+			var roof = box(self,p+Vector3(0,3.45,side*0.93),Vector3(4.0,0.22,2.15),COLORS[i])
+			roof.material_override = SLATE
+			roof.rotate_x(side*0.42)
 			box(self,p+Vector3(side*1.29,1.93,1.48),Vector3(0.18,0.32,0.2),"ffcf69")
 		for j in range(-4,5):
 			box(self,p+Vector3(j*0.41,2.45,1.6),Vector3(0.41,0.25,1),COLORS[i] if j%2==0 else "fff2c4").rotate_x(0.21)
@@ -181,10 +196,10 @@ func yard():
 				box(self,stem+Vector3.UP*0.24,Vector3(0.28,0.28,0.28),"ffba36" if j%2 else "ed6471").rotate_y(j)
 		for z in range(-6,6,2):
 			box(self,Vector3(side*6.95,0.96,z+1),Vector3(0.12,0.14,2),"d49a55")
-	box(self,Vector3(0,2,11),Vector3(7,3,5),"ffd69d",true)
+	box(self,Vector3(0,2,11),Vector3(7,3,5),"ffd69d",true).material_override = WOOD
 	add_child(village)
 	village.build(env.environment,sun)
-	box(self,Vector3(0,1.7,8.47),Vector3(1.5,2.4,0.1),"704e43")
+	box(self,Vector3(0,1.7,8.47),Vector3(1.5,2.4,0.1),"704e43").material_override = WOOD
 
 func keeper(p,i):
 	var npc = preload("res://character.gd").new()

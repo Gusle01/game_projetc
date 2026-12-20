@@ -45,6 +45,6 @@ void fragment() {
 	ALBEDO = body;
 	ROUGHNESS = crystal ? 0.28 : (rough_ore ? 0.79-0.45*fleck : 0.38);
 	METALLIC = crystal ? 0.15 : (rough_ore ? 0.54*fleck : 0.57);
-	EMISSION = body * (crystal ? 0.52 : 0.26)
-		+ lustre * (0.27*stripe + 0.26*rim + 0.09*height);
+	EMISSION = body * (crystal ? 0.29 : 0.11)
+		+ lustre * (0.14*stripe + 0.16*rim + 0.035*height);
 }

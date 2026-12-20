@@ -14,9 +14,11 @@ var zone = -1
 var palette = Color("253454")
 var art = preload("res://cave_art.gd").new()
 var last_quiet = null
+var advanced = false
 
 func setup(owner):
 	game = owner
+	advanced = RenderingServer.get_current_rendering_method()=="forward_plus" and DisplayServer.get_name()!="headless"
 	process_mode = Node.PROCESS_MODE_PAUSABLE
 	game.camera.add_child(beam)
 	beam.position = Vector3(0,0.14,0.06)
@@ -99,6 +101,9 @@ func update(dt):
 	var quiet = game.tool.reduced
 	if last_quiet!=quiet:
 		last_quiet = quiet
+		if advanced:
+			game.village.env.ssao_enabled = not quiet
+			beam.light_volumetric_fog_energy = 0.65
 		for pool in game.expedition.abyss.pools:
 			pool.material_override.set_shader_parameter("quiet",quiet)
 	var target = Color(HAZE[zone])
@@ -113,6 +118,12 @@ func update(dt):
 	var haze = town.weather.surface_fog()
 	env.fog_enabled = blend>0.01 or haze>0.0001
 	env.fog_density = blend*(0.028+0.016*deep)+haze
+	if advanced:
+		var mist = not quiet and (blend>0.55 or haze>0.004)
+		if env.volumetric_fog_enabled!=mist: env.volumetric_fog_enabled = mist
+		if mist:
+			env.fog_density -= blend*(0.005+0.003*deep)
+			env.volumetric_fog_density = blend*0.009+haze*0.27
 	env.fog_light_color = Color("7086b1").lerp(Color("c5d9e4"),town.daylight) if haze>0 else palette.lerp(Color("313538"),0.52)
 	game.terrain.mat.set_shader_parameter("rain",town.weather.rain)
 	beam.visible = enabled and blend>0.01

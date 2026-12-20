@@ -4,7 +4,6 @@ const Parts = preload("res://character.gd")
 var town
 var game
 var age = 0.0
-var clouds = []
 var puffs = []
 var bugs = []
 var flags = []
@@ -56,16 +55,6 @@ func build(village):
 		banner.position = rope.position
 		banner.rotation.z = rope.rotation.z
 		flags.append(banner)
-	for i in 7:
-		var cloud = Node3D.new()
-		add_child(cloud)
-		var a = TAU*i/7
-		cloud.position = Vector3(22*sin(a),9.5+2*cos(i*4),-22*cos(a))
-		cloud.rotation.y = -a
-		for j in range(-2,3):
-			var part = Parts.ball(cloud,Vector3(j*1.33,0.2*cos(j*3),0),Vector3(3.8,3.6-abs(j)*1.12,3),"fff4da")
-			part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		clouds.append(cloud)
 	for j in 5:
 		var puff = Parts.ball(town.crowns[1],Vector3.ZERO,Vector3.ONE,"d1cbc2")
 		puff.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -99,7 +88,6 @@ func _process(dt):
 func animate():
 	string_lights.emission_energy_multiplier = 1.45*(1.0-town.daylight)+0.34*town.weather.rain
 	glow.emission_energy_multiplier = 1.8-1.68*town.daylight
-	for i in clouds.size(): clouds[i].position.x = 22*sin(TAU*i/7)+3.5*sin(age*0.042+i)
 	for i in flags.size(): flags[i].rotation.x = 0.14+0.22*sin(age*2.1-i*0.74)
 	for i in puffs.size():
 		var t = fposmod(age*0.23+i*0.2,1.0)
