@@ -26,3 +26,8 @@
 
 - EZ-Tree For Godot · `8d165091778eac55f3607cdcd0cbb94a26f627d159d2e3afbe5cab6cca6cf16e`
 - Rocks and Stones · `cafd2cd51645755be318e8546cec9ee8f9a8203e4dbc5defe3ff58e7215cf8f6`
+
+## v0.37 자갈 흙길과 외곽 지형
+
+- [Gravelly Sand](https://polyhaven.com/a/gravelly_sand) · Dario Barresi, Poly Haven · [CC0](https://polyhaven.com/license). 1K Diffuse, nor_gl, arm 원본의 체크섬을 확인하고 색상과 표면 지도 두 장으로 변환했다. 기존 Forest Floor와 같은 채널 배치를 사용한다.
+- 풀 포기, 외곽 구릉과 산맥, 중거리 침엽수는 meadow.gd와 highlands.gd에서 자체 생성한다. 산비탈에는 기존 Forest Floor와 Rock Face를 사용한다.

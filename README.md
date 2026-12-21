@@ -4,6 +4,16 @@ Steam 출시를 목표로 하는 1인칭 채굴 탐험 게임. 지하 500m까지
 
 ![광산 선택 화면](docs/screenshots/v029-mines.png)
 
+## v0.37 흙길과 숲
+
+![풀숲과 자갈길 너머의 상점과 산맥](docs/screenshots/v037-meadow-market.png)
+
+[마을 산책 영상 · 12초, 무음](docs/screenshots/v037-meadow.mp4) · [소나기가 내리는 길](docs/screenshots/v037-meadow-rain.png) · [외곽 숲](docs/screenshots/v037-meadow-ridge.png)
+
+- 흙길에서 울타리 쪽으로 갈수록 풀이 길어집니다. 지표를 채굴하면 구멍과 그 가장자리의 풀이 사라집니다.
+- 비가 오면 길에 난 바퀴 자국이 짙어집니다. 효과 줄이기를 켜면 풀과 나뭇가지가 멈춥니다.
+- 울타리 너머 구릉과 산맥은 배경입니다. 이동과 채굴 범위는 그대로입니다. 영상은 HUD와 장비를 숨기고 게임 카메라를 이동하며 촬영했습니다.
+
 ## v0.37 마을의 하늘과 빛
 
 [새벽부터 밤까지 날씨 변화 보기 · 14초, 무음](docs/screenshots/v037-weather.mp4)

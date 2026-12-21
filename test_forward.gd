@@ -11,7 +11,7 @@ func run():
 	var a = g.atmosphere
 	assert(ProjectSettings.get_setting("rendering/renderer/rendering_method")=="forward_plus")
 	assert(g.SLATE is ORMMaterial3D and g.WOOD.normal_enabled)
-	for key in ["forest","forest_surface","cliff","cliff_surface"]:
+	for key in ["forest","forest_surface","cliff","cliff_surface","gravel","gravel_surface"]:
 		var map = g.terrain.mat.get_shader_parameter(key)
 		assert(map is Texture2D and map.get_width()==1024 and map.get_image().has_mipmaps())
 	var woods = preload("res://woodland.gd")
@@ -25,6 +25,19 @@ func run():
 		assert(woods.OUTCROP.get_item_mesh(id).get_surface_count()==1)
 	for tex in [woods.BARK.albedo_texture,woods.BARK.normal_texture,woods.BARK.roughness_texture]:
 		assert(tex.get_image().has_mipmaps() and tex.resource_path.begins_with("res://nature/"))
+	var field = g.village.field
+	var patch = field.multimesh
+	var initial = patch.visible_instance_count
+	assert(initial>1000 and field.visible)
+	var target = Vector3(4,0,1)
+	var removed = g.terrain.excavate(target,0.6)
+	assert(not removed.is_empty() and patch.visible_instance_count<initial)
+	var after_cut = patch.visible_instance_count
+	g.terrain.rebuild()
+	assert(patch.visible_instance_count==after_cut)
+	for cell in removed: g.terrain.holes.erase(cell)
+	g.terrain.rebuild()
+	assert(patch.visible_instance_count==initial)
 	var tree = g.village.weather.foliage[0].mesh
 	assert(tree.surface_get_material(0)==woods.BARK and tree.surface_get_material(1) is ShaderMaterial)
 	assert(tree.surface_get_arrays(0)[Mesh.ARRAY_TANGENT].size()>0)
@@ -32,6 +45,7 @@ func run():
 	if rendered: assert(a.advanced)
 	g.player.position = Vector3(0,-18,4)
 	a.update(0)
+	assert(not field.visible and not g.village.surroundings.visible and g.camera.far==56.0)
 	assert(a.beam.visible and not g.village.sun.visible)
 	if rendered:
 		assert(env.ssao_enabled and env.volumetric_fog_enabled and a.beam.shadow_enabled)
@@ -43,6 +57,7 @@ func run():
 	g.tool.reduced = false
 	g.player.position = g.SPAWN
 	a.update(0)
+	assert(field.visible and g.village.surroundings.visible and g.camera.far==105.0)
 	assert(g.village.sun.visible and g.village.sun.shadow_enabled)
 	assert(not env.volumetric_fog_enabled)
 	if rendered:

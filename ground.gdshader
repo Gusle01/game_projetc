@@ -7,6 +7,8 @@ uniform sampler2D forest : source_color, repeat_enable, filter_linear_mipmap;
 uniform sampler2D forest_surface : repeat_enable, filter_linear_mipmap;
 uniform sampler2D cliff : source_color, repeat_enable, filter_linear_mipmap;
 uniform sampler2D cliff_surface : repeat_enable, filter_linear_mipmap;
+uniform sampler2D gravel : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D gravel_surface : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform float rain = 0.0;
 uniform float sky_light = 0.0;
 uniform vec3 aim;
@@ -80,11 +82,17 @@ void fragment() {
 		vec3 moss = mix(vec3(0.74,0.65,0.48),vec3(0.57,1.15,0.54),smoothstep(0.12,0.7,earth));
 		// A worn footpath branches from the house to the trading posts.
 		float path = min(abs(world.x+0.32*sin(world.z*0.74)),abs(world.z+6.22));
-		float wear = 1.0-smoothstep(0.48,1.48,path+0.76*(earth-0.5));
-		vec3 mulch = leaves*moss*0.74;
-		vec3 track = vec3(0.22,0.141,0.081)*(0.48+0.94*dirt+0.46*grit);
-		base = mix(base,mix(mulch,track,0.81*wear),grass);
-		detail += vec3(soil.x-0.5,0.0,0.5-soil.y)*grass*1.35;
+		float wear = 1.0-smoothstep(0.49,1.56,path+0.79*(earth-0.5)+0.23*grit);
+		vec2 uv = world.xz*0.405;
+		vec4 stones = texture(gravel_surface,uv);
+		vec3 track = texture(gravel,uv).rgb * vec3(0.76,0.69,0.56);
+		float rut = 1.0-smoothstep(0.02,0.23,abs(path-0.46+0.12*(earth-0.5)));
+		track *= (0.72+0.52*dirt)*(1.0-rut*(0.11+0.27*rain));
+		stones.a *= 1.0-0.42*rain*rut;
+		soil = mix(soil,stones,wear);
+		vec3 mulch = leaves*moss*(0.38+0.35*earth);
+		base = mix(base,mix(mulch,track,wear),grass);
+		detail += vec3(soil.x-0.5,0.0,0.5-soil.y)*grass*1.62;
 		rough = mix(rough,soil.a,grass);
 		cavity = mix(cavity,soil.b,grass);
 	}

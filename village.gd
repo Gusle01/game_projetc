@@ -4,6 +4,8 @@ const Batch = preload("res://village_batch.gd")
 
 var kit = preload("res://village_kit.gd").new()
 var weather = preload("res://weather.gd").new()
+var surroundings
+var field
 var game
 var sun
 var env
@@ -91,10 +93,10 @@ func build(environment, sunlight):
 		fill.light_color = Color("ffebc6")
 		fill_lights.append(fill)
 	meadow()
-	var woods = preload("res://woodland.gd").new()
-	add_child(woods)
-	woods.build(self)
-	kit.blossoms = woods.flowerbed()
+	surroundings = preload("res://woodland.gd").new()
+	add_child(surroundings)
+	surroundings.build(self)
+	kit.blossoms = surroundings.flowerbed()
 	var life = preload("res://village_life.gd").new()
 	add_child(life)
 	life.build(self)
@@ -217,28 +219,15 @@ func roof(i,p):
 func meadow():
 	var rng = RandomNumberGenerator.new()
 	rng.seed = 2367
-	var grass = MultiMesh.new()
-	grass.transform_format = MultiMesh.TRANSFORM_3D
-	grass.instance_count = 3700
-	var blade = QuadMesh.new()
-	blade.size = Vector2(0.032,0.26)
-	var mat = ShaderMaterial.new()
-	mat.shader = preload("res://grass.gdshader")
-	weather.grass = mat
-	blade.material = mat
-	grass.mesh = blade
-	for j in grass.instance_count:
-		var s = rng.randf_range(0.52,1.42)
-		var p = Vector3(rng.randf_range(7,13)*(-1 if j%2 else 1),0.5+s*0.15,rng.randf_range(-6.5,7))
-		grass.set_instance_transform(j,Transform3D(Basis(Vector3.UP,rng.randf()*TAU).scaled(Vector3.ONE*s),p))
-		if j%62==0 or j%62==1:
-			var stem = Node3D.new()
-			add_child(stem)
-			stem.position = Vector3(p.x,0.5,p.z)
-			weather.flowers.append(stem)
-			game.box(stem,Vector3.UP*0.15,Vector3(0.022,0.31,0.022),"408541")
-			Parts.ball(stem,Vector3.UP*0.31,Vector3(0.127,0.08,0.13),["fff1bc","ffd130","ff7366"][j%3])
-			Parts.ball(stem,Vector3.UP*0.35,Vector3.ONE*0.074,"ffbf47")
-	var patch = MultiMeshInstance3D.new()
-	patch.multimesh = grass
-	add_child(patch)
+	field = preload("res://meadow.gd").new()
+	add_child(field)
+	field.build(game.terrain,weather)
+	for j in 54:
+		var p = Vector3(rng.randf_range(7.1,11.1)*(-1 if j%2 else 1),0.5,rng.randf_range(-5.5,6))
+		var stem = Node3D.new()
+		add_child(stem)
+		stem.position = Vector3(p.x,0.5,p.z)
+		weather.flowers.append(stem)
+		game.box(stem,Vector3.UP*0.15,Vector3(0.022,0.31,0.022),"408541")
+		Parts.ball(stem,Vector3.UP*0.31,Vector3(0.127,0.08,0.13),["fff1bc","ffd130","ff7366"][j%3])
+		Parts.ball(stem,Vector3.UP*0.35,Vector3.ONE*0.074,"ffbf47")

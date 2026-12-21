@@ -6,6 +6,7 @@ var mist = 0.0
 var shower = CPUParticles3D.new()
 var grass
 var foliage = []
+var canopies = []
 var flowers = []
 var breeze = 0.0
 var cycle = 0
@@ -63,10 +64,11 @@ func tick(dt):
 	if not moving: return
 	breeze += dt*(1.0+rain*0.62)
 	grass.set_shader_parameter("wind_time",breeze)
+	for canopy in canopies: canopy.set_shader_parameter("wind_time",breeze)
 	for flower in flowers:
 		flower.rotation.z = 0.23*sin(breeze*2.35+flower.position.x+flower.position.z)*(1.0+rain)
 	for tree in foliage:
-		tree.rotation.z = 0.026*sin(breeze*1.73+tree.position.x*0.42+tree.position.z*0.35)*(1.0+rain)
+		tree.rotation.z = 0.009*sin(breeze*1.35-tree.position.x*0.97-tree.position.z*0.53)*(1.0+rain)
 
 func surface_fog():
 	if not outdoors(): return 0.0

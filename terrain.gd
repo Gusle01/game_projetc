@@ -1,5 +1,7 @@
 extends StaticBody3D
 
+signal surface_changed
+
 # Surface nets on a small integer grid. Store only excavated samples.
 const AXES = [Vector3i.RIGHT, Vector3i.UP, Vector3i.BACK]
 var holes := {}
@@ -19,6 +21,8 @@ const SIGNS = [-1,1]
 
 func _ready():
 	mat.shader = preload("res://ground.gdshader")
+	mat.set_shader_parameter("gravel",preload("res://nature/gravelly_sand.res"))
+	mat.set_shader_parameter("gravel_surface",preload("res://nature/gravelly_sand_surface.res"))
 	mat.set_shader_parameter("forest",preload("res://nature/forest_floor.res"))
 	mat.set_shader_parameter("forest_surface",preload("res://nature/forest_floor_surface.res"))
 	mat.set_shader_parameter("cliff",preload("res://nature/rock_face.res"))
@@ -65,6 +69,10 @@ func excavate(hit: Vector3, radius: float, fallen=null) -> Array[Vector3i]:
 		for y in range(p.y-2,p.y+3):
 			dirty[section(y)] = true
 	for index in dirty: rebuild_section(index)
+	for p in removed:
+		if p.y==0:
+			surface_changed.emit()
+			break
 	return removed
 
 func section(y):
@@ -83,6 +91,8 @@ func rebuild():
 	var dirty = sections.duplicate()
 	dirty.merge(boundaries)
 	for index in dirty: rebuild_section(index)
+
+	surface_changed.emit()
 
 # Only the six edges touching a newly empty sample can change. The four
 # surrounding cells share a vertex average even across section boundaries.

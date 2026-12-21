@@ -113,6 +113,12 @@ func update(dt):
 	palette = target if quiet or dt==0 else palette.lerp(target,1.0-exp(-dt*5))
 	var town = game.village
 	var env = town.env
+	var landscape = not game.lodge.inside and depth<15.0
+	var reach = 105.0 if landscape else 56.0
+	if game.camera.far!=reach or town.field.visible!=landscape:
+		town.surroundings.visible = landscape
+		town.field.visible = landscape
+		game.camera.far = reach
 	town.sun.light_energy = town.surface_sun*(1.0-blend)
 	town.sun.visible = not game.lodge.inside and town.sun.light_energy>0.0
 	var deep = smoothstep(18.0,390.0,depth)

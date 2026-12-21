@@ -35,6 +35,9 @@ func build(village):
 
 	ridge()
 	garden()
+	var horizon = preload("res://highlands.gd").new()
+	add_child(horizon)
+	horizon.build()
 
 # Keep the authored silhouettes outside the playable square. Place clusters
 # with a separate seed so the existing fern and tree layout stays stable.
@@ -135,6 +138,7 @@ func spruce(index):
 	st.commit(mesh)
 	var mat = ShaderMaterial.new()
 	mat.shader = preload("res://spruce.gdshader")
+	town.weather.canopies.append(mat)
 	mat.set_shader_parameter("detail_map",preload("res://geology.res"))
 	mesh.surface_set_material(1,mat)
 	return mesh

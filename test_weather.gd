@@ -30,6 +30,9 @@ func run():
 	w.tick(0.1)
 	town.update(0.87)
 	assert(sky.get_shader_parameter("drift")>before)
+	assert(w.canopies.size()==3)
+	for mat in w.canopies+[w.grass]:
+		assert(is_equal_approx(mat.get_shader_parameter("wind_time"),w.breeze))
 	g.tool.reduced = true
 	w.tick(0.1)
 	town.update(0.87)
