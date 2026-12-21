@@ -35,6 +35,8 @@ func attach(button,g,label,description,cost,id=-1,shortcut=false,blocked=""):
 	button.custom_minimum_size.y = 72
 	button.mouse_default_cursor_shape = Control.CURSOR_ARROW if button.disabled else Control.CURSOR_POINTING_HAND
 	button.tooltip_text = "  ".join([label,description,price,status])
+	if id in [1,2] and label==g.TOOLS[id]:
+		button.tooltip_text += "\n"+Loc.t("간격 %.2f초    반경 %.2fm    체력 −%d") % [g.DELAYS[id],g.RADII[id],g.COSTS[id]]
 	button.add_child(self)
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	if symbol>=0:

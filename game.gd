@@ -10,6 +10,7 @@ static var SHOPS:
 	get: return Loc.group("game.SHOPS", _SHOPS)
 
 const COLORS = ["e78735","347482","cc5255","7563aa","39445a"]
+const Rules = preload("res://mining_rules.gd")
 const Catalog = preload("res://catalog.gd")
 var LOOT:
 	get: return Catalog.NAMES
@@ -52,7 +53,7 @@ var cash = 0
 var stamina = 100.0
 var maximum = 100
 var bread = 0
-const _TOOLS = ["나무 삽","강철 삽","전동 드릴","태양 드릴"]
+const _TOOLS = ["나무 삽","강철 곡괭이","전동 드릴","태양 드릴"]
 static var TOOLS:
 	get: return Loc.group("game.TOOLS", _TOOLS)
 
@@ -555,7 +556,7 @@ func buy_steel():
 		steel = true
 		equip(1)
 		sound.play("sale")
-		message(Loc.t("강철 삽 장착 · 체력 소모가 3으로 줄었어요"))
+		message(Loc.t("강철 곡괭이 장착 · 체력 소모가 3으로 줄었어요"))
 		SaveData.write(self)
 
 func claim():
@@ -695,16 +696,23 @@ func dig(hit,normal=Vector3.UP,blast=false):
 	if terrain.protected_cells.has(Vector3i(hit.round())) and sites.indoors():
 		message(Loc.t("방 바닥은 튼튼해요   ·   입구로 나가 옆에서 더 내려가세요"))
 		return
+	var cell = Vector3i(hit.round())
+	var power = Rules.STONE if blast else Rules.equipped(self)
+	var required = Rules.required(terrain,cell)
+	if cell.y>=-terrain.LIMIT and terrain.solid(cell) and required>power:
+		if blast: blasting.status = Rules.advice(self,required)
+		else: strike.prompt = Rules.hint(self,cell)
+		return
 	var radius = blasting.RADIUS if blast else RADII[equipped]+0.15*progress.levels[2]+workshop.radius_bonus()
 	var burst = not blast and engraving.proc(engraving.BURST)
 	if burst: radius += 0.8
 	var fallen = []
-	var removed = terrain.excavate(hit,radius,fallen)
+	var removed = terrain.excavate(hit,radius,fallen,power)
 	if removed.is_empty():
 		message(Loc.t("500m 도달!  V 승강기 확인") if hit.y<=-terrain.LIMIT else Loc.t("채굴 구역 끝입니다"))
 		return
-	risk.chain(removed,fallen)
-	hollows.chain(removed,fallen)
+	risk.chain(removed,fallen,power)
+	hollows.chain(removed,fallen,power)
 	var ore = deposits.reveal(removed,not tool.reduced and not blast,Vector3.ZERO if blast else normal)
 	workshop.observe(0,removed)
 	blasting.collapse(fallen)
@@ -717,6 +725,10 @@ func dig(hit,normal=Vector3.UP,blast=false):
 		var resistance = [1.0,0.72,0.88][bed]
 		cooldown = dig_interval(-hit.y)*resistance*(2 if stamina<=0 else 1)
 		if risk.active==2 and not risk.gear.has(2): cooldown *= 1.6
+		if required==Rules.SOFT and equipped!=0:
+			# Powered tools clear incidental soil but clog when aimed into it.
+			var soft_delay = dig_interval(-hit.y)*DELAYS[0]/DELAYS[equipped]*1.55
+			cooldown = maxf(cooldown,soft_delay*resistance*(2 if stamina<=0 else 1))
 		engraving.spend_stamina()
 		engraving.after_dig(removed,ore,burst)
 		stroke_time = minf(cooldown,[0.36,0.28,0.22,0.17][equipped])
@@ -724,7 +736,8 @@ func dig(hit,normal=Vector3.UP,blast=false):
 		guide.strike(ore,cooldown)
 		master_strike(hit,normal)
 		var layer = mining.surface(hit.y) if bed==terrain.ROCK else (0 if bed==terrain.SAND else 3)
-		tool.resistance = mining.hardness(layer,ore>=0)
+		if required>=Rules.HARD: layer = 5 if required==Rules.HARD else 2
+		tool.resistance = mining.hardness(layer,ore>=0)+0.12*maxi(0,required-1)
 		sound.impact(equipped,hit.y,ore>=0,layer,guide.hit_tier)
 		var debris = terrain.strata(hit.y,normal.y)
 		tool.contact(debris)

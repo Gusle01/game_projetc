@@ -5,6 +5,7 @@ uniform sampler2D color_map : source_color, filter_linear_mipmap_anisotropic;
 uniform sampler2D relief : hint_normal, filter_linear_mipmap_anisotropic;
 uniform sampler2D arm : filter_linear_mipmap_anisotropic;
 uniform bool steel;
+uniform bool shaft = false;
 uniform float buildup = 0.0;
 uniform vec3 residue : source_color = vec3(0.32,0.19,0.12);
 varying vec3 local;
@@ -19,8 +20,13 @@ void fragment() {
 	float grain = dot(base,vec3(0.3,0.6,0.1));
 	float metal = smoothstep(0.13,0.23,local.y);
 	float edge = smoothstep(0.53,0.59,local.y+0.92*local.x*local.x+grain*0.045);
-	if (steel) {
-		vec3 brushed = vec3(0.55,0.68,0.75)*(0.24+grain*1.9);
+	if (shaft) {
+		edge = 0.0;
+		base = vec3(0.29,0.136,0.051)*(0.79+0.18*sin(UV.x*136.0+grain*3.4)+grain*0.38);
+	} else if (steel) {
+		edge = smoothstep(0.224,0.287,abs(local.x));
+		metal = 1.0;
+		vec3 brushed = vec3(0.55,0.68,0.75)*(0.18+grain*0.92);
 		base = mix(vec3(0.054,0.079,0.087)+base*0.28,brushed,metal);
 	} else {
 		base *= 1.09;
@@ -29,7 +35,7 @@ void fragment() {
 	vec3 worn = mix(base,vec3(0.34,0.37,0.39),edge*0.58);
 	ALBEDO = mix(worn,residue*0.52,dirt*0.86);
 	AO = packed_map.r;
-	METALLIC = (1.0-dirt)*max(edge*0.68,steel ? metal*0.72 : packed_map.b*0.59);
+	METALLIC = (1.0-dirt)*max(edge*0.68,steel ? metal*0.72 : (shaft ? 0.0 : packed_map.b*0.59));
 	ROUGHNESS = clamp(packed_map.g*0.83+0.13+dirt*0.3-edge*0.08-(steel ? metal*0.11 : 0.0),0.46,0.96);
 	NORMAL_MAP = texture(relief,UV).rgb;
 	NORMAL_MAP_DEPTH = steel ? 0.55 : 0.92;

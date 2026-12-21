@@ -4,6 +4,7 @@ signal surface_changed
 
 # Surface nets on a small integer grid. Store only excavated samples.
 const AXES = [Vector3i.RIGHT, Vector3i.UP, Vector3i.BACK]
+const Rules = preload("res://mining_rules.gd")
 const Assay = preload("res://assay.gd")
 const Catalog = preload("res://catalog.gd")
 var ores = {}
@@ -47,7 +48,7 @@ static func bed(y:int) -> int:
 		10,11: return GRAVEL
 	return ROCK
 
-func excavate(hit: Vector3, radius: float, fallen=null) -> Array[Vector3i]:
+func excavate(hit: Vector3, radius: float, fallen=null, power=Rules.EXTREME) -> Array[Vector3i]:
 	if boundaries.is_empty(): rebuild()
 	var center = Vector3i(hit.round())
 	var removed: Array[Vector3i] = []
@@ -58,13 +59,13 @@ func excavate(hit: Vector3, radius: float, fallen=null) -> Array[Vector3i]:
 				var p = center + Vector3i(x,y,z)
 				if abs(p.x)>6 or abs(p.z)>6 or p.y < -LIMIT or protected_cells.has(p) or not solid(p):
 					continue
-				if Vector3(p).distance_to(hit) <= radius:
+				if Vector3(p).distance_to(hit) <= radius and (power>=Rules.EXTREME or Rules.required(self,p)<=power):
 					holes[p] = true
 					removed.append(p)
 	# Expand upward before remeshing. All released ores retain their original IDs.
 	for i in removed.size():
 		var above = removed[i]+Vector3i.UP
-		while bed(above.y)!=ROCK and solid(above) and not protected_cells.has(above):
+		while bed(above.y)!=ROCK and solid(above) and not protected_cells.has(above) and Rules.required(self,above)<=power:
 			holes[above] = true
 			removed.append(above)
 			if fallen!=null: fallen.append(above)

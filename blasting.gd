@@ -84,6 +84,8 @@ func tick():
 		if point.y> -3.5 or game.player.position.y>=0: status = Loc.t("지하 4m 아래를 조준하세요")
 		elif abs(cell.x)>6 or abs(cell.z)>6 or cell.y< -game.terrain.LIMIT: status = Loc.t("채굴 구역 밖이에요")
 		elif game.sites.indoors() or game.terrain.protected_cells.has(cell): status = Loc.t("보호 구역이에요")
+		elif game.terrain.solid(cell) and game.Rules.required(game.terrain,cell)>game.Rules.STONE:
+			status = Loc.t("발파 불가 · 단단한 광맥은 도구로 채굴하세요")
 		elif game.cooldown>0 or game.release_to_dig or game.block_mouse: status = Loc.t("잠시 기다려 주세요")
 	ready_to_fire = status.is_empty()
 	game.terrain.mat.set_shader_parameter("aim",point)

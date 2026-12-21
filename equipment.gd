@@ -3,6 +3,7 @@ extends Node3D
 const Loc = preload("res://locales.gd")
 
 var blades = []
+var scoop: Node3D
 var grip = Node3D.new()
 var sleeve = Node3D.new()
 var cuff: Node3D
@@ -111,6 +112,9 @@ const WRIST = Vector3(0.069,-0.014,0.116)
 func contact(color):
 	dust_color = color if dirt==0.0 else dust_color.lerp(color,0.38)
 	dirt = minf(1.0,dirt+0.16)
+	if scoop:
+		for lump in scoop.get_children():
+			lump.material_override.albedo_color = dust_color.darkened(0.22)
 	apply_dust()
 
 func apply_dust():
@@ -125,6 +129,7 @@ func equip(index,level=0,attachment=0,quality=0):
 	module = attachment
 	lights.clear()
 	blades.clear()
+	scoop = null
 	rotor = null
 	bit = null
 	kind = index
@@ -132,7 +137,8 @@ func equip(index,level=0,attachment=0,quality=0):
 		grip.remove_child(child)
 		child.queue_free()
 	if not display_only: hands()
-	if index<2: shovel(index==1)
+	if index==0: shovel()
+	elif index==1: pickaxe()
 	else: drill(index==3)
 	apply_dust()
 	if grade>0:
@@ -164,25 +170,57 @@ func hands():
 	block(cuff,Vector3(-0.071,0.031,0),Vector3(0.018,0.047,0.064),"86745b")
 	block(cuff,Vector3(-0.081,0.031,0),Vector3(0.004,0.026,0.044),"392c23")
 
-func shovel(steel):
+func blade_material(steel):
+	var mat = ShaderMaterial.new()
+	mat.shader = preload("res://spade.gdshader")
+	mat.set_shader_parameter("color_map",preload("res://workshop/spade_diff.res"))
+	mat.set_shader_parameter("arm",preload("res://workshop/spade_arm.res"))
+	mat.set_shader_parameter("relief",preload("res://workshop/spade_nor_gl.res"))
+	mat.set_shader_parameter("steel",steel)
+	blades.append(mat)
+	return mat
+
+func shovel():
 	var tool = part(grip,Vector3.ZERO,SPADE,"ffffff")
 	tool.material_override = null
 	for i in SPADE.get_surface_count():
-		var mat = ShaderMaterial.new()
-		mat.shader = preload("res://spade.gdshader")
-		mat.set_shader_parameter("color_map",preload("res://workshop/spade_diff.res"))
-		mat.set_shader_parameter("arm",preload("res://workshop/spade_arm.res"))
-		mat.set_shader_parameter("relief",preload("res://workshop/spade_nor_gl.res"))
-		mat.set_shader_parameter("steel",steel)
-		tool.set_surface_override_material(i,mat)
-		blades.append(mat)
-	if steel:
-		for h in [0.102,0.193,0.247]:
-			collar(grip,h,0.015,0.035,"a7b6b6")
-		for side in [-1,1]:
-			var rail = block(grip,Vector3(0.117*side,0.426,0.032),Vector3(0.013,0.204,0.013),"687d84")
-			rail.rotation.x = 0.15
+		tool.set_surface_override_material(i,blade_material(false))
 	if rank>0: reinforce_blade()
+	if display_only: return
+	scoop = Node3D.new()
+	grip.add_child(scoop)
+	scoop.hide()
+	for j in 4:
+		var lump = part(scoop,Vector3((j%2-0.5)*0.10,0.4+0.078*(j/2),0.042),preload("res://mining_fx.gd").shard(0),"67442e")
+		lump.rotation = Vector3(0.42*j,1.9*j,0.46*j)
+		lump.scale = Vector3(1.15,1.22,0.74)
+
+func pickaxe():
+	var head = part(grip,Vector3.ZERO,preload("res://pick_head.gd").build(),"73828a")
+	head.name = "ForgedHead"
+	head.material_override = blade_material(true)
+	var handle = tube(grip,Vector3.UP*0.16,0.83,0.032,0.027,"925733")
+	handle.material_override = blade_material(false)
+	handle.material_override.set_shader_parameter("shaft",true)
+	for h in [-0.227,-0.19,0.126,0.42,0.56]:
+		collar(grip,h,0.017,0.036,"57718b")
+	tube(grip,Vector3.UP*0.36,0.1,0.039,0.034,"352c28").material_override = LEATHER
+	for i in 5: collar(grip,0.322+0.019*i,0.004,0.039,"493630")
+	if rank==0: return
+	for h in [0.18,0.26,0.438]: collar(grip,h,0.019,0.042,"ffc454")
+	if module==1: collar(grip,0.22,0.025,0.039,"61eac8")
+	if module==2: head.scale.x = 1.12
+	if rank>=2:
+		for side in [-1,1]:
+			block(grip,Vector3(0.049*side,0.502,0),Vector3(0.016,0.101,0.092),"bfd6df")
+	if rank>=3:
+		shine(collar(grip,0.288,0.015,0.038,hue()))
+	if rank>=4:
+		for side in [-1,1]:
+			block(grip,Vector3(0.092*side,0.495,0),Vector3(0.016,0.079,0.069),"644c91").rotation.z = -side*0.25
+	if rank==5:
+		block(grip,Vector3(0,0.506,0.051),Vector3(0.057,0.057,0.016),"ffc454").rotation.z = PI/4
+		shine(block(grip,Vector3(0,0.506,0.063),Vector3(0.032,0.032,0.01),hue())).rotation.z = PI/4
 
 func drill(solar):
 	var casing = "753852" if solar else "e58b2d"
@@ -390,7 +428,19 @@ func animate(dt, swing, speed):
 		grip.position += Vector3(0.018,0.055,0.071)*lift
 		grip.rotation = Vector3(-0.68-0.93*hit+0.18*lift+0.12*rebound,0.06+0.12*hit,0.27-0.25*hit)
 		# Scoop with the wooden handle, cut diagonally with the steel edge.
-		grip.rotation.z += 0.21*hit if steel else -0.18*lift
+		if steel:
+			grip.rotation.y += 0.54+0.75*hit
+			grip.rotation.x += 0.25-0.32*hit
+			grip.rotation.z += 0.21*hit
+		else:
+			var tip = smoothstep(0.53,0.76,t)
+			var toss = tip*(1.0-smoothstep(0.76,1.0,t))
+			grip.rotation.z -= 0.18*lift+0.54*toss*strength
+			grip.rotation.x += 0.23*lift
+			scoop.visible = not reduced and t>0.16 and t<0.79 and windup==0
+			if scoop.visible:
+				scoop.position = Vector3(-0.17*tip,-0.14*tip*tip,0.07*tip)
+				scoop.scale = Vector3.ONE*maxf(0.01,1.0-tip)
 		grip.position.x -= 0.046*lift if steel else 0.0
 	else:
 		var solar = kind==3

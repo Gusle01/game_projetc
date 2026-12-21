@@ -148,12 +148,12 @@ func tick(dt,falling):
 	game.travel.rescue()
 	return true
 
-func chain(removed,fallen):
+func chain(removed,fallen,power):
 	for cell in removed:
 		if seams.get(cell)!=3: continue
 		for other in seams:
 			if seams[other]==3 and absi(other.x-cell.x)<=(4 if gear.has(3) else 1):
-				removed.append_array(game.terrain.excavate(Vector3(other),0.55,fallen))
+				removed.append_array(game.terrain.excavate(Vector3(other),0.55,fallen,power))
 		return
 
 func prompt():

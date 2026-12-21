@@ -123,7 +123,7 @@ func first_steps():
 	var underground = game.player.position.y<0
 	if game.cash>=cost:
 		if underground: return return_tip()
-		return Loc.t("철물점에서 E   ·   강철 삽 %d원 또는 드릴 %d원") % [cost,game.social.price(1,game.PRICES.drill)]
+		return Loc.t("철물점에서 E   ·   강철 곡괭이 %d원 또는 드릴 %d원") % [cost,game.social.price(1,game.PRICES.drill)]
 	if not game.bag.is_empty() and game.total()==0:
 		if underground and game.bag.size()>=game.capacity: return return_tip()
 		return Loc.t("Tab에서 보관을 해제하면 판매할 수 있어요")
@@ -136,7 +136,7 @@ func first_steps():
 	if game.pickup_target!=null: return Loc.t("조준한 광물을 F로 주우세요") if game.pickup_in_reach else Loc.t("광물에 조금 더 가까이 가세요")
 	if not game.deposits.loose.is_empty() and game.nearest_item()!=null: return Loc.t("떨어진 광물을 조준하고 F로 주우세요")
 	if abs(game.player.position.x)>6 or abs(game.player.position.z)>6: return Loc.t("울타리 안 잔디 마당으로 가세요")
-	if sold or not game.bag.is_empty(): return Loc.t("발밑을 파서 강철 삽 구입비 %d원 더 모으세요") % (cost-game.cash-game.net_sale())
+	if sold or not game.bag.is_empty(): return Loc.t("발밑을 파서 강철 곡괭이 구입비 %d원 더 모으세요") % (cost-game.cash-game.net_sale())
 	return Loc.t("발밑을 보고 좌클릭으로 땅을 파세요")
 
 func goal():

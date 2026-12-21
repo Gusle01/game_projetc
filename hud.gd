@@ -280,7 +280,7 @@ func draw_lesson(goal):
 	var cost = game.guide.steel_price()
 	var funds = game.cash+game.net_sale()
 	var tint = Color("6ae4ba" if funds>=cost else "ffce69")
-	var label = Loc.t("강철 삽   ·   판매 후 %s / %s") % [money(funds),money(cost)]
+	var label = Loc.t("강철 곡괭이   ·   판매 후 %s / %s") % [money(funds),money(cost)]
 	fit_caption(382,122,270,label,tint,16)
 	draw_style_box(track,Rect2(666,111,232,8))
 	if funds>0:
@@ -341,7 +341,13 @@ func draw_reticle():
 			var ray = Vector2.RIGHT.rotated(PI/4+i*TAU/rays)
 			var start = center+ray*(18+12*(1-impact))
 			draw_line(start,start+ray*(9 if game.guide.hit_ore else 5),tint,2,true)
-	if not active: return
+	if not active:
+		var text = game.strike.prompt
+		if text!="" and game.building.selecting<0 and game.recall<=0 and not game.lodge.inside and interaction.is_empty():
+			var width = font.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,18).x+38
+			draw_style_box(panel,Rect2(640-width/2,398,width,38))
+			caption(659-width/2,424,text,"ffdd91",18)
+		return
 	draw_arc(center,10,0,TAU,32,ink,4,true)
 	draw_arc(center,10,0,TAU,32,gold,2,true)
 	var kind = game.deposits.loose[game.pickup_target].kind

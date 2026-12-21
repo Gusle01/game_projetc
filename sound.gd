@@ -172,6 +172,7 @@ func _ready():
 	clips.swing = air_cut()
 	clips.rain = rainfall()
 	clips.drip = water_drop()
+	clips.fracture = rock_split()
 	clips.mill = mill_motor()
 	clips.lamp_on = tone(650,0.095)
 	clips.lamp_off = tone(350,0.085)
@@ -202,11 +203,11 @@ func _ready():
 	for key in clips:
 		var player = AudioStreamPlayer.new()
 		player.stream = clips[key]
-		if key in Mining.SURFACES or key in AMBIENT or key in ["drip","swing","foot","boot","dig","blast","steel","solar","drill","ring"]:
+		if key in Mining.SURFACES or key in AMBIENT or key in ["fracture","drip","swing","foot","boot","dig","blast","steel","solar","drill","ring"]:
 			player.bus = cave_bus
 		base_db[key] = -22 if key is int or key in AMBIENT else -10
 		if key is String and key=="swing": base_db[key] = -18
-		if key in ["foot","boot","drip"]: base_db[key] = -24
+		if key in ["foot","boot","drip","fracture"]: base_db[key] = -24
 		player.volume_db = base_db[key]
 		add_child(player)
 		players[key] = player
@@ -321,6 +322,30 @@ func mill_motor():
 	sample.data = data
 	return sample
 
+func rock_split():
+	var clip = AudioStreamWAV.new()
+	clip.mix_rate = RATE
+	clip.format = AudioStreamWAV.FORMAT_16_BITS
+	var rng = RandomNumberGenerator.new()
+	rng.seed = 7771
+	var data = PackedByteArray()
+	var frames = int(RATE*0.58)
+	data.resize(frames*2)
+	var low = 0.0
+	for i in frames:
+		var t = float(i)/RATE
+		var noise = rng.randf_range(-1,1)
+		low = lerpf(low,noise,0.075)
+		var wave = low*exp(-5*t)
+		for onset in [0.0,0.035,0.12,0.173,0.32]:
+			var age = t-onset
+			if age>=0:
+				wave += (noise*0.3+sin(TAU*(158-350*age)*age)*0.47)*exp(-39*age)*(1-2*onset)
+		var fade = smoothstep(0,0.001,t)*(1-smoothstep(0.45,0.58,t))
+		data.encode_s16(i*2,clampi(int(19600*wave*fade),-30000,30000))
+	clip.data = data
+	return clip
+
 func water_drop():
 	# The short splash precedes the rising resonance of a trapped air bubble.
 	var wav = AudioStreamWAV.new()
@@ -384,6 +409,9 @@ func impact(tool_index,y,ore=false,layer_index=-1,tier=0):
 	var surface = Mining.SURFACES[layer_id]
 	var pitch = 0.87+0.13*Mining.hardness(layer_id,ore)
 	var layers = [body,surface]
+	if y< -5 and layer_id in [1,2,5,7] and not players.fracture.playing:
+		players.fracture.pitch_scale = lerpf(1.16,0.68,clampf(-y/500.0,0,1))
+		play("fracture")
 	if ore: layers.append("ring")
 	for key in layers:
 		players[key].pitch_scale = pitch*randf_range(0.96,1.04)

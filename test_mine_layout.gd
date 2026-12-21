@@ -54,6 +54,8 @@ func run():
 		for y in range(1,21): early.append(Vector3i(0,-y,4))
 		t.strike(early)
 		assert(t.spent.is_empty() and g.layout.capsule_hint(g.player).is_empty())
+		g.steel = true
+		g.equip(1)
 		g.dig(Vector3(0,-8,4))
 		g.dig(Vector3(6,plan.capsule.y,6))
 		assert(not g.relic and g.cash==0)

@@ -9,6 +9,9 @@ func run():
 	game.save_path = path
 	root.add_child(game)
 	for tick in 20: await physics_frame
+	game.steel = true
+	game.forge.ranks[1] = 2
+	game.equip(1)
 	var durations = []
 	var goal = game.expedition.FLOORS[1]-3
 	for step in 95:

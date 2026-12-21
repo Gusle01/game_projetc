@@ -237,6 +237,7 @@ func _draw():
 		words(660,54,Loc.t("외형 비교   /   실제 장비는 유지됩니다"),MINT,17)
 		words(330,103,Loc.t("드래그로 회전   ·   ← → 단계 비교   ·   Esc 돌아가기"),DIM,18)
 		rect(330,136,689,330,"102c39")
+		words(345,441,g.Rules.description(index),MINT,15)
 		words(330,556,[Loc.t("기본 장비"),Loc.t("황동으로 모서리를 보강합니다."),Loc.t("금속 보호판을 추가합니다."),Loc.t("장비 고유의 빛이 맥동합니다."),Loc.t("보랏빛으로 물들고 장식이 추가됩니다."),Loc.t("금빛 문장과 전용 채굴 효과가 나타납니다.")][sample],GOLD,17)
 		return
 	draw_string(font,Vector2(652,55),Loc.t("소지금   ")+g.hud.money(g.cash),HORIZONTAL_ALIGNMENT_RIGHT,191,17,GOLD)

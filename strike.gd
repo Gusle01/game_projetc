@@ -7,8 +7,10 @@ var point = Vector3.ZERO
 var normal = Vector3.UP
 var recoil = 0.0
 var force = 0.0
+var prompt = ""
 
 func cancel(g):
+	prompt = ""
 	duration = 0.0
 	g.tool.windup = 0.0
 	g.blasting.clear_cracks()
@@ -19,9 +21,14 @@ func cancel(g):
 
 func advance(g,dt,pressed):
 	if duration<=0:
-		if not pressed or g.cooldown>0: return
+		prompt = ""
+		if g.cooldown>0: return
 		var target = g.blasting.trace(4)
 		if not target: return
+		var cell = Vector3i((target.position-target.normal*0.35).round())
+		prompt = g.Rules.hint(g,cell)
+		if not pressed or (g.terrain.solid(cell) and g.Rules.required(g.terrain,cell)>g.Rules.equipped(g)): return
+		prompt = ""
 		point = target.position
 		normal = target.normal
 		elapsed = 0.0
@@ -31,7 +38,7 @@ func advance(g,dt,pressed):
 		elapsed += dt
 	var phase = minf(1.0,elapsed/duration)
 	g.tool.windup = phase
-	var hard = point.y< -5 and g.terrain.bed(roundi(point.y))==g.terrain.ROCK
+	var hard = g.Rules.required(g.terrain,Vector3i((point-normal*0.35).round()))>g.Rules.SOFT
 	if hard and phase>=0.48 and not g.tool.reduced:
 		g.blasting.cracks(point,normal,smoothstep(0.45,0.93,phase))
 	if phase<1.0: return

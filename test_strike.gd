@@ -48,6 +48,8 @@ func run():
 	var delay = g.sound.reverb.predelay_msec
 	g.sound.space(1.0,true)
 	assert(g.sound.reverb.predelay_msec>delay)
+	g.steel = true
+	g.equip(1)
 	for y in range(-4,-14,-1): g.terrain.excavate(Vector3(0,y,4),1.16)
 	g.player.position = Vector3(0,-13.2,4)
 	g.cooldown = 0
@@ -60,6 +62,7 @@ func run():
 	assert(s.duration==0 and not g.blasting.cracking)
 	g.menu.dismiss()
 	g.home()
+	g.equip(0)
 	assert(g.tool.dirt==0)
 	if DisplayServer.get_name()=="headless":
 		g.player.position = Vector3(3,0.51,3)

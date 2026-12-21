@@ -58,6 +58,8 @@ func run():
 	press(game,KEY_T)
 	assert(h.radar=="보물" and h.scan_left>0)
 	var cell = Vector3i(h.marker)
+	game.drill = true
+	game.equip(2)
 	game.dig(Vector3(cell))
 	assert(h.opened.size()==1 and h.buried.size()==11)
 	h.uncover([cell])

@@ -28,6 +28,8 @@ func run():
 	h.claim()
 	assert(g.cash==cash and cash>0)
 	var seam = p+Vector3i(0,1,-3)
+	g.steel = true
+	g.equip(1)
 	g.dig(Vector3(seam))
 	for x in [-1,0,1]: assert(g.deposits.loose.has(seam+Vector3i(x,0,0)))
 	var grade = g.deposits.loose[seam].grade

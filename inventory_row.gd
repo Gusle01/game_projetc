@@ -47,6 +47,7 @@ func setup(owner,header=false):
 		column(discard,96)
 		refresh_heading()
 		return
+	item.gui_input.connect(inspect_item)
 	hold = Button.new()
 	drop = Button.new()
 	for button in [hold,drop]:
@@ -77,6 +78,7 @@ func display(id):
 	queue_redraw()
 	if heading:
 		get_child(-1).visible = menu.shop==-1
+		refresh_heading()
 		return
 	for node in get_children(): node.visible = id>=0
 	if id<0:
@@ -94,6 +96,9 @@ func display(id):
 	if g.quality.bag.has(kind):
 		item.text = "✦ "+item.text
 		item.add_theme_color_override("font_color",Color(g.quality.COLORS[g.quality.bag[kind].back()]))
+	var inspectable = menu.shop==-1 and preload("res://assay.gd").FEED.has(kind)
+	item.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if inspectable else Control.CURSOR_ARROW
+	if inspectable: item.text += "  ⤢"
 	item.mouse_filter = Control.MOUSE_FILTER_STOP
 	selling.text = Loc.t("%d개") % (n-kept)
 	price.text = g.hud.money(g.quality.sell_amount(kind,n-kept)) if n>kept else Loc.t("전량 보관")
@@ -112,6 +117,10 @@ func display(id):
 	drop.tooltip_text = Loc.t("상자 보물, 봉인된 유물, 보관분은 내려놓을 수 없어요.") if drop.disabled else Loc.t("발밑에 하나 내려놓기 · F로 회수")
 	if not drop.disabled and g.quality.bag.has(kind): drop.tooltip_text += "   ·   "+g.quality.label(menu.drop_grade(kind))
 
+func inspect_item(event):
+	if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and event.pressed:
+		menu.examine(kind)
+
 func toggle_hold():
 	var g = menu.game
 	if g.held.has(kind): g.held.erase(kind)
@@ -123,7 +132,7 @@ func drop_one():
 	menu.discard_one(kind)
 
 func refresh_heading():
-	item.text = Loc.t("품목  ×  보유량")
+	item.text = Loc.t("품목 · 클릭해 관찰") if menu.shop==-1 else Loc.t("품목  ×  보유량")
 	selling.text = Loc.t("판매 수량")
 	price.text = Loc.t("기본 금액")
 	reserved.text = Loc.t("판매 제외")

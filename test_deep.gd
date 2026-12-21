@@ -22,6 +22,8 @@ func run():
 	for tick in 12: await physics_frame
 	var view = g.camera.rotation
 	g.deposits.ores[Vector3i(0,0,4)] = 34
+	g.drill = true
+	g.equip(2)
 	g.dig(Vector3(0,0,4))
 	assert(g.guide.hit_ore and g.guide.impact>0 and g.camera.rotation==view)
 	for tick in 15: await physics_frame

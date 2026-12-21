@@ -395,7 +395,27 @@ func refresh():
 		for label in [info,balance,close,action]:
 			label.text = game.keys.text(label.text)
 
+var field_sample
+
+func clear_sample():
+	if field_sample:
+		field_sample.get_parent().remove_child(field_sample)
+		field_sample.queue_free()
+		field_sample = null
+
+func examine(kind):
+	if shop!=-1 or not game.bag.has(kind) or not preload("res://assay.gd").FEED.has(kind): return
+	tip.clear()
+	clear_sample()
+	plan.hide()
+	field_sample = preload("res://field_sample.gd").new()
+	var layout = plan.get_parent()
+	layout.add_child(field_sample)
+	layout.move_child(field_sample,plan.get_index()+1)
+	field_sample.open(self,kind)
+
 func refresh_content():
+	clear_sample()
 	tip.clear()
 	clear_options()
 	var offer = action.get_node_or_null("Offer")
@@ -740,7 +760,7 @@ func shop_page():
 			choice(Loc.t("공용 능력 강화"),book.open.bind(4),nav).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			if not g.steel:
 				var offer = choice("",steel)
-				Offer.new().attach(offer,g,Loc.t("강철 삽"),tool_stats(1),g.guide.steel_price(),1,steel_shortcut())
+				Offer.new().attach(offer,g,Loc.t("강철 곡괭이"),tool_stats(1),g.guide.steel_price(),1,steel_shortcut())
 				if steel_shortcut(): offer.add_theme_stylebox_override("normal",style("197463"))
 			Offer.new().attach(choice("",g.blasting.buy.bind(batches)),g,Loc.t("폭약 %d개") % batches,Loc.t("X  범위 확인   ·   보유 %d개") % g.blasting.stock,g.blasting.bundle_cost(batches))
 			var supplies = HBoxContainer.new()
@@ -787,7 +807,7 @@ func shop_page():
 		4: g.travel.prep.shop(g.travel,self)
 
 func tool_stats(i):
-	return Loc.t("간격 %.2f초    반경 %.2fm    체력 −%d") % [game.DELAYS[i],game.RADII[i],game.COSTS[i]]
+	return game.Rules.description(i)
 
 func confirm():
 	if shop==ASSAY:
@@ -818,7 +838,7 @@ func confirm():
 	info.text = game.notice.text
 	if shop==0 and game.guide.learning():
 		var gap = game.guide.steel_price()-game.cash
-		info.text += "   ·   "+(Loc.t("강철 삽까지 %s") % game.hud.money(gap) if gap>0 else Loc.t("오른쪽 철물점에서 장비 구매 가능"))
+		info.text += "   ·   "+(Loc.t("강철 곡괭이까지 %s") % game.hud.money(gap) if gap>0 else Loc.t("오른쪽 철물점에서 장비 구매 가능"))
 
 func steel():
 	game.buy_steel()
@@ -869,6 +889,7 @@ func dismiss():
 	if paused_here:
 		get_tree().paused = false
 		paused_here = false
+	clear_sample()
 	game.block_mouse = game.keys.down(game.keys.DIG)
 	game.recall_latched = game.keys.down(KEY_R)
 	game.tool.visible = not game.lodge.inside

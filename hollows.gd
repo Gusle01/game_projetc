@@ -156,13 +156,13 @@ func claim():
 	game.message(game.keys.text(note))
 	game.SaveData.write(game)
 
-func chain(removed,fallen):
+func chain(removed,fallen,power):
 	for cell in removed:
 		if not seams.has(cell): continue
 		cracks[seams[cell]].hide()
 		for other in seams:
 			if seams[other]==seams[cell] and game.terrain.solid(other):
-				removed.append_array(game.terrain.excavate(Vector3(other),0.55,fallen))
+				removed.append_array(game.terrain.excavate(Vector3(other),0.55,fallen,power))
 		if not game.tool.reduced: game.trail.burst(Vector3(cell))
 		game.sound.play("vein")
 		return

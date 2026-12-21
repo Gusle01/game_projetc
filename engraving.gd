@@ -4,7 +4,7 @@ const Loc = preload("res://locales.gd")
 
 enum { LUCK, COPY, THRIFT, BURST, MAGNET, DRAIN }
 const EVERY = 8
-const _TITLES = ["새싹 삽","지맥 삽","폭풍 드릴","일식 드릴"]
+const _TITLES = ["새싹 삽","지맥 곡괭이","폭풍 드릴","일식 드릴"]
 static var TITLES:
 	get: return Loc.group("engraving.TITLES", _TITLES)
 

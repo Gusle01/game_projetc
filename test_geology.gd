@@ -27,6 +27,8 @@ func run():
 	var t = g.terrain
 	var texture = t.mat.get_shader_parameter("geology")
 	assert(texture.get_size()==Vector2(512,512) and texture.get_image().has_mipmaps())
+	g.steel = true
+	g.equip(1)
 	for y in range(0,-21,-1): g.dig(Vector3(0,y,4))
 	for x in range(-4,5):
 		for y in [-7,-8,-16]: g.dig(Vector3(x,y,3))

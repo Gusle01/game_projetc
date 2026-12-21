@@ -29,6 +29,7 @@ func run():
 		game.menu.dismiss()
 	assert(game.progress.delay(200)<before)
 	game.drill = true
+	game.forge.ranks[2] = 2
 	game.equip(2)
 	var steps = 0
 	var start = Time.get_ticks_usec()

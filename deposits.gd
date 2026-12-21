@@ -75,7 +75,7 @@ func generate(seed_value: int,starter=true):
 	for i in 6:
 		ores[Vector3i(i%2,-315-65*(i/2),-6)] = 41+i
 
-# Keep the first four guaranteed cells worth at least a steel spade.
+# Keep the first four guaranteed cells worth at least a steel pickaxe.
 # Move a nearby quartz up when possible, without consuming another RNG draw.
 func balance_starter():
 	var value = 0
