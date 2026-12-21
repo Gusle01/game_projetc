@@ -4,6 +4,20 @@ Steam 출시를 목표로 하는 1인칭 채굴 탐험 게임. 지하 500m까지
 
 ![광산 선택 화면](docs/screenshots/v029-mines.png)
 
+## v0.37 갱도 암벽과 낙수
+
+[천장 물방울과 바닥의 파문, 드릴 채굴 영상 · 약 10초, 소리 포함](docs/screenshots/v037-seepage.mp4)
+
+| 헤드랜턴에 비친 물결 | 광맥을 뚫을 때 튀는 파편 |
+| --- | --- |
+| ![물방울이 바닥에 닿은 직후](docs/screenshots/v037-ripple.png) | ![채굴 직후 떨어지는 광물과 암석](docs/screenshots/v037-break.png) |
+
+- 6m 아래 암벽과 천장은 지층에 따라 굴곡이 달라집니다. 채굴할 때 큰 돌조각은 실제 벽에 맞고 튀거나 바닥에 멈춥니다.
+- 8m 아래 갱도에서 헤드랜턴을 바닥 쪽으로 비춰 보세요. 천장이 낮고 바닥이 평평한 곳에서는 물방울이 떨어져 잠시 물결이 퍼지고 소리가 울립니다. 고온 구역과 실내에서는 낙수가 없습니다.
+- 설정에서 효과 줄이기를 켜면 낙수, 물결, 부유 먼지와 큰 파편이 생기지 않습니다. 바닥의 젖은 질감은 유지됩니다.
+
+영상은 깊이 18m의 테스트 갱도에서 광물 배치, 낙수 시점, 카메라 이동과 채굴 시점을 지정해 게임 엔진으로 녹화했습니다.
+
 ## v0.37 광석과 마을의 재질 개선
 
 | 광맥과 드릴 | 매입소의 양팔저울 |
@@ -871,6 +885,7 @@ godot --headless --script test_guide.gd --fixed-fps 60 --quit-after 100
 godot --headless --script test_home.gd --fixed-fps 60 --quit-after 150
 godot --headless --script test_interaction.gd --fixed-fps 60 --quit-after 150
 godot --headless --script test_pickup.gd --fixed-fps 60 --quit-after 1000
+godot --headless --script test_seepage.gd --fixed-fps 60 --quit-after 120
 godot --headless --script test_atmosphere.gd --fixed-fps 60 --quit-after 140
 godot --headless --script test_engraving.gd --fixed-fps 60 --quit-after 240
 godot --headless --script test_blasting.gd --fixed-fps 60 --quit-after 240

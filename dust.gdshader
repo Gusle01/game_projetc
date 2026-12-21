@@ -6,12 +6,12 @@ void vertex() {
 	vec3 center = (VIEW_MATRIX * MODEL_MATRIX[3]).xyz;
 	float size = length(MODEL_MATRIX[0].xyz);
 	float radius = length(center.xy)/max(0.01,-center.z);
-	float lit = 1.0-smoothstep(0.23,0.75,radius);
-	fade = smoothstep(0.65,1.85,-center.z) * (0.09+0.87*lit*lamp_power);
+	float lit = 1.0-smoothstep(0.14,0.64,radius);
+	fade = smoothstep(0.65,1.85,-center.z) * (0.032+1.3*lit*lamp_power)/(1.0+0.043*center.z*center.z);
 	POSITION = PROJECTION_MATRIX * vec4(center + VERTEX*size,1.0);
 }
 void fragment() {
 	float d = length(UV-vec2(0.5))*2.0;
-	ALBEDO = COLOR.rgb;
+	ALBEDO = COLOR.rgb*vec3(1.0,0.94,0.83);
 	ALPHA = COLOR.a * fade * (1.0-smoothstep(0.08,1.0,d))*0.72;
 }

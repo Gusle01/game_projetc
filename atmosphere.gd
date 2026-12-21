@@ -13,6 +13,7 @@ var blend = 0.0
 var zone = -1
 var palette = Color("253454")
 var art = preload("res://cave_art.gd").new()
+var seepage = preload("res://seepage.gd").new()
 var last_quiet = null
 var advanced = false
 
@@ -48,6 +49,7 @@ func setup(owner):
 	env.fog_sun_scatter = 0.0
 	art.build(game,self)
 	setup_dust()
+	seepage.setup(game,self)
 	update(0.0)
 
 func setup_dust():
@@ -106,7 +108,7 @@ func update(dt):
 		last_quiet = quiet
 		if advanced:
 			game.village.env.ssao_enabled = not quiet
-			beam.light_volumetric_fog_energy = 0.65
+			beam.light_volumetric_fog_energy = 1.15
 		for pool in game.expedition.abyss.pools:
 			pool.material_override.set_shader_parameter("quiet",quiet)
 	var target = Color(HAZE[zone])
@@ -160,8 +162,10 @@ func update(dt):
 	game.terrain.mat.set_shader_parameter("lamp_power",power)
 	dust.mesh.material.set_shader_parameter("lamp_power",power)
 	var floating = blend>0.7 and not quiet and not inside and DisplayServer.get_name()!="headless"
+	var water = depth>8 and not inside and zone not in [6,8]
+	game.terrain.mat.set_shader_parameter("groundwater",water)
+	seepage.update(dt,water and floating)
 	if floating:
-		if dt>0 and depth>8 and zone not in [6,8]: drip(dt)
 		var pos = game.camera.global_position-game.camera.global_basis.z*2.0
 		var jumped = dust.global_position.distance_squared_to(pos)>100
 		dust.global_position = pos
@@ -170,32 +174,3 @@ func update(dt):
 	dust.emitting = floating
 	art.show_room(room)
 	game.sound.space(blend,room>=0)
-
-# Only spawn a drop between an actual ceiling and floor in front of the camera.
-var drip_wait = 1.0
-var drip_index = 0
-
-func drip(dt):
-	drip_wait -= dt
-	if drip_wait>0: return
-	drip_index += 1
-	drip_wait = 1.4+0.37*(drip_index%5)
-	var eye = game.camera.global_position
-	var start = eye+game.player.basis*Vector3(sin(drip_index*2.3)*1.2,0,-2.6)
-	var space = get_world_3d().direct_space_state
-	var query = PhysicsRayQueryParameters3D.create(eye,start,1)
-	if space.intersect_ray(query): return
-	query.from = start
-	query.to = start+Vector3.UP*4.5
-	var roof = space.intersect_ray(query)
-	if not roof or roof.collider!=game.terrain: return
-	query.to = start+Vector3.DOWN*6
-	var floor_hit = space.intersect_ray(query)
-	if not floor_hit: return
-	var drop = game.box(self,roof.position,Vector3(0.024,0.078,0.024),"74d5f8")
-	drop.material_override.emission_enabled = true
-	drop.material_override.emission = Color("368aa2")
-	var motion = create_tween()
-	motion.tween_property(drop,"position",floor_hit.position,sqrt(2*(roof.position.y-floor_hit.position.y)/18.0)).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	motion.tween_property(drop,"scale",Vector3(4,0.08,4),0.09)
-	motion.tween_callback(drop.queue_free)

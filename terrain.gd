@@ -13,6 +13,7 @@ var holes := {}
 const LIMIT = 500
 const HEIGHT = 8
 var sections = {}
+var revision = 0
 # Edges are keyed by twice their midpoint, so each transition has one integer key.
 var boundaries = {}
 var sums = {}
@@ -74,6 +75,7 @@ func excavate(hit: Vector3, radius: float, fallen=null) -> Array[Vector3i]:
 		for y in range(p.y-2,p.y+3):
 			dirty[section(y)] = true
 	for index in dirty: rebuild_section(index)
+	if not removed.is_empty(): revision += 1
 	for p in removed:
 		if p.y==0:
 			surface_changed.emit()
@@ -84,6 +86,7 @@ func section(y):
 	return maxi(0,floori(-y / float(HEIGHT)))
 
 func rebuild():
+	revision += 1
 	boundaries.clear()
 	mineral_edges.clear()
 	mineral_sums.clear()
@@ -151,7 +154,16 @@ func update_points(key: Vector3i,quad,delta: int):
 		else:
 			gradients[cell] = gradients.get(cell,Vector3.ZERO)+direction
 			sums[cell] = sum
-			points[cell] = Vector3(sum.x,sum.y,sum.z)/sum.w
+			var point = Vector3(sum.x,sum.y,sum.z)/sum.w
+			# Offset shared corners, never individual triangles. Keep walkable
+			# floors, entrances and unstable sand/gravel beds undisturbed.
+			if point.y < -6.0 and bed(cell.y)==ROCK:
+				var normal = gradients[cell].normalized()
+				var face = 1.0-smoothstep(0.36,0.78,normal.y)
+				var ledge = sin(point.y*2.61+point.x*0.47-point.z*0.38)
+				var chip = float(hash(cell)&1023)/1023.0-0.5
+				point += normal*face*(0.074*ledge+0.165*chip)
+			points[cell] = point
 
 func rebuild_section(index):
 	var faces = boundaries.get(index,{}).values()

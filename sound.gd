@@ -171,6 +171,7 @@ func _ready():
 	AudioServer.add_bus_effect(slot,reverb)
 	clips.swing = air_cut()
 	clips.rain = rainfall()
+	clips.drip = water_drop()
 	clips.mill = mill_motor()
 	clips.lamp_on = tone(650,0.095)
 	clips.lamp_off = tone(350,0.085)
@@ -201,11 +202,11 @@ func _ready():
 	for key in clips:
 		var player = AudioStreamPlayer.new()
 		player.stream = clips[key]
-		if key in Mining.SURFACES or key in AMBIENT or key in ["swing","foot","boot","dig","blast","steel","solar","drill","ring"]:
+		if key in Mining.SURFACES or key in AMBIENT or key in ["drip","swing","foot","boot","dig","blast","steel","solar","drill","ring"]:
 			player.bus = cave_bus
 		base_db[key] = -22 if key is int or key in AMBIENT else -10
 		if key is String and key=="swing": base_db[key] = -18
-		if key in ["foot","boot"]: base_db[key] = -24
+		if key in ["foot","boot","drip"]: base_db[key] = -24
 		player.volume_db = base_db[key]
 		add_child(player)
 		players[key] = player
@@ -319,6 +320,27 @@ func mill_motor():
 		data.encode_s16(i*2,int(15200*(drive+rumble*0.92+tick*clank)))
 	sample.data = data
 	return sample
+
+func water_drop():
+	# The short splash precedes the rising resonance of a trapped air bubble.
+	var wav = AudioStreamWAV.new()
+	wav.format = AudioStreamWAV.FORMAT_16_BITS
+	wav.mix_rate = RATE
+	var data = PackedByteArray()
+	var count = int(0.23*RATE)
+	data.resize(count*2)
+	var rng = RandomNumberGenerator.new()
+	rng.seed = 181
+	for i in count:
+		var t = float(i)/RATE
+		var tap = rng.randf_range(-0.52,0.52)*exp(-175*t)
+		var u = maxf(0,t-0.009)
+		var bubble = sin(TAU*(575*u+2150*u*u))*exp(-41*u)
+		var ring = sin(TAU*1470*u)*exp(-72*u)
+		var fade = smoothstep(0,0.001,t)*(1-smoothstep(0.18,0.23,t))
+		data.encode_s16(i*2,int(18800*fade*(tap+0.76*bubble+0.29*ring)))
+	wav.data = data
+	return wav
 
 func rainfall():
 	var wav = AudioStreamWAV.new()

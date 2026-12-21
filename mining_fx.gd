@@ -110,6 +110,7 @@ var remaining = 0.0
 func _ready():
 	process_mode = Node.PROCESS_MODE_PAUSABLE
 	set_process(false)
+	set_physics_process(false)
 
 func reflect_at(origin,tint):
 	if not bounce:
@@ -123,10 +124,11 @@ func reflect_at(origin,tint):
 	set_process(true)
 	_process(0.0)
 
-# Larger chips use the excavated voxel grid. Reuse a bounded set even
+# Larger chips trace against the same rock faces as the player. Reuse a bounded set even
 # during continuous drilling. These never participate in pickup queries.
 var chips = []
 var cursor = 0
+var last_revision = -1
 
 func scatter(origin,normal,layer,tint):
 	for i in 4:
@@ -146,7 +148,10 @@ func scatter(origin,normal,layer,tint):
 		chip.node.show()
 		chip.velocity = (normal+Vector3(randf_range(-0.8,0.8),randf_range(-0.6,1.0),randf_range(-0.8,0.8))).normalized()*randf_range(1.5,3.4)
 		chip.spin = randf_range(-14,14)
+		chip.axis = Vector3(randf_range(-1,1),1,randf_range(-1,1)).normalized()
+		chip.resting = false
 		chip.life = 1.55
+	set_physics_process(true)
 	set_process(true)
 
 func _process(dt):
@@ -163,22 +168,37 @@ func _process(dt):
 			node.hide()
 			continue
 		active = true
-		var h = minf(dt,0.05)
-		chip.velocity.y -= 9.81*h
-		for axis in [0,2,1]:
-			var target = node.position
-			target[axis] += chip.velocity[axis]*h
-			var probe = target
-			probe[axis] += signf(chip.velocity[axis])*0.044
-			if get_parent().terrain.solid(Vector3i(probe.round())):
-				chip.velocity[axis] *= -0.32
-				chip.velocity *= 0.74
-				chip.spin *= 0.54
-			else:
-				node.position = target
-		node.rotate_x(chip.spin*h)
 		node.scale = Vector3.ONE*chip.size*smoothstep(0.0,0.38,chip.life)
 	set_process(active)
+	if not active: set_physics_process(false)
+
+func _physics_process(dt):
+	var terrain = get_parent().terrain
+	var moved = terrain.revision!=last_revision
+	last_revision = terrain.revision
+	var space = get_world_3d().direct_space_state
+	var ray = PhysicsRayQueryParameters3D.new()
+	ray.collision_mask = 1
+	for chip in chips:
+		if chip.life<=0 or (chip.resting and not moved): continue
+		chip.resting = false
+		var node = chip.node
+		var radius = 0.038*chip.size
+		chip.velocity.y -= 9.81*dt
+		var step = chip.velocity*dt
+		ray.from = node.global_position
+		ray.to = ray.from+step+step.normalized()*radius
+		var contact = space.intersect_ray(ray)
+		if contact:
+			var n = contact.normal
+			node.global_position = contact.position+n*(radius+0.001)
+			var tangent = chip.velocity.slide(n)
+			chip.velocity = tangent*0.63-n*chip.velocity.dot(n)*0.31
+			chip.spin *= 0.48
+			chip.resting = n.y>0.65 and chip.velocity.length_squared()<0.12
+		else:
+			node.global_position += step
+		node.rotate(chip.axis,chip.spin*dt)
 
 static var mist_mesh: QuadMesh
 

@@ -10,6 +10,8 @@ uniform sampler2D cliff : source_color, repeat_enable, filter_linear_mipmap;
 uniform sampler2D cliff_surface : repeat_enable, filter_linear_mipmap;
 uniform sampler2D gravel : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D gravel_surface : repeat_enable, filter_linear_mipmap_anisotropic;
+uniform bool groundwater = false;
+uniform vec4 splash = vec4(0.0);
 uniform float rain = 0.0;
 uniform float sky_light = 0.0;
 uniform vec3 aim;
@@ -140,7 +142,9 @@ void fragment() {
 	}
 	METALLIC = inclusion*0.29;
 	base *= 1.0 - wet*0.3;
-	float relief = close * mix(0.012*dirt,0.019*stone-0.003*vein+0.001*strata-0.003*crack+0.001*calcite,rock);
+	// Broken shelves catch the lamp along their lip, with a shadow below.
+	float ledge = smoothstep(0.26,0.77,coarse.r+chips.g*0.18-0.16*vein);
+	float relief = depth_mix*close*(0.015*ledge-0.006*vein)+close * mix(0.012*dirt,0.019*stone-0.003*vein+0.001*strata-0.003*crack+0.001*calcite,rock);
 	vec3 dx = dFdx(VERTEX);
 	vec3 dy = dFdy(VERTEX);
 	vec3 r1 = cross(dy,NORMAL);
@@ -166,9 +170,12 @@ void fragment() {
 		float angle = atan(uv.y,uv.x+0.00001);
 		float seam = 3.0*angle+noise2(aim.xy+uv*14.0)*1.6+noise2(uv*41.0)*0.52;
 		float split_line = abs(sin(seam));
-		float fork = abs(sin(seam+1.7*max(d-0.13,0.0)+0.24));
+		float fork = abs(sin(seam+max(d-0.13,0.0)*(3.3+2.7*noise2(uv*8.0))));
+		fork += 1.0-smoothstep(0.12,0.28,d);
 		float fissure = min(split_line,fork+0.036)*d;
-		float extent = fracture*(0.63+0.31*noise2(uv*4.0));
+		float extent = fracture*(0.65+0.39*noise2(uv*4.0));
+		float lip = smoothstep(0.006,0.023,fissure)*(1.0-smoothstep(0.023,0.061,fissure));
+		NORMAL = normalize(NORMAL+mat3(VIEW_MATRIX)*offset*lip*max(0.0,extent-d)*1.8);
 		float mask = (1.0-smoothstep(extent*0.6,extent,d))*smoothstep(0.1,0.7,dot(n,face_normal));
 		base *= 1.0+mask*(0.23*(1.0-smoothstep(0.034,0.06,fissure))-1.1*(1.0-smoothstep(0.014,0.042,fissure)));
 	}
@@ -201,6 +208,31 @@ void fragment() {
 		NORMAL = normalize(mix(NORMAL,mat3(VIEW_MATRIX)*n,pool*0.8));
 		float fresnel = pow(1.0-clamp(dot(VIEW,NORMAL),0.0,1.0),3.0);
 		EMISSION += vec3(0.135,0.17,0.21)*sky_light*pool*fresnel;
+	}
+	// Thin water films follow the floor. Limit the wet footprint to the
+	// impact height so adjacent shafts do not inherit the same ripple.
+	if (groundwater && world.y < -6.0 && n.y>0.72 && close>0.0) {
+		float floor_mask = smoothstep(0.72,0.96,n.y)*close;
+		float hollow = noise2(world.xz*1.14+vec2(world.y*0.47))+0.31*(coarse.g-0.5)+0.085*grit;
+		float water = smoothstep(0.51,0.62,hollow);
+		vec2 wave = vec2(0.0);
+		if (splash.w>0.0 && abs(world.y-splash.y)<0.17) {
+			vec2 offset = world.xz-splash.xz;
+			float radius = length(offset);
+			float age = 1.25-splash.w;
+			float crest = radius-age*0.59;
+			float motion = sin(crest*68.0)*smoothstep(-0.29,-0.09,crest)*(1.0-smoothstep(0.0,0.09,crest));
+			wave = offset/max(0.001,radius)*motion*0.38*splash.w;
+			water = max(water,smoothstep(0.0,0.42,splash.w)*(1.0-smoothstep(0.37,0.53,radius+0.06*grit)));
+		}
+		pool = floor_mask*water;
+		vec3 film = normalize(mat3(VIEW_MATRIX)*vec3(wave.x+0.018*grit,1.0,wave.y));
+		NORMAL = normalize(mix(NORMAL,film,0.95*pool));
+		float fresnel = pow(1.0-clamp(dot(NORMAL,VIEW),0.0,1.0),3.0);
+		vec3 reflected = reflect(-VIEW,NORMAL);
+		float glint = smoothstep(0.55,0.97,reflected.y+reflected.z*0.34);
+		EMISSION += pool*lamp_power*vec3(0.12,0.175,0.205)*(0.10+fresnel+0.38*glint)/(1.0+dist*dist*0.09);
+		base *= mix(vec3(1.0),vec3(0.51,0.64,0.68),pool);
 	}
 	ALBEDO = base*(1.0-0.2*pool);
 	ROUGHNESS = mix(clamp(0.17+0.77*rough-0.26*wet+0.08*vein,0.28,1.0),0.13,pool);
