@@ -232,6 +232,7 @@ func _ready():
 	workshop.game = self
 	add_child(terrain)
 	deposits.terrain = terrain
+	terrain.ores = deposits.ores
 	add_child(deposits)
 	add_child(expedition)
 	add_child(sites)

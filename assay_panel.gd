@@ -5,7 +5,7 @@ var kind = -1
 var step = 0
 var offer = {}
 var receipt = false
-var stats
+var lines = []
 var buttons = []
 
 func open(m):
@@ -29,37 +29,17 @@ func label(parent,text,size,color):
 	parent.add_child(l)
 	return l
 
+var specimen
+var gauge
+
 func preview(parent,g):
-	var view = SubViewportContainer.new()
-	view.custom_minimum_size = Vector2(212,196)
-	parent.add_child(view)
-	var vp = SubViewport.new()
-	vp.own_world_3d = true
-	vp.size = Vector2i(212,196)
-	vp.transparent_bg = true
-	vp.msaa_3d = Viewport.MSAA_4X
-	view.add_child(vp)
-	var camera = Camera3D.new()
-	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
-	camera.size = 0.89 if kind in [2,5,34,37] else 0.68
-	camera.position.z = 2
-	camera.environment = Environment.new()
-	camera.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	camera.environment.ambient_light_color = Color("bdd1e3")
-	camera.environment.ambient_light_energy = 0.46
-	vp.add_child(camera)
-	for side in [-1,1]:
-		var light = DirectionalLight3D.new()
-		light.rotation_degrees = Vector3(-38,side*52,0)
-		light.light_color = Color("ffddae" if side<0 else "95d3ff")
-		light.light_energy = 1.1 if side<0 else 0.62
-		vp.add_child(light)
-	var sample = g.deposits.loot_model(kind)
-	vp.add_child(sample)
-	if not g.tool.reduced:
-		sample.create_tween().set_loops().tween_property(sample,"rotation:y",TAU,14).as_relative()
-	else:
-		vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+	var box = VBoxContainer.new()
+	parent.add_child(box)
+	specimen = preload("res://specimen.gd").new()
+	box.add_child(specimen)
+	specimen.setup(g,kind)
+	var help = label(box,Loc.t("드래그 회전 · 휠 확대"),15,"a5c7cd")
+	help.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
 func draw(m):
 	var g = m.game
@@ -67,6 +47,7 @@ func draw(m):
 	m.close.text = Loc.t("매입소로")+"   [Esc]"
 	var kinds = g.assay.available(g)
 	offer = {}
+	specimen = null
 	buttons.clear()
 	var last = g.assay.last
 	if not last.is_empty():
@@ -97,12 +78,26 @@ func draw(m):
 	panel.add_child(report)
 	report.add_theme_constant_override("separation",24)
 	preview(report,g)
-	stats = VBoxContainer.new()
+	var stats = VBoxContainer.new()
 	stats.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	stats.alignment = BoxContainer.ALIGNMENT_CENTER
 	report.add_child(stats)
+	lines.clear()
 	for j in 5:
-		label(stats,"",21 if j<3 else 18,"7ee5c6" if j==1 else "e0edf0")
+		lines.append(label(stats,"",21 if j<3 else 18,"7ee5c6" if j==1 else "e0edf0"))
+	gauge = ProgressBar.new()
+	gauge.show_percentage = false
+	gauge.max_value = 1.0
+	gauge.step = 0.001
+	gauge.custom_minimum_size.y = 8
+	for key in ["fill","background"]:
+		var bar = StyleBoxFlat.new()
+		bar.set_corner_radius_all(4)
+		bar.bg_color = Color("65debb" if key=="fill" else "43535a")
+		gauge.add_theme_stylebox_override(key,bar)
+	stats.add_child(gauge)
+	stats.move_child(gauge,2)
+	lines.append(label(stats,"",17,"a7c5cb"))
 	var controls = HBoxContainer.new()
 	m.options.add_child(controls)
 	for j in g.assay.STEPS+1:
@@ -116,6 +111,7 @@ func draw(m):
 
 func select(m,index):
 	var g = m.game
+	var animate = not offer.is_empty()
 	step = index
 	offer = g.assay.quote(g,kind,step)
 	if offer.is_empty(): return
@@ -123,14 +119,19 @@ func select(m,index):
 		buttons[j].add_theme_stylebox_override("normal",m.style("94652b" if step==j else "245361"))
 	var raw = g.assay.quote(g,kind,0)
 	var diff = offer.net-raw.net
+	var discarded = offer.mass-offer.valuable-(offer.output-offer.recovered)
+	var wash = float(discarded)/maxi(1,offer.mass-offer.valuable)
+	specimen.set_finish(offer.purity,wash,animate)
+	gauge.value = offer.purity
+	lines[5].text = Loc.t("제거한 불순물 %d g   ·   유효 성분 손실 %d g") % [discarded,offer.valuable-offer.recovered]
 	var values = [
 		Loc.t("중량   %d g  →  %d g") % [offer.mass,offer.output],
 		Loc.t("순도   %.1f%%  →  %.1f%%") % [offer.raw*100,offer.purity*100],
 		Loc.t("유효 성분   %d g  →  %d g   ·   회수율 %.1f%%") % [offer.valuable,offer.recovered,offer.recovery*100],
 		Loc.t("감정가 %s   ·   선별비 %s   ·   구조비 %s") % [g.hud.money(offer.gross),g.hud.money(offer.fee),g.hud.money(offer.debt)],
 		Loc.t("원석 대비 순이익 차이   %s") % [("+" if diff>=0 else "−")+g.hud.money(absi(diff))]]
-	for j in values.size(): stats.get_child(j).text = values[j]
-	stats.get_child(4).add_theme_color_override("font_color",Color("ffac92" if diff<0 else "ffdc92"))
+	for j in values.size(): lines[j].text = values[j]
+	lines[4].add_theme_color_override("font_color",Color("ffac92" if diff<0 else "ffdc92"))
 	m.action.text = (Loc.t("원석 판매") if step==0 else Loc.t("선별 후 판매"))+"   ·   "+Loc.t("실수령 %s") % g.hud.money(offer.cash)
 
 func confirm(m):

@@ -20,6 +20,12 @@ func available(g):
 		if g.bag.count(kind)>g.reserved(kind): kinds.append(kind)
 	return kinds
 
+static func sample(world,kind,grade):
+	var seed_value = hash([world,kind,grade,0x360])
+	var grams = 520+posmod(seed_value,680)+grade*85
+	var fraction = FEED[kind]*(0.78+posmod(seed_value>>10,45)*0.01)+grade*0.067
+	return Vector2i(grams,roundi(grams*minf(0.92,fraction)))
+
 # Use the same highest-first order as the shop. No changes until settlement.
 func quote(g,kind,step):
 	if not FEED.has(kind) or step<0 or step>STEPS: return {}
@@ -31,11 +37,9 @@ func quote(g,kind,step):
 	var base = g.quality.sell_amount(kind,count)
 	for i in count:
 		var grade = grades[-1-i] if i<grades.size() else 0
-		var seed_value = hash([g.deposits.world_seed,kind,grade,0x360])
-		var grams = 520+posmod(seed_value,680)+grade*85
-		var fraction = FEED[kind]*(0.78+posmod(seed_value>>10,45)*0.01)+grade*0.067
-		mass += grams
-		valuable += roundi(grams*minf(0.92,fraction))
+		var portion = sample(g.deposits.world_seed,kind,grade)
+		mass += portion.x
+		valuable += portion.y
 	var t = float(step)/STEPS
 	var recovered = roundi(valuable*(1.0-0.018*t-0.145*t*t*t))
 	var waste = roundi((mass-valuable)*pow(1.0-0.89*t,2))

@@ -2,6 +2,9 @@ extends RefCounted
 
 # Korean source text → English, Japanese
 const TEXT = {
+	"드래그로 회전 · 휠로 확대 · 더블 클릭으로 초기화": ["Drag to rotate · Scroll to zoom · Double-click to reset", "ドラッグで回転 · ホイールで拡大 · ダブルクリックでリセット"],
+	"드래그 회전 · 휠 확대": ["Drag to rotate · Scroll to zoom", "ドラッグで回転 · ホイールで拡大"],
+	"제거한 불순물 %d g   ·   유효 성분 손실 %d g": ["Waste removed %d g   ·   Mineral lost %d g", "除去した不純物 %d g   ·   有効成分の損失 %d g"],
 	"광석 가공실": ["Ore mill", "鉱石加工室"],
 	"정밀 전자저울": ["Digital scale", "精密電子ばかり"],
 	"파쇄기": ["Crusher", "破砕機"],

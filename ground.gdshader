@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode cull_disabled;
 varying vec3 world;
 varying vec3 axis;
+varying vec4 seam_tint;
 uniform sampler2D geology : repeat_enable, filter_linear_mipmap;
 uniform sampler2D forest : source_color, repeat_enable, filter_linear_mipmap;
 uniform sampler2D forest_surface : repeat_enable, filter_linear_mipmap;
@@ -20,6 +21,7 @@ uniform int source_count = 0;
 uniform vec4 sources[3];
 
 void vertex() {
+	seam_tint = CUSTOM0;
 	axis = MODEL_NORMAL_MATRIX * NORMAL;
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
@@ -125,6 +127,18 @@ void fragment() {
 	wet = min(1.0,wet+0.58*seep);
 	base *= mix(vec3(1.0),vec3(1.15,0.92,0.76),depth_mix*smoothstep(0.1,0.83,sin(bedding*2.35)));
 	base = base*(1.0-0.54*crack)+vec3(0.21,0.185,0.14)*calcite;
+	// Vein colour comes only from solid ore bordering excavated cells.
+	float inclusion = 0.0;
+	if (world.y < -0.4 && seam_tint.a>0.025 && dot(seam_tint.rgb,vec3(1.0))>0.001) {
+		float vein_axis = dot(world,vec3(3.1,5.7,-3.3))+3.7*coarse.g+0.83*chips.g;
+		float strand = abs(sin(vein_axis))+0.21*abs(sin(vein_axis*3.7+chips.b));
+		float width = 0.105+0.28*seam_tint.a+0.36*grit;
+		inclusion = (1.0-smoothstep(width,width+0.12,strand))*smoothstep(0.19,0.65,seam_tint.a);
+		vec3 mineral = seam_tint.rgb/max(0.05,seam_tint.a);
+		base = mix(base,mineral*(0.24+0.68*chips.r+0.3*grit),inclusion*0.79);
+		rough = mix(rough,0.53,inclusion);
+	}
+	METALLIC = inclusion*0.29;
 	base *= 1.0 - wet*0.3;
 	float relief = close * mix(0.012*dirt,0.019*stone-0.003*vein+0.001*strata-0.003*crack+0.001*calcite,rock);
 	vec3 dx = dFdx(VERTEX);

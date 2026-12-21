@@ -3,6 +3,9 @@ shader_type spatial;
 // Broad facet reflections follow the viewer without animated flashes.
 uniform vec3 tint : source_color;
 uniform sampler2D geology : repeat_enable, filter_linear_mipmap;
+uniform float purity = -1.0;
+uniform float water = 0.0;
+uniform float cleaned = 0.0;
 uniform float grade = 0.0;
 uniform bool copper = false;
 uniform bool coin = false;
@@ -31,7 +34,8 @@ void fragment() {
 		vec4 grit = texture(geology, sample_at*6.3);
 		float seam = abs(sin(23.0*local.y+local.x*11.0-local.z*8.0+grain.r*5.0+grit.g));
 		float field = grain.g+0.3*(grit.r-0.5)+0.12*(grain.b-0.5)+0.24*(0.6-seam)+grade*0.034;
-		fleck = smoothstep(0.47,0.55,field);
+		float cutoff = purity<0.0 ? 0.51 : mix(0.59,0.29,purity);
+		fleck = smoothstep(cutoff-0.04,cutoff+0.04,field);
 		vec3 host = vec3(0.125,0.115,0.106)*(0.22+grain.r+0.54*grit.r);
 		if (copper) host = mix(host,vec3(0.04,0.26,0.19),smoothstep(0.37,0.50,field)*0.78);
 		body = mix(host,body*(0.44+1.28*grit.r),fleck)*(1.0-grain.a*0.44);
@@ -59,9 +63,31 @@ void fragment() {
 		float seal = 1.0-smoothstep(0.004,0.013,abs(stamp-0.082));
 		body *= 0.66+0.38*grain.g+0.19*grain.b+0.55*border-0.53*rim_line-0.46*seal;
 	}
+	float clay = 0.0;
+	if (purity>=0.0) {
+		vec4 grit = texture(geology,sample_at*8.7);
+		float pocket = grain.r*0.57+grain.g*0.24+grit.b*0.19+grain.a*0.19;
+		float threshold = 0.48+purity*0.15+cleaned*0.28+height*0.074;
+		clay = smoothstep(threshold-0.05,threshold+0.04,pocket)*(1.0-cleaned);
+		vec3 earth = mix(vec3(0.069,0.034,0.017),vec3(0.36,0.24,0.14),grit.g);
+		body = mix(body*(0.85+0.19*purity+0.16*cleaned),earth*(0.5+grain.r),clay);
+		lustre *= (1.0-clay)*(0.78+0.53*purity);
+		if (crystal) {
+			float inclusion = smoothstep(0.61,0.76,pocket)*(1.0-purity);
+			body = mix(body,vec3(0.062,0.051,0.038),inclusion);
+			body += tint*pow(facet,4.0)*0.22*purity;
+		}
+	}
 	ALBEDO = body;
 	ROUGHNESS = crystal ? 0.17+0.16*grain.g : (rough_ore ? 0.89-0.62*fleck : 0.38);
 	METALLIC = crystal ? 0.15 : (rough_ore ? 0.71*fleck : 0.57);
+	ROUGHNESS = mix(ROUGHNESS,0.97,clay);
+	METALLIC *= 1.0-clay;
+	if (water>0.0) {
+		float sheet = water*smoothstep(0.18,0.62,grain.r+0.23*sin(local.y*26.0+cleaned*16.0));
+		ROUGHNESS = mix(ROUGHNESS,0.1,sheet);
+		lustre += vec3(0.64,1.12,1.51)*sheet;
+	}
 	EMISSION = body * (crystal ? 0.19 : 0.075)
 		+ lustre * (0.14*stripe + 0.16*rim + 0.035*height);
 }

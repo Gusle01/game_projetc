@@ -2,6 +2,11 @@ extends RefCounted
 
 const Loc = preload("res://locales.gd")
 var selected = -1
+var washed_from = -1.0
+
+func process(g,lot,precise):
+	if g.refinery.process(g,lot,precise) and lot.stage==1:
+		washed_from = float(lot.metal)/lot.mass
 
 func cycle(m,kinds,delta):
 	selected = kinds[posmod(kinds.find(selected)+delta,kinds.size())]
@@ -60,8 +65,21 @@ func draw(w):
 	var card = PanelContainer.new()
 	card.add_theme_stylebox_override("panel",m.style("112e38"))
 	m.options.add_child(card)
+	var report = HBoxContainer.new()
+	card.add_child(report)
+	var specimen = preload("res://specimen.gd").new()
+	report.add_child(specimen)
+	specimen.setup(g,lot.kind,lot.stage)
+	if lot.stage==2 and washed_from>=0.0:
+		specimen.set_finish(washed_from,0.18)
+		specimen.set_finish(p.purity,0.98,true)
+		washed_from = -1.0
+	else:
+		specimen.set_finish(p.purity,[0.0,0.18,0.98,1.0][lot.stage])
 	var box = VBoxContainer.new()
-	card.add_child(box)
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	box.alignment = BoxContainer.ALIGNMENT_CENTER
+	report.add_child(box)
 	line(box,"%s   ·   %s     %d g     %.2f%%" % [g.LOOT[lot.kind],steps[lot.stage],lot.mass,100*p.purity],"ffdb93",24)
 	line(box,Loc.t("유효 성분 %d g   ·   회수율 %.1f%%   ·   누적 가공비 %s") % [lot.metal,100.0*lot.metal/lot.initial,cash.call(lot.spent)])
 	line(box,Loc.t("시세 %d%%   ·   평가액 %s   ·   미납 구조비 차감 %s") % [p.market,cash.call(p.gross),cash.call(p.debt)],"8de9c2")
@@ -74,7 +92,7 @@ func draw(w):
 		var q = r.price(g,next)
 		var label = [Loc.t("파쇄"),Loc.t("정밀 세척") if precise else Loc.t("일반 세척"),Loc.t("제련")][lot.stage]
 		var text = Loc.t("%s  −%s    →    %d g   ·   %.2f%%   ·   평가액 %s") % [label,cash.call(fee),next.mass,100*q.purity,cash.call(q.gross)]
-		w.button(text,r.process.bind(g,lot,precise),not home or r.installed<lot.stage+2 or g.cash<fee)
+		w.button(text,process.bind(g,lot,precise),not home or r.installed<lot.stage+2 or g.cash<fee)
 	if lot.stage>0:
 		line(m.options,Loc.t("정광·주괴 순도 할증   ·   90% 이상 / 99.5% 이상"),"afc5ca",16)
 		var gain = p.gross-lot.spent-g.social.sale(lot.base)

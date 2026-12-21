@@ -1,5 +1,6 @@
 extends Node3D
 
+const Assay = preload("res://assay.gd")
 const Quality = preload("res://ore_quality.gd")
 const DroppedItem = preload("res://dropped_item.gd")
 const Catalog = preload("res://catalog.gd")
@@ -147,6 +148,9 @@ func graded(kind,q):
 	var mat = obj.material_override.duplicate()
 	if mat is ShaderMaterial:
 		mat.set_shader_parameter("grade",float(q))
+		set_purity(mat,kind,q)
+		for child in obj.get_children():
+			if child.material_override==obj.material_override: child.material_override = mat
 		mat.set_shader_parameter("tint",Color(COLORS[kind]).lerp(tint,0.08+q*0.05))
 	else:
 		mat.emission_enabled = true
@@ -466,7 +470,7 @@ var crystals = {}
 
 func crystal(kind):
 	if crystals.has(kind): return crystals[kind]
-	var sides = 4 if kind==13 else (5 if kind==5 else 6)
+	var sides = 4 if kind==13 else 6
 	var width = 0.24 if kind in [4,13] else 0.155
 	var height = 0.23 if kind in [4,13] else 0.36
 	var surface = SurfaceTool.new()
@@ -476,11 +480,11 @@ func crystal(kind):
 	for row in 4:
 		var ring = []
 		for j in sides:
-			var angle = TAU*j/sides
-			var radius = width*[0.76,1.0,0.96,0.27][row]*(1+0.08*sin(kind+angle*2))
+			var angle = TAU*j/sides+0.06*sin(kind+j*4.7)
+			var radius = width*[0.79,1.0,0.97,0.31][row]*(1+0.10*sin(kind+angle*2))
 			var y = [-0.75,-0.51,0.28 if kind==13 else 0.52,0.92][row]
 			var point = Vector3.RIGHT.rotated(Vector3.UP,angle)*radius
-			point.y = height*(y+0.11*sin(angle+kind)*radius/width)
+			point.y = height*(y+0.11*sin(angle+kind)*radius/width+0.055*cos(kind*0.67+j*2.4))
 			point.x += width*y*0.19
 			ring.append(point)
 		for j in sides:
@@ -500,6 +504,11 @@ func crystal(kind):
 # shares these finishes, including when a dropped item is restored.
 var finishes = {}
 
+func set_purity(mat,kind,q):
+	if not Assay.FEED.has(kind): return
+	var portion = Assay.sample(world_seed,kind,q)
+	mat.set_shader_parameter("purity",float(portion.y)/portion.x)
+
 func loot_model(kind):
 	var obj = model(kind)
 	var gem = kind in [2,4,5,13,32,34,35,37,38,41,44,46]
@@ -513,6 +522,7 @@ func loot_model(kind):
 		finish.set_shader_parameter("coin",kind==1)
 		finish.set_shader_parameter("copper",kind==0)
 		finish.set_shader_parameter("geology",preload("res://geology.res"))
+		set_purity(finish,kind,0)
 		finishes[kind] = finish
 	obj.material_override = finishes[kind]
 	for child in obj.get_children():

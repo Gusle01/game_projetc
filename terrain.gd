@@ -4,6 +4,11 @@ signal surface_changed
 
 # Surface nets on a small integer grid. Store only excavated samples.
 const AXES = [Vector3i.RIGHT, Vector3i.UP, Vector3i.BACK]
+const Assay = preload("res://assay.gd")
+const Catalog = preload("res://catalog.gd")
+var ores = {}
+var mineral_edges = {}
+var mineral_sums = {}
 var holes := {}
 const LIMIT = 500
 const HEIGHT = 8
@@ -80,6 +85,8 @@ func section(y):
 
 func rebuild():
 	boundaries.clear()
+	mineral_edges.clear()
+	mineral_sums.clear()
 	sums.clear()
 	gradients.clear()
 	attributes.clear()
@@ -114,6 +121,10 @@ func update_edges(a: Vector3i):
 			var v: Vector3i = AXES[(i+2)%3]
 			var quad = [base,base-u,base-u-v,base-v]
 			if sign_dir<0: quad.reverse()
+			# Only an exposed underground crossing can colour the wall.
+			var kind = ores.get(b,-1)
+			if b.y<0 and Assay.FEED.has(kind):
+				mineral_edges[key] = Color(Catalog.COLORS[kind])
 			boundaries[index][key] = quad
 			update_points(key,quad,1)
 
@@ -123,6 +134,13 @@ func update_points(key: Vector3i,quad,delta: int):
 	# carries its sign, even when an old crossing is being removed.
 	var direction = Vector3(quad[2]-quad[0]).cross(Vector3(quad[1]-quad[0]))*delta
 	var contribution = Vector4(mid.x,mid.y,mid.z,1)*delta
+	var ore = mineral_edges.get(key)
+	if ore!=null:
+		if delta<0: mineral_edges.erase(key)
+		for corner in quad:
+			var total = mineral_sums.get(corner,Color(0,0,0,0))+ore*delta
+			if total.a<0.5: mineral_sums.erase(corner)
+			else: mineral_sums[corner] = total
 	for cell in quad:
 		attributes.erase(cell)
 		var sum: Vector4 = sums.get(cell,Vector4.ZERO)+contribution
@@ -154,10 +172,12 @@ func rebuild_section(index):
 	var vertices = PackedVector3Array()
 	var normals = PackedVector3Array()
 	var colors = PackedColorArray()
+	var seams = PackedInt32Array()
 	var count = faces.size()*6
 	vertices.resize(count)
 	normals.resize(count)
 	colors.resize(count)
+	if not mineral_sums.is_empty(): seams.resize(count)
 	var idx = 0
 	# Adjacent triangles and sections share the same material and shading.
 	# A dig invalidates only those corners touched by a changed edge.
@@ -172,11 +192,16 @@ func rebuild_section(index):
 					# Opposite crossings at a saddle cancel each other out.
 					var a: Vector3 = points[face[0]]
 					normal = (points[face[2]]-a).cross(points[face[1]]-a).normalized()
-				vertex = [point,normal,strata(point.y,normal.y)]
+				var tint = mineral_sums.get(key,Color(0,0,0,0))
+				if tint.a>0:
+					var strength = minf(1.0,tint.a*0.68)
+					tint = (tint/tint.a).srgb_to_linear()*strength
+				vertex = [point,normal,strata(point.y,normal.y),tint.to_abgr32()]
 				if gradients[key]!=Vector3.ZERO: attributes[key] = vertex
 			vertices[idx] = vertex[0]
 			normals[idx] = vertex[1]
 			colors[idx] = vertex[2]
+			if not seams.is_empty(): seams[idx] = vertex[3]
 			idx += 1
 	var arrays = []
 	arrays.resize(Mesh.ARRAY_MAX)
@@ -184,6 +209,8 @@ func rebuild_section(index):
 	arrays[Mesh.ARRAY_NORMAL] = normals
 	arrays[Mesh.ARRAY_COLOR] = colors
 	var mesh = ArrayMesh.new()
+	if not seams.is_empty():
+		arrays[Mesh.ARRAY_CUSTOM0] = seams.to_byte_array()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
 	surface.mesh = mesh
 	var shape = ConcavePolygonShape3D.new()
