@@ -2,6 +2,7 @@ extends RefCounted
 
 # Korean source text → English, Japanese
 const TEXT = {
+	"건너뛰기": ["Skip", "スキップ"],
 	"드래그로 회전 · 휠로 확대 · 더블 클릭으로 초기화": ["Drag to rotate · Scroll to zoom · Double-click to reset", "ドラッグで回転 · ホイールで拡大 · ダブルクリックでリセット"],
 	"드래그 회전 · 휠 확대": ["Drag to rotate · Scroll to zoom", "ドラッグで回転 · ホイールで拡大"],
 	"제거한 불순물 %d g   ·   유효 성분 손실 %d g": ["Waste removed %d g   ·   Mineral lost %d g", "除去した不純物 %d g   ·   有効成分の損失 %d g"],

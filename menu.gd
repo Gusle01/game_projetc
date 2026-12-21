@@ -435,8 +435,9 @@ func refresh_content():
 	title.add_theme_color_override("font_color",Color("fff5d6"))
 	title.add_theme_font_size_override("font_size",44 if shop==-3 else 32)
 	title_scene.visible = shop==-3
-	center.visible = shop!=-3
-	shade.visible = shop!=-3
+	var mill = game.refinery.art.showpiece
+	center.visible = shop!=-3 and (not mill or mill.stage<0)
+	shade.visible = center.visible
 	if shop==-3:
 		title_scene.present(game)
 		for i in mine_buttons.size():

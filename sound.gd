@@ -171,6 +171,7 @@ func _ready():
 	AudioServer.add_bus_effect(slot,reverb)
 	clips.swing = air_cut()
 	clips.rain = rainfall()
+	clips.mill = mill_motor()
 	clips.lamp_on = tone(650,0.095)
 	clips.lamp_off = tone(350,0.085)
 	clips.foot = tone(115,0.115,true)
@@ -297,6 +298,28 @@ func call_sample(kind):
 	return wav
 
 var next_call = 2.0
+# Integer frequencies and a one-second loop keep the drive train in phase.
+func mill_motor():
+	var sample = AudioStreamWAV.new()
+	sample.format = AudioStreamWAV.FORMAT_16_BITS
+	sample.mix_rate = RATE
+	sample.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	sample.loop_end = RATE
+	var data = PackedByteArray()
+	data.resize(2*RATE)
+	var rng = RandomNumberGenerator.new()
+	rng.seed = 1173
+	var rumble = 0.0
+	for i in RATE:
+		var t = float(i)/RATE
+		rumble = lerpf(rumble,rng.randf_range(-1,1),0.09)
+		var drive = 0.22*sin(TAU*59*t)+0.08*sin(TAU*177*t)
+		var tick = exp(-17*fposmod(t*11.0,1.0))
+		var clank = 0.64*sin(TAU*438*t)+0.21*rng.randf_range(-1,1)
+		data.encode_s16(i*2,int(15200*(drive+rumble*0.92+tick*clank)))
+	sample.data = data
+	return sample
+
 func rainfall():
 	var wav = AudioStreamWAV.new()
 	wav.format = AudioStreamWAV.FORMAT_16_BITS

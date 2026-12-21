@@ -5,8 +5,9 @@ var selected = -1
 var washed_from = -1.0
 
 func process(g,lot,precise):
-	if g.refinery.process(g,lot,precise) and lot.stage==1:
-		washed_from = float(lot.metal)/lot.mass
+	if g.refinery.process(g,lot,precise):
+		if lot.stage==1: washed_from = float(lot.metal)/lot.mass
+		g.refinery.art.showpiece.play(lot,precise)
 
 func cycle(m,kinds,delta):
 	selected = kinds[posmod(kinds.find(selected)+delta,kinds.size())]

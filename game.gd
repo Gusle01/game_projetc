@@ -352,6 +352,12 @@ func _input(event):
 	if event is InputEventMouseButton and event.pressed: raw = -event.button_index
 	var code = keys.action(raw)
 	if menu.visible:
+		var showpiece = refinery.art.showpiece
+		if showpiece and showpiece.stage>=0:
+			if raw in [KEY_ESCAPE,KEY_SPACE,KEY_ENTER]:
+				showpiece.finish()
+				get_viewport().set_input_as_handled()
+			return
 		if menu.shop==menu.FACILITY and get_viewport().gui_get_focus_owner() is LineEdit and raw!=KEY_ESCAPE: return
 		if menu.shop==menu.KEYS:
 			if keys.waiting and raw!=0 and (not keys.conflict or raw>0):
