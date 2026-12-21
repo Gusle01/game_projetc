@@ -19,6 +19,13 @@ func run():
 		assert(rig.get_bone_parent(actor.LEFT_ELBOW)==actor.LEFT)
 		assert(mesh.get_surface_count()==6 and mesh.surface_get_array_len(0)>4000)
 		assert(mesh.surface_get_material(0).albedo_texture.get_width()==1024)
+		var skin = actor.model.get_surface_override_material(0)
+		assert(skin!=mesh.surface_get_material(0))
+		assert(skin.albedo_texture==mesh.surface_get_material(0).albedo_texture)
+		var apron = rig.get_node_or_null("WorkApron")
+		assert((apron!=null)==(actor.MODELS.find(mesh) in [0,2,3]))
+		if apron:
+			assert(apron.bone_name=="Chest" and apron.get_child(0).mesh.get_surface_count()==1)
 		var bones = mesh.surface_get_arrays(0)[Mesh.ARRAY_BONES]
 		var weights = mesh.surface_get_arrays(0)[Mesh.ARRAY_WEIGHTS]
 		var active = {}
@@ -47,6 +54,18 @@ func run():
 	assert(kit.glass_material.emission!=day_glass)
 	for node in g.village.get_node("MinersLodge").find_children("*","MeshInstance3D",true,false):
 		assert(node.mesh!=null)
+	var displays = 0
+	for shop in g.village.get_children():
+		if shop.get_script()!=preload("res://storefront.gd"): continue
+		displays += 1
+		var groups = shop.find_children("Stock*","MultiMeshInstance3D",false,false)
+		assert(groups.size()>0 and groups.size()<=5)
+		var items = 0
+		for group in groups:
+			assert(group.multimesh.use_colors and group.multimesh.mesh!=null)
+			items += group.multimesh.instance_count
+		assert(items>=20)
+	assert(displays==g.shops.size())
 	for i in g.shops.size():
 		var top = g.village.crowns[i]
 		var tiles = []

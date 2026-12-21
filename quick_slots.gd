@@ -17,7 +17,7 @@ func _ready():
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	position = Vector2(22,632)
 	size = Vector2(282,62)
-	frame.set_corner_radius_all(11)
+	frame.set_corner_radius_all(7)
 	frame.set_border_width_all(2)
 	key.set_corner_radius_all(4)
 	for i in 4:
@@ -56,7 +56,7 @@ func _draw():
 		var x = i*57
 		var active = i==selected
 		var available = owned[i] if i<4 else bread>0 and hungry
-		frame.bg_color = Color("144d4cf5" if active else "0b2430ef")
+		frame.bg_color = Color("144d4cf5" if active else "141f22ef")
 		frame.border_color = GOLD if active else Color("64949d" if available else "38545f")
 		draw_style_box(frame,Rect2(x,0,53,62))
 		key.bg_color = GOLD if active else Color("365865" if available else "253f4a")

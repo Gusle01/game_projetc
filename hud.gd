@@ -30,13 +30,13 @@ func _ready():
 	keycap.bg_color = Color("ffce69")
 	keycap.set_corner_radius_all(6)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	panel.bg_color = Color("0c2632f2")
-	panel.shadow_color = Color("101c2544")
+	panel.bg_color = Color("141f22f2")
+	panel.shadow_color = Color("090c0e85")
 	panel.shadow_size = 3
 	panel.shadow_offset = Vector2(0,3)
-	panel.set_corner_radius_all(16)
+	panel.set_corner_radius_all(9)
 	panel.set_border_width_all(1)
-	panel.border_color = Color("97d3d261")
+	panel.border_color = Color("c3a16b99")
 
 func caption(x,y,value,color="ffffff",px=19):
 	draw_string(font,Vector2(x,y),value,HORIZONTAL_ALIGNMENT_LEFT,-1,px,Color(color))

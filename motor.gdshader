@@ -24,7 +24,11 @@ void fragment() {
 	if (band<0.020) {
 		enamel = mix(enamel,mix(vec3(0.025),vec3(0.88,0.52,0.095),hashmark),0.91-0.7*wear);
 	}
-	ALBEDO = enamel;
+	// Grease collects at the casing joints and in the grooves of the grip.
+	float joint = 1.0-smoothstep(0.001,0.004,abs(abs(local.y)-0.081));
+	float ribs = smoothstep(0.64,0.98,cos(atan(local.x,local.z)*36.0));
+	float grip = smoothstep(0.135,0.148,abs(local.y))*ribs;
+	ALBEDO = enamel*(0.89-0.55*joint-0.42*grip);
 	METALLIC = mix(0.19,0.78,wear);
 	ROUGHNESS = clamp(packed_map.g*0.81+0.15,0.35,0.95);
 	float grit = buildup*smoothstep(0.33,0.76,packed_map.g+0.38*(1.0-packed_map.r))*0.71;
@@ -33,5 +37,5 @@ void fragment() {
 	METALLIC *= 1.0-grit;
 	NORMAL_MAP = texture(bump,uv).rgb;
 	NORMAL_MAP_DEPTH = 0.63;
-	EMISSION = ALBEDO*0.18;
+	EMISSION = ALBEDO*0.09;
 }

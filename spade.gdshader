@@ -23,16 +23,16 @@ void fragment() {
 		vec3 brushed = vec3(0.55,0.68,0.75)*(0.24+grain*1.9);
 		base = mix(vec3(0.054,0.079,0.087)+base*0.28,brushed,metal);
 	} else {
-		base *= 1.42;
+		base *= 1.09;
 	}
 	float dirt = buildup*smoothstep(0.33,0.53,local.y+0.07*packed_map.g)*smoothstep(0.36,0.73,packed_map.g+0.21*grain);
-	vec3 worn = mix(base,vec3(0.47,0.51,0.53),edge*0.73);
+	vec3 worn = mix(base,vec3(0.34,0.37,0.39),edge*0.58);
 	ALBEDO = mix(worn,residue*0.52,dirt*0.86);
 	AO = packed_map.r;
-	METALLIC = (1.0-dirt)*max(edge,steel ? metal*0.72 : packed_map.b*0.59);
-	ROUGHNESS = clamp(packed_map.g*0.83+0.13+dirt*0.3-edge*0.18-(steel ? metal*0.16 : 0.0),0.25,0.96);
+	METALLIC = (1.0-dirt)*max(edge*0.68,steel ? metal*0.72 : packed_map.b*0.59);
+	ROUGHNESS = clamp(packed_map.g*0.83+0.13+dirt*0.3-edge*0.08-(steel ? metal*0.11 : 0.0),0.46,0.96);
 	NORMAL_MAP = texture(relief,UV).rgb;
 	NORMAL_MAP_DEPTH = steel ? 0.55 : 0.92;
 	float sheen = pow(max(0.0,dot(reflect(-VIEW,NORMAL),normalize(vec3(0.35,0.81,0.47)))),5.0);
-	EMISSION = ALBEDO*(0.16+metal*0.2+sheen*0.26)*(1.0-0.6*dirt);
+	EMISSION = ALBEDO*(0.07+metal*0.05+sheen*0.08)*(1.0-0.6*dirt);
 }

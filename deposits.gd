@@ -358,7 +358,7 @@ func sparkle(pos):
 	var star = MeshInstance3D.new()
 	if sparkle_mesh==null:
 		sparkle_mesh = QuadMesh.new()
-		sparkle_mesh.size = Vector2(0.44,0.58)
+		sparkle_mesh.size = Vector2(0.31,0.39)
 		var mat = ShaderMaterial.new()
 		mat.shader = preload("res://sparkle.gdshader")
 		sparkle_mesh.material = mat
@@ -416,9 +416,9 @@ func illuminate(eye):
 			add_child(lamp)
 			lamp.omni_range = 1.95
 			lamp.light_energy = 0.85
-			if glow_art: glow_art.halo(lamp,Vector3.ZERO,1.05,"ffffff",0.46)
+			if glow_art: glow_art.halo(lamp,Vector3.ZERO,0.81,"ffffff",0.17)
 			pool.append(lamp)
-		pool[i].light_energy = 0.55 + 0.105*Catalog.TIERS[nearest[i][2]]
+		pool[i].light_energy = 0.18 + 0.051*Catalog.TIERS[nearest[i][2]]
 		pool[i].position = nearest[i][1]
 		pool[i].light_color = Color(COLORS[nearest[i][2]]).lightened(0.14)
 		if pool[i].get_child_count()>0:

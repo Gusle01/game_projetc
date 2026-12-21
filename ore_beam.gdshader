@@ -11,5 +11,5 @@ void fragment() {
 	float a = pow(1.0-x,5.0)*smoothstep(0.0,0.65,UV.y);
 	float spark = pow(1.0-abs(x-0.23),32.0)*smoothstep(0.1,1.0,UV.y);
 	ALBEDO = hue;
-	ALPHA = 0.55*a + 0.24*spark;
+	ALPHA = 0.37*a + 0.19*spark;
 }

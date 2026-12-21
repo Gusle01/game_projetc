@@ -27,11 +27,11 @@ func _ready():
 	var camera = Camera3D.new()
 	portrait.add_child(camera)
 	camera.position = Vector3(0,1.567,1.13)
-	camera.fov = 25
+	camera.fov = 28
 	camera.environment = Environment.new()
 	camera.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	camera.environment.ambient_light_color = Color("fff3df")
-	camera.environment.ambient_light_energy = 0.43
+	camera.environment.ambient_light_energy = 0.36
 	var light = DirectionalLight3D.new()
 	portrait.add_child(light)
 	light.rotation_degrees = Vector3(-36,-28,0)
@@ -40,7 +40,7 @@ func _ready():
 	portrait.add_child(rim)
 	rim.rotation_degrees = Vector3(-21,136,0)
 	rim.light_color = Color("b2d3ff")
-	rim.light_energy = 0.68
+	rim.light_energy = 0.85
 	for label in [speaker,speech]:
 		add_child(label)
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -87,7 +87,7 @@ func present(id,who,words):
 		actor = preload("res://character.gd").new()
 		portrait.add_child(actor)
 		actor.build(id)
-		speaker.add_theme_stylebox_override("normal",box(ACCENTS[id],20))
+		speaker.add_theme_stylebox_override("normal",box(ACCENTS[id],8))
 		queue_redraw()
 	say(words)
 
@@ -119,12 +119,20 @@ func box(tint,radius):
 	return bg
 
 func _draw():
-	var bg = box("102f39",26)
+	var bg = box("1a2528",14)
 	bg.set_border_width_all(2)
 	bg.border_color = Color(ACCENTS[current]) if current>=0 else Color("65bbac")
 	draw_style_box(bg,Rect2(Vector2.ZERO,size))
-	draw_circle(Vector2(190,123),103,Color("21545a"))
-	draw_circle(Vector2(190,123),85,Color("32736c"))
+	var center = Vector2(190,123)
+	draw_circle(center,105,Color("101819"))
+	draw_arc(center,105,0,TAU,96,Color("ad8654"),2,true)
+	draw_circle(center,90,Color("365551"))
+	for i in 60:
+		var ray = Vector2.from_angle(i*TAU/60.0)
+		draw_line(center+ray*(91 if i%5==0 else 96),center+ray*101,Color("ccaa73"),2,true)
+	for x in [25,355]:
+		draw_circle(Vector2(x,25),5,Color("b89761"))
+		draw_line(Vector2(x-3,27),Vector2(x+3,23),Color("483e30"),2,true)
 	var cream = Color("fff4d8")
 	draw_colored_polygon(PackedVector2Array([Vector2(80,228),Vector2(74,191),Vector2(117,228)]),cream)
-	draw_style_box(box("fff4d8",18),Rect2(16,215,348,160))
+	draw_style_box(box("fff4d8",9),Rect2(16,215,348,160))

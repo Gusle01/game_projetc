@@ -70,10 +70,16 @@ var balance = Label.new()
 var title = Label.new()
 var info = Label.new()
 
-func style(color, radius=12):
+func style(color, radius=8):
 	var bg = StyleBoxFlat.new()
 	bg.bg_color = Color(color)
 	bg.set_corner_radius_all(radius)
+	if color is String and color in ["245361","347885","197463","319b86","36495a","1d424a","244955"]:
+		bg.border_width_top = 1
+		bg.border_color = bg.bg_color.lightened(0.23)
+		bg.shadow_color = Color("080d10aa")
+		bg.shadow_offset = Vector2(0,3)
+		bg.shadow_size = 1
 	bg.content_margin_left = 20
 	bg.content_margin_right = 20
 	bg.content_margin_top = 10
@@ -188,11 +194,12 @@ func _ready():
 	center.minimum_size_changed.connect(fit_menu)
 	add_child(center)
 	card.custom_minimum_size = Vector2(570,0)
-	var frame = style("112f39",22)
+	var frame = style("1a2528",14)
 	frame.set_border_width_all(2)
 	frame.border_color = Color("d7af73")
-	frame.shadow_size = 14
-	frame.shadow_color = Color("061b2777")
+	frame.shadow_size = 18
+	frame.shadow_offset = Vector2(0,6)
+	frame.shadow_color = Color("090c0ea0")
 	card.add_theme_stylebox_override("panel",frame)
 	var layout = HBoxContainer.new()
 	layout.add_theme_constant_override("separation",24)

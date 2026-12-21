@@ -49,7 +49,10 @@ void fragment() {
 		body *= 0.68+0.53*height+0.2*grain.b;
 		body = mix(body,lustre,0.24*cloud+0.11*line);
 		body = mix(vec3(0.12,0.11,0.10)*(0.46+grain.r),body,smoothstep(-0.25,-0.1,plane+0.14*(grain.g-0.5)+0.025*grade));
-		lustre *= 0.64+height*0.52;
+		// Iron-stained fractures stay visible under a headlamp.
+		float fracture = smoothstep(0.42,0.70,grain.a+0.21*grain.g);
+		body *= (0.42+0.19*grain.r)*(1.0-0.58*fracture);
+		lustre *= 0.29+height*0.23;
 	} else {
 		body *= 0.84+0.28*grain.g-0.12*grain.a;
 	}
@@ -79,7 +82,7 @@ void fragment() {
 		}
 	}
 	ALBEDO = body;
-	ROUGHNESS = crystal ? 0.17+0.16*grain.g : (rough_ore ? 0.89-0.62*fleck : 0.38);
+	ROUGHNESS = crystal ? 0.29+0.17*grain.g : (rough_ore ? 0.89-0.62*fleck : 0.38);
 	METALLIC = crystal ? 0.15 : (rough_ore ? 0.71*fleck : 0.57);
 	ROUGHNESS = mix(ROUGHNESS,0.97,clay);
 	METALLIC *= 1.0-clay;
@@ -88,6 +91,6 @@ void fragment() {
 		ROUGHNESS = mix(ROUGHNESS,0.1,sheet);
 		lustre += vec3(0.64,1.12,1.51)*sheet;
 	}
-	EMISSION = body * (crystal ? 0.19 : 0.075)
+	EMISSION = body * (crystal ? 0.115 : 0.048)
 		+ lustre * (0.14*stripe + 0.16*rim + 0.035*height);
 }

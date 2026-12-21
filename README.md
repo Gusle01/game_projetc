@@ -4,6 +4,18 @@ Steam 출시를 목표로 하는 1인칭 채굴 탐험 게임. 지하 500m까지
 
 ![광산 선택 화면](docs/screenshots/v029-mines.png)
 
+## v0.37 광석과 마을의 재질 개선
+
+| 광맥과 드릴 | 매입소의 양팔저울 |
+| --- | --- |
+| ![헤드램프 아래에 드러나는 수정의 결](docs/screenshots/v037-crystal-light.png) | ![로이와 황동 저울, 진열된 주괴](docs/screenshots/v037-merchant.png) |
+
+- 헤드램프 아래에서도 수정의 색과 균열을 살피기 쉽도록 발광과 반사를 줄였습니다. 삽날의 광택과 드릴 외장의 마모 표현도 다듬었습니다.
+- 철물점에는 망치와 공구함, 빵집에는 밀대와 빵, 연구소에는 시약병, 승강기 상점에는 감긴 로프를 배치했습니다. 진열품은 장식입니다.
+- [한국어 빵집 대화](docs/screenshots/v037-baker-ko.png) · [일본어 철물점](docs/screenshots/v037-hardware-ja.png) · [영어 연구소](docs/screenshots/v037-lab-en.png)
+
+위 화면은 같은 광산과 조명에서 재질을 비교하기 위해 광물 배치와 카메라 위치를 지정해 촬영했습니다.
+
 ## v0.37 집 가공실의 설비와 작업 과정
 
 [구리 원석 4개가 주괴가 되기까지 · 18초, 효과음 포함](docs/screenshots/v037-mill.mp4)

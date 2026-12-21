@@ -20,6 +20,7 @@ var quiet = false
 var gesture = 0.0
 var settings
 var greeted = false
+var gaze = Vector2.ZERO
 
 static func ball(parent,pos,dims,col):
 	var mesh = SphereMesh.new()
@@ -54,9 +55,15 @@ func build(i):
 	model.skin = rig.create_skin_from_rest_transforms()
 	model.skeleton = NodePath("..")
 	rig.add_child(model)
+	var skin = model.mesh.surface_get_material(0).duplicate()
+	skin.albedo_color = Color("f5e6da")
+	skin.roughness = 0.73
+	model.set_surface_override_material(0,skin)
 	var cloth = model.mesh.surface_get_material(1).duplicate()
 	cloth.albedo_color = Color(["edc39c","91b9cb","ffd5b6","aecee5","f2b076","b7c8a4","9dd1be","cca57d"][i])
 	model.set_surface_override_material(1,cloth)
+	if i in [0,2,3]:
+		preload("res://apron.gd").attach(rig,{0:"834624",2:"e9cea0",3:"36594f"}[i])
 	headgear(i,positions[UPPER_LIDS]-positions[HEAD])
 	rest()
 
@@ -97,6 +104,7 @@ func speak(duration):
 	if quiet: rest()
 
 func rest():
+	gaze = Vector2.ZERO
 	gesture = 0.0
 	rig.reset_bone_poses()
 	pose(0,0,0,0,0)
@@ -141,5 +149,7 @@ func _process(dt):
 	var t = age+phase
 	var talking = minf(1,speaking*5)
 	var blink = maxf(0,1-absf(fmod(t+1,4.15)-0.11)/0.11)
-	var look = clampf(to_local(camera.global_position).x*0.15,-0.48,0.48)
-	pose(sin(t*2.1),look,talking*0.048*sin(age*5+phase),blink,talking*absf(sin(age*(13+phase*0.5))))
+	var eye = to_local(camera.global_position)-rig.get_bone_global_rest(HEAD).origin
+	var target = Vector2(clampf(eye.x*0.15,-0.48,0.48),clampf(-atan2(eye.y,maxf(0.3,eye.z)),-0.16,0.18))
+	gaze = gaze.lerp(target,1.0-exp(-5.0*dt))
+	pose(sin(t*2.1),gaze.x,gaze.y+talking*0.048*sin(age*5+phase),blink,talking*absf(sin(age*(13+phase*0.5))))
