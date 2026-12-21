@@ -9,6 +9,9 @@ var cuff: Node3D
 var glove_material: ShaderMaterial
 var bit: Node3D
 var age = 0.0
+var windup = 0.0
+var dirt = 0.0
+var dust_color = Color.WHITE
 var resistance = 1.0
 var kind = 0
 var grade = 0
@@ -106,9 +109,15 @@ const GRIPS = [preload("res://workshop/spade_glove.res"),preload("res://workshop
 const WRIST = Vector3(0.069,-0.014,0.116)
 
 func contact(color):
-	for mat in blades:
-		mat.set_shader_parameter("residue",color)
-		mat.set_shader_parameter("buildup",0.92)
+	dust_color = color if dirt==0.0 else dust_color.lerp(color,0.38)
+	dirt = minf(1.0,dirt+0.16)
+	apply_dust()
+
+func apply_dust():
+	if display_only: return
+	for mat in blades+[glove_material,sleeve.get_child(0).material_override]:
+		mat.set_shader_parameter("residue",dust_color)
+		mat.set_shader_parameter("buildup",dirt)
 
 func equip(index,level=0,attachment=0,quality=0):
 	grade = quality
@@ -125,6 +134,7 @@ func equip(index,level=0,attachment=0,quality=0):
 	if not display_only: hands()
 	if index<2: shovel(index==1)
 	else: drill(index==3)
+	apply_dust()
 	if grade>0:
 		var color = preload("res://catalog.gd").TINTS[grade]
 		var mount = Vector3(0,0.40,0.064) if index<2 else Vector3(0,0.18,0.20)
@@ -196,6 +206,7 @@ func drill(solar):
 	paint.set_shader_parameter("arm",PAINT.roughness_texture)
 	paint.set_shader_parameter("tint",Color(casing))
 	housing.material_override = paint
+	blades.append(paint)
 	for h in [-0.18,-0.145,0.116,0.184]:
 		collar(motor,h,0.022,0.129,"393b3a").mesh.radial_segments = 32
 	for h in [-0.158,0.132]:
@@ -350,9 +361,10 @@ func animate(dt, swing, speed):
 	if display_only: return
 	# swing counts down from 1 to 0 within one strike, even with speed upgrades.
 	var t = 1.0-swing
-	# Reach the material on the first frames, hold briefly, recoil, then settle.
+	var load_back = sin(PI*smoothstep(0.0,0.72,windup)) if not reduced else 0.0
+	# The input windup reaches the face before the terrain breaks.
 	var reach = [0.115,0.105,0.14,0.12][kind]
-	# Compress the grip on contact, then release without moving the camera
+	# Compress the grip on contact, then release without rotating the camera
 	# or delaying the next input. Hard ore holds the edge a little longer.
 	var compression = 0.0
 	if not reduced:
@@ -360,8 +372,9 @@ func animate(dt, swing, speed):
 		compression = resistance*smoothstep(0.0,reach,t)*(1.0-smoothstep(hold,hold+0.13,t))
 		if t>reach and t<0.40:
 			t = reach+(0.40-reach)*maxf(0.0,t-hold)/(0.40-hold)
-	var drive = 1.0-pow(1.0-clampf(t/reach,0,1),2)
+	var drive = smoothstep(0.28,0.75,windup) if windup>0 else 1.0
 	var hit = drive*(1.0-smoothstep(0.22,0.63 if kind<2 else 0.76,t))
+	if windup>0: hit = drive
 	var rebound = sin(PI*smoothstep(0.22,0.58,t))*resistance
 	var lift = sin(PI*smoothstep(0.42,1,t))
 	if reduced: rebound = 0.0
@@ -372,7 +385,7 @@ func animate(dt, swing, speed):
 	grip.position = Vector3(0.48,-0.324+sway,-0.65)
 	if kind<2:
 		var steel = kind==1
-		grip.position += Vector3(-0.224 if steel else -0.188,0.106,-0.22)*hit
+		grip.position += Vector3(-0.276 if steel else -0.263,0.275,-0.22)*hit
 		grip.position += Vector3(0.026,-0.026,0.074)*rebound
 		grip.position += Vector3(0.018,0.055,0.071)*lift
 		grip.rotation = Vector3(-0.68-0.93*hit+0.18*lift+0.12*rebound,0.06+0.12*hit,0.27-0.25*hit)
@@ -382,10 +395,16 @@ func animate(dt, swing, speed):
 	else:
 		var solar = kind==3
 		var pulse = 0.0 if reduced else sin(t*TAU*(2 if solar else 3))*hit*resistance
-		grip.position += Vector3(0.05,-0.012,-0.066)+Vector3(-0.096,0.033,-0.15)*hit
+		grip.position += Vector3(0.05,-0.012,-0.066)+Vector3(-0.166,0.148,-0.15)*hit
 		grip.position.z += 0.033*lift+0.023*pulse+0.074*rebound
 		grip.rotation = Vector3(-0.17+0.045*lift+0.065*rebound,0.68-0.11*hit,0.075*hit if solar else 0.035*pulse)
 		if swing>0 and not reduced: bit.rotate_y(dt*(16+hit*(46 if solar else 27)))
+	if kind<2:
+		grip.position += Vector3(0.042,0.082,0.11)*load_back
+		grip.rotation += Vector3(0.42,-0.06,0.16)*load_back
+	else:
+		grip.position.z += 0.035*load_back
+		if windup>0 and not reduced: bit.rotate_y(dt*24)
 	grip.position.z += compression*(0.042 if kind<2 else 0.028)
 	grip.rotation.x += compression*(0.082 if kind<2 else 0.032)
 	# Bend the leather and strap about the same wrist, leaving the fingers on the grip.

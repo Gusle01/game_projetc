@@ -1,0 +1,67 @@
+extends RefCounted
+
+# Only player input winds up. Scripted digs and blasting still resolve directly.
+var elapsed = 0.0
+var duration = 0.0
+var point = Vector3.ZERO
+var normal = Vector3.UP
+var recoil = 0.0
+var force = 0.0
+
+func cancel(g):
+	duration = 0.0
+	g.tool.windup = 0.0
+	g.blasting.clear_cracks()
+	if recoil<=0: return
+	recoil = 0.0
+	g.camera.h_offset = 0.0
+	g.camera.v_offset = 0.0
+
+func advance(g,dt,pressed):
+	if duration<=0:
+		if not pressed or g.cooldown>0: return
+		var target = g.blasting.trace(4)
+		if not target: return
+		point = target.position
+		normal = target.normal
+		elapsed = 0.0
+		duration = minf([0.133,0.1,0.05,0.034][g.equipped],g.dig_interval(-point.y)*0.29)
+		if g.equipped<2: g.sound.sweep(g.equipped)
+	else:
+		elapsed += dt
+	var phase = minf(1.0,elapsed/duration)
+	g.tool.windup = phase
+	var hard = point.y< -5 and g.terrain.bed(roundi(point.y))==g.terrain.ROCK
+	if hard and phase>=0.48 and not g.tool.reduced:
+		g.blasting.cracks(point,normal,smoothstep(0.45,0.93,phase))
+	if phase<1.0: return
+	duration = 0.0
+	g.tool.windup = 0.0
+	g.blasting.clear_cracks()
+	# A tap completes even after release. Never mine through a new obstruction
+	# or redirect the pending blow to a different wall after a quick turn.
+	var current = g.blasting.trace(4)
+	if not current or current.position.distance_to(point)>0.68: return
+	var eye = g.camera.global_position
+	if eye.distance_to(point)>4.01: return
+	var ray = PhysicsRayQueryParameters3D.create(eye,point-normal*0.025,1)
+	var check = g.get_world_3d().direct_space_state.intersect_ray(ray)
+	if not check or check.collider!=g.terrain or check.position.distance_to(point)>0.05: return
+	g.dig(point-normal*0.35,normal)
+	if g.cooldown>0:
+		g.cooldown = maxf(0.0,g.cooldown-elapsed)
+		g.stroke_time = clampf(g.stroke_time,0.025,g.cooldown)
+
+func kick(tool):
+	if tool.reduced: return
+	recoil = 0.16
+	force = tool.resistance*[1.0,1.12,0.57,0.48][tool.kind]
+
+func settle(camera,dt,quiet):
+	if recoil<=0.0: return
+	recoil = 0.0 if quiet else maxf(0.0,recoil-dt)
+	var t = 1.0-recoil/0.16
+	var pulse = force*sin(t*TAU*1.26)*(1.0-t)*(1.0-t)
+	# Optical offset only. Physics rays and mouse look retain their aim.
+	camera.v_offset = 0.019*pulse
+	camera.h_offset = -0.006*pulse

@@ -69,6 +69,27 @@ func chime(notes):
 const Mining = preload("res://mining_fx.gd")
 
 # A low strike with a second, staggered texture of grains or resonant overtones.
+func sweep(index):
+	players.swing.pitch_scale = 1.17 if index==1 else 0.91
+	play("swing")
+
+func air_cut():
+	var clip = AudioStreamWAV.new()
+	clip.mix_rate = RATE
+	clip.format = AudioStreamWAV.FORMAT_16_BITS
+	var data = PackedByteArray()
+	var rng = RandomNumberGenerator.new()
+	rng.seed = 931
+	var frames = int(RATE*0.117)
+	data.resize(frames*2)
+	var air = 0.0
+	for i in frames:
+		var t = float(i)/frames
+		air = lerpf(air,rng.randf_range(-1,1),0.08+0.36*t)
+		data.encode_s16(i*2,int(22000*air*pow(sin(PI*t),2)*t))
+	clip.data = data
+	return clip
+
 func contact(layer):
 	var sample = AudioStreamWAV.new()
 	sample.mix_rate = RATE
@@ -76,6 +97,8 @@ func contact(layer):
 	var data = PackedByteArray()
 	var rng = RandomNumberGenerator.new()
 	rng.seed = 407+layer
+	var onsets = [0.043,0.087,0.164]
+	var brittle = layer in [1,2,5,7]
 	var frames = int(RATE*0.31)
 	data.resize(frames*2)
 	var hz = [88,312,832,174,136,71,485,532][layer]
@@ -96,7 +119,15 @@ func contact(layer):
 			6: tail = 0.48*sin(phase*(0.63+1.6*t))+filtered
 			7: tail = 0.36*sin(phase*1.33)+0.24*sin(phase*2.5)
 		var wave = 0.7*sin(phase)*exp(-31*t)+tail*pow(1.0-t/0.31,2)
-		data.encode_s16(i*2,int(12300*wave*minf(1,t*950)))
+		# Three small, staggered impacts trail the initial strike.
+		var chip = 0.0
+		for onset in onsets:
+			var age = t-onset
+			if age>=0.0 and age<0.06:
+				var tick = sin(phase*3.19)*0.48+noise*0.52 if brittle else filtered
+				chip += tick*exp(-79*age)*minf(age*1800,1.0)*(1.0-onset*4.0)
+		var amplitude = (wave+chip*0.67)*minf(1,t*950)
+		data.encode_s16(i*2,clampi(int(12300*amplitude),-30000,30000))
 	sample.data = data
 	return sample
 
@@ -138,6 +169,7 @@ func _ready():
 	reverb.predelay_msec = 38
 	reverb.wet = 0.0
 	AudioServer.add_bus_effect(slot,reverb)
+	clips.swing = air_cut()
 	clips.rain = rainfall()
 	clips.lamp_on = tone(650,0.095)
 	clips.lamp_off = tone(350,0.085)
@@ -168,9 +200,10 @@ func _ready():
 	for key in clips:
 		var player = AudioStreamPlayer.new()
 		player.stream = clips[key]
-		if key in Mining.SURFACES or key in AMBIENT or key in ["foot","boot","dig","blast","steel","solar","drill","ring"]:
+		if key in Mining.SURFACES or key in AMBIENT or key in ["swing","foot","boot","dig","blast","steel","solar","drill","ring"]:
 			player.bus = cave_bus
 		base_db[key] = -22 if key is int or key in AMBIENT else -10
+		if key is String and key=="swing": base_db[key] = -18
 		if key in ["foot","boot"]: base_db[key] = -24
 		player.volume_db = base_db[key]
 		add_child(player)
@@ -324,6 +357,8 @@ func space(amount,room):
 	if is_equal_approx(last_mix,wet) and room==last_room: return
 	last_mix = wet
 	last_room = room
+	reverb.predelay_msec = 54 if room else 19
+	reverb.damping = 0.41 if room else 0.68
 	reverb.room_size = 0.82 if room else 0.46
 	reverb.wet = wet
 	sync_echo()

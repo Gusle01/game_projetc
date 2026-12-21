@@ -93,6 +93,7 @@ var sound = preload("res://sound.gd").new()
 var capacity = 10
 var autosave = 0.0
 var wave_delay = 0.0
+var strike = preload("res://strike.gd").new()
 var swing = 0.0
 var stroke_time = 0.24
 var blasting = preload("res://blasting.gd").new()
@@ -697,7 +698,7 @@ func dig(hit,normal=Vector3.UP,blast=false):
 		return
 	risk.chain(removed,fallen)
 	hollows.chain(removed,fallen)
-	var ore = deposits.reveal(removed,not tool.reduced and not blast)
+	var ore = deposits.reveal(removed,not tool.reduced and not blast,Vector3.ZERO if blast else normal)
 	workshop.observe(0,removed)
 	blasting.collapse(fallen)
 	if blast:
@@ -720,6 +721,7 @@ func dig(hit,normal=Vector3.UP,blast=false):
 		sound.impact(equipped,hit.y,ore>=0,layer,guide.hit_tier)
 		var debris = terrain.strata(hit.y,normal.y)
 		tool.contact(debris)
+		strike.kick(tool)
 		mining.burst(hit,normal,layer,debris,equipped,ore,tool.reduced)
 	if bag.size()>=capacity and not (timer>0 and (notice.text.begins_with(Loc.t("타임캡슐")) or notice.text.begins_with(Loc.t("탐험 사건")) or notice.text.begins_with(Loc.t("비밀 상자")))):
 		message(Loc.t("가방이 가득 찼어요   ·   남은 광물은 다시 주울 수 있어요"))
@@ -734,6 +736,8 @@ func dig(hit,normal=Vector3.UP,blast=false):
 	if blast: SaveData.write(self)
 
 func home(show_report=false,record_point=true):
+	tool.dirt = 0.0
+	tool.apply_dust()
 	building.cancel()
 	travel.climbing = -1
 	travel.docked = false
@@ -755,7 +759,15 @@ func home(show_report=false,record_point=true):
 	if show_report and completed: menu.show_page(menu.REPORT)
 
 func _physics_process(dt):
-	if menu.visible or closing or travel.trip!=null: return
+	if menu.visible or closing or travel.trip!=null:
+		strike.cancel(self)
+		return
+	strike.settle(camera,dt,tool.reduced)
+	swing = max(0,swing-dt/stroke_time)
+	step_player(dt)
+	tool.animate(dt,swing,Vector2(player.velocity.x,player.velocity.z).length())
+
+func step_player(dt):
 	hud.interaction = ""
 	engraving.remaining = maxf(0,engraving.remaining-dt)
 	hud.slots.update_state(self,dt)
@@ -774,8 +786,6 @@ func _physics_process(dt):
 	if timer <= 0: notice.text = ""
 	cooldown = max(0,cooldown-dt)
 	wave_delay = maxf(0,wave_delay-dt)
-	swing = max(0,swing-dt/stroke_time)
-	tool.animate(dt,swing,Vector2(player.velocity.x,player.velocity.z).length())
 	if day_time+dt/DAY_SECONDS>=1.0:
 		social.next_day()
 		village.weather.cycle = (village.weather.cycle+1)%4
@@ -790,6 +800,7 @@ func _physics_process(dt):
 	building.lighting(dt)
 	sound.ambience(dt,0.5-player.position.y,village.daylight,village.weather.rain if village.weather.outdoors() else 0.0)
 	if DisplayServer.get_name() != "headless" and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+		strike.cancel(self)
 		pickup_target = null
 		hud.queue_redraw()
 		hint.text = Loc.t("클릭하여 계속하기")
@@ -806,6 +817,7 @@ func _physics_process(dt):
 	player.move_and_slide()
 	sound.walk(player,falling)
 	if lodge.inside:
+		strike.cancel(self)
 		hint.text = ""
 		pickup_hint()
 		hud.queue_redraw()
@@ -826,17 +838,15 @@ func _physics_process(dt):
 	if not keys.down(keys.DIG):
 		release_to_dig = false
 		block_mouse = false
-	blasting.clear_cracks()
-	if building.selecting>=0:
-		building.update_preview()
-	elif blasting.armed:
-		blasting.tick()
-	elif not block_mouse and not release_to_dig and keys.down(keys.DIG):
-		if cooldown<=0:
-			var hit = blasting.trace(4)
-			if hit: dig(hit.position-hit.normal*0.35,hit.normal)
-		else: blasting.cracks()
-	elif cooldown<=0 and risk.active<0: stamina = min(maximum,stamina+dt*1.5)
+	if building.selecting>=0 or blasting.armed or recall>0 or release_to_dig or block_mouse:
+		strike.cancel(self)
+		if building.selecting>=0: building.update_preview()
+		elif blasting.armed: blasting.tick()
+	else:
+		var pressed = keys.down(keys.DIG)
+		strike.advance(self,dt,pressed)
+		if not pressed and strike.duration<=0 and cooldown<=0 and risk.active<0:
+			stamina = min(maximum,stamina+dt*1.5)
 	if risk.active<0 and building.nearby(5,3.0): stamina = minf(maximum,stamina+dt*7)
 	building.focus()
 	var i = nearby()

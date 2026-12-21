@@ -1,4 +1,6 @@
 shader_type spatial;
+uniform float buildup = 0.0;
+uniform vec3 residue : source_color = vec3(0.0);
 uniform sampler2D paint : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D bump : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D arm : repeat_enable, filter_linear_mipmap;
@@ -25,6 +27,10 @@ void fragment() {
 	ALBEDO = enamel;
 	METALLIC = mix(0.19,0.78,wear);
 	ROUGHNESS = clamp(packed_map.g*0.81+0.15,0.35,0.95);
+	float grit = buildup*smoothstep(0.33,0.76,packed_map.g+0.38*(1.0-packed_map.r))*0.71;
+	ALBEDO = mix(ALBEDO,residue*0.76,grit);
+	ROUGHNESS = mix(ROUGHNESS,0.96,grit);
+	METALLIC *= 1.0-grit;
 	NORMAL_MAP = texture(bump,uv).rgb;
 	NORMAL_MAP_DEPTH = 0.63;
 	EMISSION = ALBEDO*0.18;

@@ -91,7 +91,7 @@ func balance_starter():
 			break
 	ores[copper] = 2
 
-func reveal(removed,flash=false):
+func reveal(removed,flash=false,impact_normal=Vector3.ZERO):
 	var richest = -1
 	for cell in removed:
 		for offset in [Vector3i.ZERO,Vector3i.DOWN,Vector3i.UP,Vector3i.RIGHT,Vector3i.LEFT,Vector3i.FORWARD,Vector3i.BACK]:
@@ -100,17 +100,24 @@ func reveal(removed,flash=false):
 			if loose.has(p): continue
 			if offset == Vector3i.ZERO:
 				var obj = visible_ores.get(p)
+				var start = Vector3(p)
+				var peel = obj!=null and impact_normal!=Vector3.ZERO
 				if obj:
+					if peel: start = obj.position
 					remove_child(obj)
 					visible_ores.erase(p)
 					if crystal_layers.has(p.y): crystal_layers[p.y].erase(p)
 				else:
 					obj = mineral_at(p)
-				release(p,ores[p],obj,Vector3(p),Quality.at(world_seed,p,ores[p]))
+				var piece = release(p,ores[p],obj,start,Quality.at(world_seed,p,ores[p]))
+				if peel:
+					var outward = (start-Vector3(p)).normalized()
+					piece.linear_velocity = outward*0.53+impact_normal*0.23
+					piece.angular_velocity = Vector3(0.63,0.31,0.72).cross(outward)*5.6
 				if richest<0 or Catalog.VALUES[ores[p]]>Catalog.VALUES[richest]:
 					richest = ores[p]
 				if flash: sparkle(Vector3(p))
-			elif not visible_ores.has(p):
+			elif not visible_ores.has(p) and (not terrain or terrain.solid(p)):
 				var obj = mineral_at(p)
 				add_child(obj)
 				visible_ores[p] = obj

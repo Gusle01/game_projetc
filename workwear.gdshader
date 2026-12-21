@@ -1,4 +1,6 @@
 shader_type spatial;
+uniform float buildup = 0.0;
+uniform vec3 residue : source_color = vec3(0.0);
 
 uniform sampler2D grain_map : repeat_enable, filter_linear_mipmap;
 uniform sampler2D hide : source_color, repeat_enable, filter_linear_mipmap;
@@ -40,6 +42,10 @@ void fragment(){
 		ALBEDO = vec3(0.062,0.086,0.078)*(0.42+0.42*fleck+0.46*weave+0.16*fold);
 		ROUGHNESS = 0.89;
 	}
+	float deposit = buildup*smoothstep(0.34,0.74,fleck+0.29*(texture(grain_map,plane*38.0).r-0.5));
+	deposit *= glove ? 0.88 : 0.43*smoothstep(0.0,0.43,abs(local.y));
+	ALBEDO = mix(ALBEDO,residue*(0.62+0.76*fleck),deposit);
+	ROUGHNESS = mix(ROUGHNESS,0.98,deposit);
 	SPECULAR = 0.19;
 	EMISSION = ALBEDO*0.13;
 }

@@ -13,6 +13,7 @@ uniform float rain = 0.0;
 uniform float sky_light = 0.0;
 uniform vec3 aim;
 uniform float blast_radius = 0.0;
+uniform vec3 face_normal = vec3(0,1,0);
 uniform float fracture = 0.0;
 uniform float lamp_power = 0.0;
 uniform int source_count = 0;
@@ -145,11 +146,17 @@ void fragment() {
 	if (fracture > 0.0) {
 		vec3 offset = world-aim;
 		float d = length(offset);
-		vec2 uv = offset.xz + offset.y*vec2(0.72,-1.21);
+		vec3 ref = abs(face_normal.y)>0.9 ? vec3(1,0,0) : vec3(0,1,0);
+		vec3 tangent = normalize(cross(face_normal,ref));
+		vec2 uv = vec2(dot(offset,tangent),dot(offset,cross(tangent,face_normal)));
 		float angle = atan(uv.y,uv.x+0.00001);
-		float fissure = abs(sin(3.0*angle + 0.95*noise2(uv*17.0) + sin(angle*5.0)*0.7));
-		float extent = fracture*(0.46+0.25*noise2(uv*4.0));
-		base *= 1.0 - 0.84*(1.0-smoothstep(0.008,0.027,fissure*d))*(1.0-smoothstep(extent*0.6,extent,d));
+		float seam = 3.0*angle+noise2(aim.xy+uv*14.0)*1.6+noise2(uv*41.0)*0.52;
+		float split_line = abs(sin(seam));
+		float fork = abs(sin(seam+1.7*max(d-0.13,0.0)+0.24));
+		float fissure = min(split_line,fork+0.036)*d;
+		float extent = fracture*(0.63+0.31*noise2(uv*4.0));
+		float mask = (1.0-smoothstep(extent*0.6,extent,d))*smoothstep(0.1,0.7,dot(n,face_normal));
+		base *= 1.0+mask*(0.23*(1.0-smoothstep(0.034,0.06,fissure))-1.1*(1.0-smoothstep(0.014,0.042,fissure)));
 	}
 	// A focused reflector inside a wider pool of light. Use view angle so
 	// changing FOV or aspect ratio does not change the physical beam width.

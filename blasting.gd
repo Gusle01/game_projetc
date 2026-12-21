@@ -47,12 +47,12 @@ func toggle():
 	clear_cracks()
 
 func cancel():
+	game.strike.cancel(game)
 	if armed:
 		game.terrain.mat.set_shader_parameter("blast_radius",0.0)
 	armed = false
 	pending = false
 	ready_to_fire = false
-	clear_cracks()
 
 func clear_cracks():
 	if cracking:
@@ -65,12 +65,10 @@ func trace(reach):
 	var result = game.get_world_3d().direct_space_state.intersect_ray(ray)
 	return result if result and result.collider==game.terrain else {}
 
-func cracks():
-	if game.tool.reduced or game.cooldown>game.stroke_time: return
-	var hit = trace(4)
-	if not hit or hit.position.y> -5 or game.terrain.bed(roundi(hit.position.y))!=game.terrain.ROCK: return
-	game.terrain.mat.set_shader_parameter("aim",hit.position)
-	game.terrain.mat.set_shader_parameter("fracture",1.0-game.cooldown/game.stroke_time)
+func cracks(point,normal,amount):
+	game.terrain.mat.set_shader_parameter("aim",point)
+	game.terrain.mat.set_shader_parameter("face_normal",normal)
+	game.terrain.mat.set_shader_parameter("fracture",amount)
 	cracking = true
 
 func tick():
