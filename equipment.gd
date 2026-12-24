@@ -2,6 +2,7 @@ extends Node3D
 
 const Loc = preload("res://locales.gd")
 
+var head_tier = 0
 var blades = []
 var scoop: Node3D
 var grip = Node3D.new()
@@ -123,7 +124,8 @@ func apply_dust():
 		mat.set_shader_parameter("residue",dust_color)
 		mat.set_shader_parameter("buildup",dirt)
 
-func equip(index,level=0,attachment=0,quality=0):
+func equip(index,level=0,attachment=0,quality=0,head_level=0):
+	head_tier = head_level if index==1 else 0
 	grade = quality
 	rank = level
 	module = attachment
@@ -199,6 +201,14 @@ func pickaxe():
 	var head = part(grip,Vector3.ZERO,preload("res://pick_head.gd").build(),"73828a")
 	head.name = "ForgedHead"
 	head.material_override = blade_material(true)
+	head.material_override.set_shader_parameter("head_tier",head_tier)
+	if head_tier>0:
+		for i in head_tier:
+			collar(grip,0.154+i*0.036,0.014,0.035,["b78d49","bfd6df","69e3dd"][head_tier-1])
+		for side in [-1,1]:
+			var pin = tube(grip,Vector3(side*0.024,0.505,0.05),0.009,0.009,0.009,"ffc454")
+			pin.rotation.x = PI/2
+			pin.mesh.radial_segments = 6
 	var handle = tube(grip,Vector3.UP*0.16,0.83,0.032,0.027,"925733")
 	handle.material_override = blade_material(false)
 	handle.material_override.set_shader_parameter("shaft",true)

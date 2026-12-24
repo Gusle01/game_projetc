@@ -5,15 +5,15 @@ enum { SOFT, STONE, HARD, EXTREME }
 
 # Slot IDs and forge ranks are persisted. A forged pick can keep pace with
 # powered equipment, while the quest drill never gates the main route.
-static func power(slot,rank):
+static func power(slot,rank,head=0):
 	match slot:
-		1: return EXTREME if rank>=5 else (HARD if rank>=2 else STONE)
+		1: return EXTREME if rank>=5 or head>=2 else (HARD if rank>=2 or head>=1 else STONE)
 		2: return EXTREME if rank>=2 else HARD
 		3: return EXTREME
 	return SOFT
 
 static func equipped(g):
-	return power(g.equipped,g.forge.ranks[g.equipped])
+	return power(g.equipped,g.forge.ranks[g.equipped],g.forge.pick.tier)
 
 static func ore_level(kind):
 	match kind:
@@ -38,12 +38,12 @@ static func description(slot):
 
 static func advice(g,level):
 	for i in [1,2,3]:
-		if g.forge.owned(i) and power(i,g.forge.ranks[i])>=level:
-			return "[%s] %s" % [g.keys.key(KEY_1+i),g.TOOLS[i]]
+		if g.forge.owned(i) and power(i,g.forge.ranks[i],g.forge.pick.tier)>=level:
+			return "[%s] %s" % [g.keys.key(KEY_1+i),g.forge.label(i)]
 	match level:
 		STONE: return Loc.t("철물점 · 강철 곡괭이 %s") % g.hud.money(g.guide.steel_price())
-		HARD: return Loc.t("곡괭이 +2 또는 전동 드릴")
-	return Loc.t("곡괭이 +5 또는 전동 드릴 +2")
+		HARD: return Loc.t("합금 / 곡괭이 +2 / 전동 드릴")
+	return Loc.t("텅스텐 / 곡괭이 +5 / 전동 드릴 +2")
 
 static func hint(g,cell):
 	var t = g.terrain

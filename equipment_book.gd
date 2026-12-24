@@ -97,7 +97,7 @@ func refresh():
 		node.queue_free()
 	if index<4:
 		var lv = sample if inspecting else f.level(index)
-		view.present(index,lv,f.level(index) if f.owned(index) else -1,g.workshop.selected[index] if lv>0 else 0,inspecting,g.tool.reduced,g.engraving.tiers[index])
+		view.present(index,lv,f.level(index) if f.owned(index) else -1,g.workshop.selected[index] if lv>0 else 0,inspecting,g.tool.reduced,g.engraving.tiers[index],f.pick.tier)
 		if not inspecting:
 			button(Vector2(22,201),Vector2(255,40),Loc.t("외형 비교   ·   +0 ~ +5"),inspect.bind(true),"25566a")
 	else: view.hide()
@@ -107,7 +107,7 @@ func refresh():
 		var rank = "+%d" % f.level(i) if i!=7 else (Loc.t("착용") if f.charm else Loc.t("제작"))
 		if not f.owned(i): rank = Loc.t("잠김")
 		var top = 249+i*41 if compact_list else 88+i*59
-		var b = button(Vector2(22,top),row_size,"         "+f.label(i),open.bind(i),"186a65" if i==index else "1e404c")
+		var b = button(Vector2(22,top),row_size,"         "+(Loc.t(f.pick.HEADS[f.pick.tier]) if i==1 and f.pick.tier>0 else f.label(i)),open.bind(i),"186a65" if i==index else "1e404c")
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		var badge = Label.new()
 		b.add_child(badge)
@@ -232,12 +232,15 @@ func _draw():
 		return
 	if index<4 and g.engraving.tiers[index]>0:
 		words(330,57,g.engraving.title(index),Color(g.Catalog.TINTS[g.engraving.tiers[index]]),24)
-	else: words(330,57,f.label(index),PAPER,27)
+	else: words(330,57,Loc.t(f.pick.HEADS[f.pick.tier]) if index==1 and f.pick.tier>0 else f.label(index),PAPER,22 if index==1 else 27)
 	if inspecting:
 		words(660,54,Loc.t("외형 비교   /   실제 장비는 유지됩니다"),MINT,17)
 		words(330,103,Loc.t("드래그로 회전   ·   ← → 단계 비교   ·   Esc 돌아가기"),DIM,18)
 		rect(330,136,689,330,"102c39")
-		words(345,441,g.Rules.description(index),MINT,15)
+		var conditions = g.Rules.description(index)
+		if index==1 and f.pick.tier>0:
+			conditions = Loc.t("현무암 채굴") if g.Rules.power(1,sample,f.pick.tier)==g.Rules.HARD else Loc.t("흑요석 채굴")
+		words(345,441,conditions,MINT,15)
 		words(330,556,[Loc.t("기본 장비"),Loc.t("황동으로 모서리를 보강합니다."),Loc.t("금속 보호판을 추가합니다."),Loc.t("장비 고유의 빛이 맥동합니다."),Loc.t("보랏빛으로 물들고 장식이 추가됩니다."),Loc.t("금빛 문장과 전용 채굴 효과가 나타납니다.")][sample],GOLD,17)
 		return
 	draw_string(font,Vector2(652,55),Loc.t("소지금   ")+g.hud.money(g.cash),HORIZONTAL_ALIGNMENT_RIGHT,191,17,GOLD)
@@ -255,6 +258,8 @@ func _draw():
 	words(488,101,effect,PAPER,19)
 	if index<4:
 		var stats = Loc.t("기본 %.2f초   반경 %.2fm   체력 %d") % [g.DELAYS[index],g.RADII[index],g.COSTS[index]]
+		if index==1 and f.pick.tier>0:
+			stats = Loc.t("기본 %.2f초   반경 %.2fm   체력 %d") % [g.DELAYS[1]*f.pick.INTERVAL[f.pick.tier],g.RADII[1]+f.pick.REACH[f.pick.tier],g.COSTS[1]]
 		if index==g.equipped:
 			stats = Loc.t("현재 %.3f초   반경 %.2fm   체력 %d") % [g.dig_interval(maxf(0,-g.player.position.y)),g.RADII[index]+g.workshop.radius_bonus()+0.15*g.progress.levels[2],g.workshop.stamina_cost()]
 		words(330,139,(f.source(index) if not f.owned(index) else Loc.t("장비 성능"))+"    /    "+stats,DIM,16)

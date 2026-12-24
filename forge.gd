@@ -13,6 +13,7 @@ const MATERIALS = [
 ]
 const CHARM = 7
 var game
+var pick = preload("res://pick_craft.gd").new()
 var ranks = [0,0,0,0]
 var misses = [0,0,0,0,0,0,0]
 var charm = false
@@ -21,14 +22,16 @@ var result = ""
 var rng = RandomNumberGenerator.new()
 
 func state():
-	return {"ranks":ranks,"misses":misses,"charm":charm,"target":target}
+	return {"pick":pick.state(),"ranks":ranks,"misses":misses,"charm":charm,"target":target}
 
 func restore(data):
 	for i in 4: ranks[i] = int(game.workshop.upgrades[i]!=0)
-	for key in state():
+	pick.restore(data.get("pick",{}))
+	for key in ["ranks","misses","charm","target"]:
 		if data.has(key): set(key,data[key])
 
 func label(i):
+	if i==1: return pick.title()
 	if i==CHARM: return Loc.t("행운의 브로치")
 	return game.TOOLS[i] if i<4 else game.progress.LABELS[i-4]
 

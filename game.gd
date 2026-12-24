@@ -549,7 +549,7 @@ func equip(index):
 	equipped = index
 	swing = 0.0
 	tool.resistance = 1.0
-	tool.equip(index,forge.ranks[index],workshop.selected[index],engraving.tiers[index])
+	tool.equip(index,forge.ranks[index],workshop.selected[index],engraving.tiers[index],forge.pick.tier)
 
 func buy_steel():
 	if not steel and pay(social.price(1,PRICES.steel)):

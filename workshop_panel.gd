@@ -35,7 +35,7 @@ func button(title,fn,disabled=false):
 func draw():
 	var g = menu.game
 	menu.action.hide()
-	menu.title.text = [Loc.t("마을 공방"),Loc.t("장비 강화"),Loc.t("지상 창고"),Loc.t("광석 가공실")][tab]
+	menu.title.text = [Loc.t("마을 공방"),Loc.t("장비 강화"),Loc.t("지상 창고"),Loc.t("광석 가공실"),Loc.t("곡괭이 제작")][tab]
 	menu.balance.text = Loc.t("소지금  ")+g.hud.money(g.cash)+Loc.t("     ·     가방  %d / %d") % [g.bag.size(),g.capacity]
 	if tab==2: menu.balance.text += Loc.t("     ·     창고  %d / %d") % [w.cargo.size(),w.CAPACITY[w.freight]]
 	overview.workshop = w
@@ -43,13 +43,14 @@ func draw():
 	var nav = HBoxContainer.new()
 	menu.options.add_child(nav)
 	nav.add_theme_constant_override("separation",8)
-	for i in 4:
-		var b = menu.choice([Loc.t("운송과 탐사"),Loc.t("장비 강화"),Loc.t("창고 관리"),Loc.t("광석 가공실")][i],open.bind(menu,i),nav)
+	for i in 5:
+		var b = menu.choice([Loc.t("운송과 탐사"),Loc.t("장비 강화"),Loc.t("창고 관리"),Loc.t("광석 가공실"),Loc.t("곡괭이 제작")][i],open.bind(menu,i),nav)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		if i==tab:
 			b.add_theme_stylebox_override("normal",menu.style("197463"))
 			b.add_theme_color_override("font_color",Color("fff1af"))
 	match tab:
+		4: preload("res://pick_panel.gd").new().draw(self)
 		3: refinery_panel.draw(self)
 		0:
 			menu.info.text = Loc.t("보관분, 제작·납품·강화 재료, 보물, 전설 등급과 미감정 유물은 가방에 남아요.")

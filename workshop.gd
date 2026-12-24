@@ -162,11 +162,15 @@ func scan():
 
 func delay_factor():
 	var i = game.equipped
-	return (0.94 if game.engraving.active(2) else 1.0)*(1.0-0.04*maxi(0,game.forge.ranks[i]-1))*(0.85 if i==2 and upgrades[i] else 1.0)*(0.88 if selected[i]==1 else 1.0)
+	var pick = game.forge.pick
+	var interval = pick.INTERVAL[pick.tier] if i==1 else 1.0
+	return interval*(0.94 if game.engraving.active(2) else 1.0)*(1.0-0.04*maxi(0,game.forge.ranks[i]-1))*(0.85 if i==2 and upgrades[i] else 1.0)*(0.88 if selected[i]==1 else 1.0)
 
 func radius_bonus():
 	var i = game.equipped
-	return (0.15 if game.engraving.active(1) else 0.0)+0.05*maxi(0,game.forge.ranks[i]-1)+(0.25 if i==3 and upgrades[i] else 0.0)+(0.2 if selected[i]==2 else 0.0)
+	var pick = game.forge.pick
+	var reach = pick.REACH[pick.tier] if i==1 else 0.0
+	return reach+(0.15 if game.engraving.active(1) else 0.0)+0.05*maxi(0,game.forge.ranks[i]-1)+(0.25 if i==3 and upgrades[i] else 0.0)+(0.2 if selected[i]==2 else 0.0)
 
 func stamina_cost():
 	var i = game.equipped

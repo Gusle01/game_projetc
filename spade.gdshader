@@ -5,6 +5,7 @@ uniform sampler2D color_map : source_color, filter_linear_mipmap_anisotropic;
 uniform sampler2D relief : hint_normal, filter_linear_mipmap_anisotropic;
 uniform sampler2D arm : filter_linear_mipmap_anisotropic;
 uniform bool steel;
+uniform int head_tier = 0;
 uniform bool shaft = false;
 uniform float buildup = 0.0;
 uniform vec3 residue : source_color = vec3(0.32,0.19,0.12);
@@ -28,6 +29,14 @@ void fragment() {
 		metal = 1.0;
 		vec3 brushed = vec3(0.55,0.68,0.75)*(0.18+grain*0.92);
 		base = mix(vec3(0.054,0.079,0.087)+base*0.28,brushed,metal);
+		if (head_tier>0) {
+			float bevel = smoothstep(0.17,0.24,abs(local.x));
+			vec3 core = head_tier==1 ? vec3(0.33,0.19,0.085) : vec3(0.065,0.096,0.135);
+			vec3 tip = head_tier==3 ? vec3(0.21,0.66,0.69) : vec3(0.47,0.53,0.56);
+			base = mix(core,tip,bevel)*(0.72+grain*0.83);
+			if (head_tier==3) base += bevel*vec3(0.34)*smoothstep(0.63,0.84,packed_map.g);
+			edge *= 0.28;
+		}
 	} else {
 		base *= 1.09;
 	}
