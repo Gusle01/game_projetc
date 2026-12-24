@@ -5,7 +5,9 @@ enum { SOFT, STONE, HARD, EXTREME }
 
 # Slot IDs and forge ranks are persisted. A forged pick can keep pace with
 # powered equipment, while the quest drill never gates the main route.
-static func power(slot,rank,head=0):
+static func power(slot,rank,head=0,part=0):
+	if slot>0 and part==4: return EXTREME
+	if part==3: head = maxi(head,1)
 	match slot:
 		1: return EXTREME if rank>=5 or head>=2 else (HARD if rank>=2 or head>=1 else STONE)
 		2: return EXTREME if rank>=2 else HARD
@@ -13,12 +15,12 @@ static func power(slot,rank,head=0):
 	return SOFT
 
 static func equipped(g):
-	return power(g.equipped,g.forge.ranks[g.equipped],g.forge.pick.tier)
+	return power(g.equipped,g.forge.ranks[g.equipped],g.forge.pick.tier,g.forge.service.parts[g.equipped])
 
 static func ore_level(kind):
 	match kind:
 		43,44,45,46: return EXTREME
-		13,25,34,35,36,37,38,41,42: return HARD
+		13,25,34,35,36,37,38,41,42,52,53: return HARD
 	return STONE
 
 static func required(t,cell):
@@ -38,7 +40,7 @@ static func description(slot):
 
 static func advice(g,level):
 	for i in [1,2,3]:
-		if g.forge.owned(i) and power(i,g.forge.ranks[i],g.forge.pick.tier)>=level:
+		if g.forge.owned(i) and power(i,g.forge.ranks[i],g.forge.pick.tier,g.forge.service.parts[i])>=level:
 			return "[%s] %s" % [g.keys.key(KEY_1+i),g.forge.label(i)]
 	match level:
 		STONE: return Loc.t("철물점 · 강철 곡괭이 %s") % g.hud.money(g.guide.steel_price())

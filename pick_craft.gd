@@ -6,6 +6,8 @@ const HEADS = ["강철","합금","텅스텐","다이아몬드 코팅"]
 const METALS = [9,0,10]
 const GRAMS = [400,300,160]
 const ITEMS = [8,37,43]
+const SUPPLEMENTS = [50,52,53]
+const DISCOUNT = [350,950,2100]
 const FEES = [750,1600,3000]
 const INTERVAL = [1.0,0.92,0.84,0.72]
 const REACH = [0.0,0.0,0.08,0.18]
@@ -53,13 +55,20 @@ func deposit(g,expected,lot):
 		g.refinery.batch = rest
 	return g.refinery.commit(g,"steel")
 
-func ready(g):
-	return tier<3 and at_bench(g) and deposited==GRAMS[tier] and available(g)>=2 and g.cash>=FEES[tier]
+func fee(own):
+	return FEES[tier]-(DISCOUNT[tier] if own else 0)
 
-func craft(g,expected):
-	if expected!=tier or not ready(g): return false
+func supplied(g):
+	return tier<3 and g.bag.count(SUPPLEMENTS[tier])>g.reserved(SUPPLEMENTS[tier])
+
+func ready(g,own=false):
+	return tier<3 and at_bench(g) and deposited==GRAMS[tier] and available(g)>=2 and g.cash>=fee(own) and (not own or supplied(g))
+
+func craft(g,expected,own=false):
+	if expected!=tier or not ready(g,own): return false
 	for n in 2: g.quality.take(g.bag,ITEMS[tier])
-	g.cash -= FEES[tier]
+	if own: g.quality.take(g.bag,SUPPLEMENTS[tier])
+	g.cash -= fee(own)
 	deposited = 0
 	tier += 1
 	if g.equipped==1: g.equip(1)

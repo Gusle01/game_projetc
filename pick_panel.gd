@@ -29,7 +29,7 @@ func draw(w):
 	var preview = View.new()
 	row.add_child(preview)
 	preview.custom_minimum_size = Vector2(258,198)
-	preview.present(1,g.forge.ranks[1],g.forge.ranks[1],g.workshop.selected[1],false,g.tool.reduced,g.engraving.tiers[1],next)
+	preview.present(1,g.forge.ranks[1],g.forge.ranks[1],g.workshop.selected[1],false,g.tool.reduced,g.engraving.tiers[1],next,g.forge.service.parts[1])
 	preview.viewport.size = Vector2i(516,396)
 	var column = VBoxContainer.new()
 	column.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -60,7 +60,9 @@ func draw(w):
 	elif p.deposited<p.GRAMS[i]:
 		var link = Loc.t("가공실에서 %s 주괴 만들기")%supply if g.refinery.batch.is_empty() else Loc.t("광석 가공실")
 		m.choice(link,w.open.bind(m,3))
-	var action = w.button(Loc.t("확정 개량   ·   %s")%cash.call(p.FEES[i]),p.craft.bind(g,i),not p.ready(g))
+	var material = p.SUPPLEMENTS[i]
+	w.button(Loc.t("%s 1개 사용   ·   %s")%[g.LOOT[material],cash.call(p.fee(true))]+"    /    "+g.Catalog.hint(material),w.smith.bind(p.craft.bind(g,i,true)),not p.ready(g,true))
+	var action = w.button(Loc.t("확정 개량   ·   %s")%cash.call(p.FEES[i]),w.smith.bind(p.craft.bind(g,i)),not p.ready(g))
 	action.add_theme_stylebox_override("normal",m.style("197463"))
 	if not g.steel: m.info.text = Loc.t("철물점에서 강철 곡괭이를 먼저 구입하세요.")
 	elif not g.lodge.inside: m.info.text = Loc.t("집 안에서 주괴를 투입하고 개량할 수 있어요.")

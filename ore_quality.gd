@@ -2,7 +2,7 @@ extends RefCounted
 
 const Catalog = preload("res://catalog.gd")
 const Loc = preload("res://locales.gd")
-const MINERALS = [0,2,3,4,5,8,9,10,11,13,14,16,19,25,33,34,35,36,37,38,41,42,43,44,45,46]
+const MINERALS = [0,2,3,4,5,8,9,10,11,13,14,16,19,25,33,34,35,36,37,38,41,42,43,44,45,46,50,51,52,53]
 const NAMES = ["일반","고급","희귀","완벽","전설"]
 const COLORS = ["d4e5e9","74f6bd","69d6ff","dba1ff","ffcd51"]
 const FACTORS = [1.0,1.5,3.0,5.0,15.0]

@@ -56,6 +56,7 @@ func run():
 	g.equip(1)
 	g.dig(Vector3(basalt))
 	assert(not t.solid(basalt))
+	var wear = g.forge.service.wear[1]
 	g.blasting.stock = 1
 	g.blasting.armed = true
 	g.dig(Vector3(obsidian),Vector3.UP,true)
@@ -64,6 +65,7 @@ func run():
 	t.ores.erase(blast_center)
 	g.dig(Vector3(blast_center),Vector3.UP,true)
 	assert(g.blasting.stock==0 and t.solid(obsidian) and not t.solid(blast_center))
+	assert(g.forge.service.wear[1]==wear)
 	g.blasting.cancel()
 	g.drill = true
 	g.equip(2)

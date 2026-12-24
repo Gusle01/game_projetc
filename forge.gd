@@ -13,6 +13,7 @@ const MATERIALS = [
 ]
 const CHARM = 7
 var game
+var service = preload("res://tool_service.gd").new()
 var pick = preload("res://pick_craft.gd").new()
 var ranks = [0,0,0,0]
 var misses = [0,0,0,0,0,0,0]
@@ -22,10 +23,11 @@ var result = ""
 var rng = RandomNumberGenerator.new()
 
 func state():
-	return {"pick":pick.state(),"ranks":ranks,"misses":misses,"charm":charm,"target":target}
+	return {"service":service.state(),"pick":pick.state(),"ranks":ranks,"misses":misses,"charm":charm,"target":target}
 
 func restore(data):
 	for i in 4: ranks[i] = int(game.workshop.upgrades[i]!=0)
+	service.restore(data.get("service",{}))
 	pick.restore(data.get("pick",{}))
 	for key in ["ranks","misses","charm","target"]:
 		if data.has(key): set(key,data[key])

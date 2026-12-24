@@ -2,6 +2,8 @@ extends Node3D
 
 const Loc = preload("res://locales.gd")
 
+var edge_part = 0
+const EDGE = ["000000","abd197","899fd9","c08a50","5de5ff"]
 var head_tier = 0
 var blades = []
 var scoop: Node3D
@@ -124,7 +126,8 @@ func apply_dust():
 		mat.set_shader_parameter("residue",dust_color)
 		mat.set_shader_parameter("buildup",dirt)
 
-func equip(index,level=0,attachment=0,quality=0,head_level=0):
+func equip(index,level=0,attachment=0,quality=0,head_level=0,fitting=0):
+	edge_part = fitting
 	head_tier = head_level if index==1 else 0
 	grade = quality
 	rank = level
@@ -202,6 +205,9 @@ func pickaxe():
 	head.name = "ForgedHead"
 	head.material_override = blade_material(true)
 	head.material_override.set_shader_parameter("head_tier",head_tier)
+	if edge_part:
+		head.material_override.set_shader_parameter("insert_tint",Color(EDGE[edge_part]))
+		collar(grip,0.117,0.022,0.035,EDGE[edge_part])
 	if head_tier>0:
 		for i in head_tier:
 			collar(grip,0.154+i*0.036,0.014,0.035,["b78d49","bfd6df","69e3dd"][head_tier-1])
@@ -292,7 +298,7 @@ func drill(solar):
 	var chuck = tube(bit,Vector3.UP*0.215,0.058,0.092,0.119,"5e6464")
 	chuck.mesh.radial_segments = 24
 	tube(bit,Vector3.UP*0.38,0.31,0.005,0.066,"444b50")
-	part(bit,Vector3.ZERO,auger(),"b78d49" if solar else "bed0d8")
+	part(bit,Vector3.ZERO,auger(),EDGE[edge_part] if edge_part else ("b78d49" if solar else "bed0d8"))
 	for side in [-1,1]:
 		for j in 3:
 			var lamp = block(motor,Vector3(side*0.074,0.026+j*0.022,-0.085),Vector3(0.016,0.012,0.016),accent)

@@ -97,7 +97,7 @@ func refresh():
 		node.queue_free()
 	if index<4:
 		var lv = sample if inspecting else f.level(index)
-		view.present(index,lv,f.level(index) if f.owned(index) else -1,g.workshop.selected[index] if lv>0 else 0,inspecting,g.tool.reduced,g.engraving.tiers[index],f.pick.tier)
+		view.present(index,lv,f.level(index) if f.owned(index) else -1,g.workshop.selected[index] if lv>0 else 0,inspecting,g.tool.reduced,g.engraving.tiers[index],f.pick.tier,f.service.parts[index])
 		if not inspecting:
 			button(Vector2(22,201),Vector2(255,40),Loc.t("외형 비교   ·   +0 ~ +5"),inspect.bind(true),"25566a")
 	else: view.hide()

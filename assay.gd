@@ -2,7 +2,7 @@ extends RefCounted
 
 # Lots are pooled by mine, material and grade, just like the inventory.
 # Percentages and prices are game balance parameters, not lab measurements.
-const FEED = {0:0.19,2:0.53,4:0.38,5:0.44,8:0.61,9:0.32,10:0.08,11:0.27,13:0.24,33:0.34,34:0.48,35:0.22,37:0.19,38:0.29,41:0.26,43:0.65,44:0.31,46:0.38}
+const FEED = {0:0.19,2:0.53,4:0.38,5:0.44,8:0.61,9:0.32,10:0.08,11:0.27,13:0.24,33:0.34,34:0.48,35:0.22,37:0.19,38:0.29,41:0.26,43:0.65,44:0.31,46:0.38,50:0.17,51:0.26,52:0.32,53:0.51}
 const STEPS = 4
 var last = {}
 var count_sold = 0

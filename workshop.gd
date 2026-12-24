@@ -164,7 +164,7 @@ func delay_factor():
 	var i = game.equipped
 	var pick = game.forge.pick
 	var interval = pick.INTERVAL[pick.tier] if i==1 else 1.0
-	return interval*(0.94 if game.engraving.active(2) else 1.0)*(1.0-0.04*maxi(0,game.forge.ranks[i]-1))*(0.85 if i==2 and upgrades[i] else 1.0)*(0.88 if selected[i]==1 else 1.0)
+	return game.forge.service.factor(i)*interval*(0.94 if game.engraving.active(2) else 1.0)*(1.0-0.04*maxi(0,game.forge.ranks[i]-1))*(0.85 if i==2 and upgrades[i] else 1.0)*(0.88 if selected[i]==1 else 1.0)
 
 func radius_bonus():
 	var i = game.equipped

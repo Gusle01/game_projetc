@@ -549,7 +549,7 @@ func equip(index):
 	equipped = index
 	swing = 0.0
 	tool.resistance = 1.0
-	tool.equip(index,forge.ranks[index],workshop.selected[index],engraving.tiers[index],forge.pick.tier)
+	tool.equip(index,forge.ranks[index],workshop.selected[index],engraving.tiers[index],forge.pick.tier,forge.service.parts[index])
 
 func buy_steel():
 	if not steel and pay(social.price(1,PRICES.steel)):
@@ -730,6 +730,7 @@ func dig(hit,normal=Vector3.UP,blast=false):
 			var soft_delay = dig_interval(-hit.y)*DELAYS[0]/DELAYS[equipped]*1.55
 			cooldown = maxf(cooldown,soft_delay*resistance*(2 if stamina<=0 else 1))
 		engraving.spend_stamina()
+		forge.service.strike(self,required)
 		engraving.after_dig(removed,ore,burst)
 		stroke_time = minf(cooldown,[0.36,0.28,0.22,0.17][equipped])
 		swing = 1.0

@@ -17,6 +17,7 @@ var next_id = 1
 var collected := {}
 var world_seed: int
 var starter_seam = true
+var legacy_voids = {}
 var terrain
 
 func generate(seed_value: int,starter=true):
@@ -74,6 +75,30 @@ func generate(seed_value: int,starter=true):
 					ores[Vector3i(x,-depth,z)] = base+int(rng.randf()<0.23)
 	for i in 6:
 		ores[Vector3i(i%2,-315-65*(i/2),-6)] = 41+i
+
+	# A separate stream never moves older deposits or consumes their RNG.
+	rng.seed = world_seed ^ 0x54CA
+	for i in Catalog.BANDS.size():
+		var band = Catalog.BANDS[i]
+		for depth in range(band[0],band[1]+1):
+			if rng.randf()>[0.73,0.54,0.44,0.23][i]: continue
+			var start = Vector3i(rng.randi_range(-5,5),-depth,rng.randi_range(-5,5))
+			var along = Vector3i.RIGHT if rng.randi()%2 else Vector3i.BACK
+			for offset in [-1,0,1]:
+				if offset and rng.randf()>0.58: continue
+				var p = start+along*offset
+				if not ores.has(p) and not (p.x==0 and p.z==4):
+					ores[p] = Catalog.NICKEL+i
+
+func migrate_seams(data):
+	# Only on the first load of an old world: never populate a dug-out cell.
+	if data.has("legacy_voids"):
+		legacy_voids = data.legacy_voids
+	else:
+		for cell in data.holes:
+			if ores.get(cell,-1)>=Catalog.NICKEL: legacy_voids[cell] = true
+	for cell in legacy_voids:
+		if ores.get(cell,-1)>=Catalog.NICKEL: ores.erase(cell)
 
 # Keep the first four guaranteed cells worth at least a steel pickaxe.
 # Move a nearby quartz up when possible, without consuming another RNG draw.
@@ -333,7 +358,9 @@ func model(kind):
 					var shard = detail(obj,obj.mesh,Vector3(side*0.16,-0.095,0.04),Color(COLORS[kind]).lightened(0.23))
 					shard.scale = Vector3.ONE*(0.52 if side<0 else 0.71)
 					shard.rotation.z = -side*0.49
-		0,8,9,10,11,33,36,43,45:
+		53:
+			obj.mesh = diamond()
+		0,8,9,10,11,33,36,43,45,50,51,52:
 			obj.mesh = nugget(kind)
 		25:
 			var pupil = SphereMesh.new()
@@ -382,7 +409,7 @@ func detail(parent,mesh,pos,color):
 	node.material_override = mat
 	return node
 
-const LUMINOUS = [2,4,5,13,15,19,25,32,34,35,37,38,41,42,44,46]
+const LUMINOUS = [2,4,5,13,15,19,25,32,34,35,37,38,41,42,44,46,53]
 var glow_art
 var pool = []
 var light_timer = 0.0
@@ -446,25 +473,41 @@ func nugget(kind):
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	surface.set_smooth_group(-1)
 	var prior = []
-	var sides = 12
+	var sides = {50:9,51:7,52:5}.get(kind,12)
 	for row in 5:
 		var ring = []
 		for j in sides:
 			var radius = [0.106,0.19,0.232,0.204,0.12][row]*rng.randf_range(0.77,1.12)
 			var offset = Vector3.RIGHT.rotated(Vector3.UP,TAU*j/sides+row*0.17+rng.randf_range(-0.08,0.08))*radius
-			ring.append(offset+Vector3.UP*(0.077*(row-2)+rng.randf_range(-0.029,0.029)+offset.x*0.12))
+			if kind==51: offset.z *= 0.63
+			if kind==52: offset *= 0.79
+			ring.append(offset+Vector3.UP*((0.115 if kind==52 else 0.077)*(row-2)+rng.randf_range(-0.029,0.029)+offset.x*0.12))
 		for j in sides:
 			var k = (j+1)%sides
 			if row==0:
-				for v in [ring[j],ring[k],Vector3.DOWN*0.196]: surface.add_vertex(v)
+				for v in [ring[j],ring[k],Vector3.DOWN*(0.28 if kind==52 else 0.196)]: surface.add_vertex(v)
 			else:
 				for v in [prior[j],ring[j],ring[k],prior[j],ring[k],prior[k]]: surface.add_vertex(v)
 			if row==4:
-				for v in [ring[k],ring[j],Vector3.UP*0.19]: surface.add_vertex(v)
+				for v in [ring[k],ring[j],Vector3.UP*(0.28 if kind==52 else 0.19)]: surface.add_vertex(v)
 		prior = ring
 	surface.generate_normals()
 	nuggets[kind] = surface.commit()
 	return nuggets[kind]
+
+func diamond():
+	if crystals.has(53): return crystals[53]
+	var st = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_smooth_group(-1)
+	for i in 4:
+		var a = Vector3.RIGHT.rotated(Vector3.UP,i*PI/2)*0.243
+		var b = Vector3.RIGHT.rotated(Vector3.UP,(i+1)*PI/2)*0.243
+		for point in [b,a,Vector3.UP*0.255,a,b,Vector3.DOWN*0.255]:
+			st.add_vertex(point)
+	st.generate_normals()
+	crystals[53] = st.commit()
+	return crystals[53]
 
 var crystals = {}
 
@@ -511,14 +554,15 @@ func set_purity(mat,kind,q):
 
 func loot_model(kind):
 	var obj = model(kind)
-	var gem = kind in [2,4,5,13,32,34,35,37,38,41,44,46]
-	if not gem and kind not in [0,1,3,8,9,10,11,33,36,43,45]: return obj
+	var gem = kind in [2,4,5,13,32,34,35,37,38,41,44,46,53]
+	if not gem and kind not in [0,1,3,8,9,10,11,33,36,43,45,50,51,52]: return obj
 	if not finishes.has(kind):
 		var finish = ShaderMaterial.new()
 		finish.shader = preload("res://mineral.gdshader")
 		finish.set_shader_parameter("tint",Color(COLORS[kind]))
 		finish.set_shader_parameter("crystal",gem)
 		finish.set_shader_parameter("rough_ore",nuggets.has(kind))
+		finish.set_shader_parameter("ore_id",kind)
 		finish.set_shader_parameter("coin",kind==1)
 		finish.set_shader_parameter("copper",kind==0)
 		finish.set_shader_parameter("geology",preload("res://geology.res"))

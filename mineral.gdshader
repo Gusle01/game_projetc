@@ -8,6 +8,7 @@ uniform float water = 0.0;
 uniform float cleaned = 0.0;
 uniform float grade = 0.0;
 uniform bool copper = false;
+uniform int ore_id = -1;
 uniform bool coin = false;
 uniform bool rough_ore = false;
 uniform bool crystal = false;
@@ -80,6 +81,16 @@ void fragment() {
 			body = mix(body,vec3(0.062,0.051,0.038),inclusion);
 			body += tint*pow(facet,4.0)*0.22*purity;
 		}
+	}
+	if (ore_id==50) {
+		body = mix(body,vec3(0.55,0.57,0.51),smoothstep(0.61,0.75,grain.g)*fleck*0.68);
+	} else if (ore_id==51 || ore_id==52) {
+		float banding = (ore_id==51 ? local.y+local.z*0.17 : local.x-local.z*0.38);
+		float stria = smoothstep(0.28,0.88,sin(banding*144.0+grain.g*4.1));
+		body *= 0.65+0.58*stria;
+	} else if (ore_id==53) {
+		body += vec3(0.08,0.17,0.24)*(rim+stripe*0.47)*(1.0-clay);
+		lustre += vec3(0.61,0.83,1.0)*(1.0-clay);
 	}
 	ALBEDO = body;
 	ROUGHNESS = crystal ? 0.29+0.17*grain.g : (rough_ore ? 0.89-0.62*fleck : 0.38);

@@ -25,6 +25,7 @@ static func write(game):
 		"solved": game.solved, "rewarded": game.rewarded,
 		"deep_solved": game.expedition.deep.solved, "opened": game.expedition.opened, "visited": game.expedition.visited,
 		"discovered": game.discovered, "seed": game.deposits.world_seed, "starter_seam":game.deposits.starter_seam,
+		"legacy_voids":game.deposits.legacy_voids,
 		"drops": game.deposits.snapshot(), "collected": game.deposits.collected, "holes": game.terrain.holes,
 		"position": game.player.position, "yaw": game.player.rotation.y,
 		"pitch": game.camera.rotation.x
@@ -89,6 +90,7 @@ static func restore(game):
 	game.expedition.opened = data.get("opened",{})
 	game.discovered = data.get("discovered",{})
 	game.deposits.generate(data.seed,data.get("starter_seam",false))
+	game.deposits.migrate_seams(data)
 	game.deposits.collected = data.collected
 	game.social.restore(data.get("social",{}))
 	game.town.restore(data.get("town",{}))

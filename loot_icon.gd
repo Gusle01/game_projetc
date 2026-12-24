@@ -66,6 +66,10 @@ func _draw():
 				for p in [Vector2(-4,-6),Vector2(6,-1),Vector2(-2,7)]: draw_circle(p,3,dark)
 			else:
 				for i in range(-2,3): draw_line(Vector2(0,12),Vector2(i*5,-10),dark,2)
+		53:
+			for i in 4:
+				poly([o,Vector2.UP.rotated(i*PI/2)*17,Vector2.UP.rotated((i+1)*PI/2)*17],[light,c,dark,c][i])
+			draw_line(Vector2(0,-17),o,Color.WHITE,2,true)
 		47,48,49:
 			ring(Vector2(0,4),11,GOLD,4)
 			poly([Vector2(-9,-9),Vector2(0,-17),Vector2(9,-9),Vector2(0,0)],c)

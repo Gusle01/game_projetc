@@ -104,6 +104,10 @@ func draw_stats():
 		gear.queue_redraw()
 	var name_tag = game.engraving.title(game.equipped)
 	if game.tool.rank>0: name_tag += " +%d" % game.tool.rank
+	var condition = 1.0-game.forge.service.wear[game.equipped]/200.0
+	draw_line(Vector2(74,111),Vector2(210,111),Color("483a37"),3)
+	if condition>0:
+		draw_line(Vector2(74,111),Vector2(74+136*condition,111),Color("ff916c" if condition<=0.2 else "82dfba"),3)
 	fit_caption(73,102,141,name_tag,game.Catalog.TINTS[game.engraving.tiers[game.equipped]],17)
 	var depth = clampf(0.5-game.player.position.y,0,game.terrain.LIMIT)
 	right_label(286,102,Loc.t("내 집") if game.lodge.inside else (Loc.t("지상") if depth<0.1 else "%.1f m" % depth),"a4dbe2")

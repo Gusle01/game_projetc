@@ -10,9 +10,9 @@ func run():
 	game.save_path = path
 	root.add_child(game)
 	for tick in 15: await physics_frame
-	assert(game.LOOT.size()==50 and game.VALUES.size()==50)
-	assert(game.deposits.COLORS.size()==50 and game.Catalog.TIERS.size()==50)
-	for i in 50:
+	assert(game.LOOT.size()==54 and game.VALUES.size()==54)
+	assert(game.deposits.COLORS.size()==54 and game.Catalog.TIERS.size()==54)
+	for i in game.LOOT.size():
 		assert(game.Catalog.hint(i)!="")
 		if i not in game.Catalog.CHESTS and i not in [30,31,32]: assert(game.deposits.ores.values().has(i))
 	game.progress.upgrade(0)
