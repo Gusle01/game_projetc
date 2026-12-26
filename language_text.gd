@@ -2,6 +2,12 @@ extends RefCounted
 
 # Korean source text → English, Japanese
 const TEXT = {
+	"이전 백업에서 복구했어요.": ["Recovered from the previous backup.", "前回のバックアップから復元しました。"],
+	"저장 손상 · 다른 광산을 선택하세요.": ["Damaged save · Select another mine.", "セーブ破損 · 別の鉱山を選んでください。"],
+	"4m 이내 천장 보강 · 낙석 피해 절반": ["Brace roof within 4m · Half rockfall damage", "4m以内の天井を補強・落石被害半減"],
+	"천장 붕괴 · 2.5m 대피 또는 [%s] 지지대": ["Cave-in · Move 2.5m or build a support [%s]", "崩落 · 2.5m離れるか[%s]で支柱を設置"],
+	"천장 붕괴 · 안전 거리 확보": ["Cave-in · Safe distance", "崩落 · 安全な距離を確保"],
+	"지지대가 천장을 받쳐 주고 있어요.": ["The support secured the roof.", "支柱で天井を補強しました。"],
 	"이미 가능": ["already possible", "標準で可能"],
 	"금속을 가열해 날을 벼리는 중입니다.": ["Heating the metal and forging the edge.", "金属を熱して刃を鍛えています。"],
 	"집에서 광물 2개로 제작하면 수리까지 완료돼요. 지상에서 무료로 교체하세요.": ["Craft at home with 2 minerals to repair the tool. Swap free on the surface.", "自宅で鉱物2個を使って製作すると修理も完了。地上で無料交換できます。"],

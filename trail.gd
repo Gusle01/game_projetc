@@ -15,6 +15,7 @@ var treasure = {}
 var spent = {}
 var current = {}
 var last = {}
+var roof = preload("res://roof_stability.gd").new()
 var warning = 0.0
 var target = Vector3.ZERO
 
@@ -23,10 +24,11 @@ func _ready():
 	process_mode = Node.PROCESS_MODE_PAUSABLE
 
 func state():
-	return {"rooms":rooms,"opened":opened,"spent":spent,"current":current,"last":last,"warning":warning,"target":target}
+	return {"roof":roof.state(),"rooms":rooms,"opened":opened,"spent":spent,"current":current,"last":last,"warning":warning,"target":target}
 
 # Reinstall the same ore IDs before restoring dropped items and discovery records.
 func layout(data):
+	roof.restore(data.get("roof",{}))
 	opened = data.get("opened",{})
 	spent = data.get("spent",{})
 	current = data.get("current",{})
@@ -196,7 +198,7 @@ func strike(removed):
 			if not game.tool.reduced: burst(Vector3(cell))
 			game.sound.play("rare")
 			return
-	if warning>0 or game.player.position.y>=0: return
+	if roof.remaining>0 or warning>0 or game.player.position.y>=0: return
 	for cell in removed:
 		var band = floori(-cell.y/20.0)
 		if spent.has(band) or (band<1 and not game.layout.data.is_empty()): continue
@@ -235,6 +237,7 @@ func exposed():
 	return game.player.position.distance_to(target)<1.6
 
 func tick(dt):
+	roof.tick(game,dt)
 	if game.player.position.y< -0.5: begin()
 	elif game.player.position.y>=0 and game.player.is_on_floor() and current.get("depth",0)>1 and finish():
 		game.SaveData.write(game)

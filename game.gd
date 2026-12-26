@@ -79,6 +79,8 @@ var timer = 0.0
 var recall = 0.0
 const SaveData = preload("res://save_data.gd")
 const Preferences = preload("res://preferences.gd")
+var from_backup = false
+var unreadable = false
 var save_path = Preferences.DEFAULT_SAVE
 var mine_index = 0
 var vsync_enabled = true
@@ -766,6 +768,7 @@ func dig(hit,normal=Vector3.UP,blast=false,focused=false):
 	lodge.dig_pose(hit)
 	lodge.uncover(removed)
 	if risk.active<0: trail.strike(removed)
+	if focused or blast: trail.roof.inspect(self,removed)
 	if blast: SaveData.write(self)
 
 func home(show_report=false,record_point=true):

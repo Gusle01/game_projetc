@@ -468,12 +468,13 @@ func refresh_content():
 	if shop==-3:
 		title_scene.present(game)
 		for i in mine_buttons.size():
-			var exists = game.resumed if i==game.mine_index else FileAccess.file_exists(game.Preferences.MINES[i])
+			var exists = (game.resumed or game.unreadable) if i==game.mine_index else game.SaveData.exists(game.Preferences.MINES[i])
 			if i==0 and not exists:
 				for version in range(2,8):
-					if FileAccess.file_exists("user://yard_v%d.save" % version): exists = true
+					if game.SaveData.exists("user://yard_v%d.save" % version): exists = true
 			mine_buttons[i].text = ("●  " if exists else "○  ")+Loc.t("광산 %d") % (i+1)
 			mine_buttons[i].tooltip_text = Loc.t("저장된 광산 불러오기") if exists else Loc.t("빈 광산에서 새 탐험 시작")
+		start.disabled = game.unreadable
 		start.text = Loc.t("이어서 탐험하기    [Enter]") if game.resumed else Loc.t("탐험 시작    [Enter]")
 		return
 	if shop==BOOK:
@@ -815,6 +816,7 @@ func confirm():
 		return
 	if not action.visible or action.disabled: return
 	if shop==-3:
+		if game.unreadable: return
 		game.started = true
 		dismiss()
 		return

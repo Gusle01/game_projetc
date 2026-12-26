@@ -185,7 +185,15 @@ func _draw():
 	feed.position.y = 99 if compact else (182 if game.workshop.freight else 131)
 	draw_hints()
 	draw_stats()
-	if game.trail.warning>0:
+	var roof = game.trail.roof
+	if roof.remaining>0:
+		var danger = roof.exposed(game)
+		var label = Loc.t("천장 붕괴 · 2.5m 대피 또는 [%s] 지지대")%game.keys.key(KEY_G) if danger else Loc.t("천장 붕괴 · 안전 거리 확보")
+		draw_style_box(panel,Rect2(374,169,532,52))
+		fit_caption(390,199,432,label,"ffb286" if danger else "82f1c6",18)
+		right_label(889,199,Loc.t("%.1f초")%roof.remaining,"fff3ce")
+		draw_line(Vector2(391,211),Vector2(391+497*roof.remaining/roof.DELAY,211),Color("ff9469" if danger else "82f1c6"),3)
+	elif game.trail.warning>0:
 		var danger_zone = game.trail.exposed()
 		draw_style_box(panel,Rect2(470,169,340,47))
 		var prompt = Loc.t("낙석 경고   ·   1.6m 벗어나세요") if danger_zone else Loc.t("안전 거리 확보")

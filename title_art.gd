@@ -46,6 +46,7 @@ func word(x,y,txt,px,tint):
 	draw_string_outline(font,pos,txt,HORIZONTAL_ALIGNMENT_LEFT,-1,px,5,Color(tint))
 	draw_string(font,pos,txt,HORIZONTAL_ALIGNMENT_LEFT,-1,px,Color(tint))
 
+var recovery = ""
 var resume = false
 var best = 0.0
 var wallet = ""
@@ -54,6 +55,9 @@ var total = 0
 
 func present(game):
 	resume = game.resumed
+	recovery = ""
+	if game.from_backup: recovery = Loc.t("이전 백업에서 복구했어요.")
+	if game.unreadable: recovery = Loc.t("저장 손상 · 다른 광산을 선택하세요.")
 	best = game.progress.record
 	wallet = game.hud.money(game.cash)
 	finds = game.discovered.size()
@@ -75,7 +79,9 @@ func draw_start():
 	draw_circle(Vector2(122,385),14,Color("184e52"))
 	draw_circle(Vector2(122,385),6,Color("77ebc6"))
 	caption(148,393,Loc.t("저장된 탐험") if resume else Loc.t("첫 탐험"),"87f0d4",21)
-	if resume:
+	if recovery!="":
+		caption(111,428,recovery,"ffcf8d",18)
+	elif resume:
 		draw_string(font,Vector2(262,392),Loc.t("최고 깊이  %.1f m") % best,HORIZONTAL_ALIGNMENT_RIGHT,299,20,Color("ffdc84"))
 		caption(111,428,Loc.t("발견물  %d / %d") % [finds,total],"e6f3ed",18)
 		draw_string(font,Vector2(286,428),Loc.t("소지금  ")+wallet,HORIZONTAL_ALIGNMENT_RIGHT,275,18,Color("e6f3ed"))
@@ -160,4 +166,4 @@ func _draw():
 	star(accent_x,110,24,"fff4c0")
 	star(accent_x+40,151,12,"fff4c0")
 	draw_start()
-	caption(104,682,"v0.37","ffdda3",17)
+	caption(87,680,"0.37 RC1","ffdda3",16)

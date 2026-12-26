@@ -6,7 +6,7 @@ const _NAMES = ["횃불","전등","나무 발판","보관함","표지판","간�
 static var NAMES:
 	get: return Loc.group("building.NAMES", _NAMES)
 
-const _DESC = ["따뜻한 불빛 · 5m","넓은 조명 · 9m","벽에 붙여 통로 연결","발굴품 20개 보관","메모 작성 · 지도에 표시","주변 3m에서 체력 회복","주변 4m에서 낙석 피해 절반"]
+const _DESC = ["따뜻한 불빛 · 5m","넓은 조명 · 9m","벽에 붙여 통로 연결","발굴품 20개 보관","메모 작성 · 지도에 표시","주변 3m에서 체력 회복","4m 이내 천장 보강 · 낙석 피해 절반"]
 static var DESC:
 	get: return Loc.group("building.DESC", _DESC)
 

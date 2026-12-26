@@ -2,9 +2,14 @@ extends RefCounted
 
 const Loc = preload("res://locales.gd")
 
+const FIELDS = ["cash","bag","bread","maximum","stamina","drill","capacity","lift","express","deepest","checkpoint","relic"]
+
+static func exists(path):
+	return FileAccess.file_exists(path) or FileAccess.file_exists(path+".bak")
+
 static func write(game):
 	var path = game.save_path
-	if path.is_empty(): return
+	if path.is_empty(): return false
 	var data = {
 		"layout": game.layout.data,
 		"quality": game.quality.state(),
@@ -31,7 +36,7 @@ static func write(game):
 		"pitch": game.camera.rotation.x
 	}
 	data.merge(game.Preferences.capture(game))
-	for key in ["cash","bag","bread","maximum","stamina","drill","capacity","lift","express","deepest","checkpoint","relic"]:
+	for key in FIELDS:
 		data[key] = game.get(key)
 	var file = FileAccess.open(path+".tmp",FileAccess.WRITE)
 	if file:
@@ -39,32 +44,55 @@ static func write(game):
 		file.flush()
 		var ok = file.get_error()==OK
 		file.close()
-		if ok and DirAccess.rename_absolute(path+".tmp",path)==OK: return
+		if ok and commit(game,path): return true
 	game.message(Loc.t("저장 실패 · 디스크 여유 공간을 확인하세요"))
+	return false
+
+static func commit(game,path):
+	# Keep a previously loaded fallback intact while replacing a broken main save.
+	var previous = path+".bad" if game.from_backup else path+".bak"
+	var moved = FileAccess.file_exists(path)
+	if moved and DirAccess.rename_absolute(path,previous)!=OK: return false
+	if DirAccess.rename_absolute(path+".tmp",path)!=OK:
+		if moved: DirAccess.rename_absolute(previous,path)
+		return false
+	game.from_backup = false
+	return true
+
+static func read_slot(path):
+	if not FileAccess.file_exists(path): return {}
+	var file = FileAccess.open(path,FileAccess.READ)
+	if not file or file.get_length()<8: return {}
+	# store_var prefixes its payload with the byte count. Reject truncated files before decoding.
+	if file.get_32()!=file.get_length()-4: return {}
+	file.seek(0)
+	var data = file.get_var()
+	if not data is Dictionary or data.get("version") not in [2,3,4,5,6,7,8]: return {}
+	if not data.has_all(FIELDS+["holes","collected","seed","position","yaw","pitch"]): return {}
+	if not data.bag is Array or not data.holes is Dictionary or not data.collected is Dictionary: return {}
+	if not data.position is Vector3 or not data.position.is_finite(): return {}
+	for kind in data.bag:
+		if not kind is int or kind<0 or kind>=preload("res://catalog.gd").VALUES.size(): return {}
+	return data
 
 static func restore(game):
 	var path = game.save_path
-	if path=="user://yard_v8.save" and not FileAccess.file_exists(path):
-		path = "user://yard_v7.save"
-	if path=="user://yard_v7.save" and not FileAccess.file_exists(path):
-		path = "user://yard_v6.save"
-	if path=="user://yard_v6.save" and not FileAccess.file_exists(path):
-		path = "user://yard_v5.save"
-	if path=="user://yard_v5.save" and not FileAccess.file_exists(path):
-		path = "user://yard_v4.save"
-	if path=="user://yard_v4.save" and not FileAccess.file_exists(path):
-		path = "user://yard_v3.save"
-	if path=="user://yard_v3.save" and not FileAccess.file_exists(path):
-		path = "user://yard_v2.save"
-	if path.is_empty() or not FileAccess.file_exists(path): return false
-	var file = FileAccess.open(path,FileAccess.READ)
-	var data = file.get_var() if file else null
-	var fields = ["cash","bag","bread","maximum","stamina","drill","capacity","lift","express","deepest","checkpoint","relic"]
-	if not data is Dictionary or data.get("version") not in [2,3,4,5,6,7,8] or not data.has_all(fields+["holes","collected","seed","position","yaw","pitch"]):
+	if path.is_empty(): return false
+	if path==game.Preferences.DEFAULT_SAVE and not exists(path):
+		for version in range(7,1,-1):
+			path = "user://yard_v%d.save"%version
+			if exists(path): break
+	if not exists(path): return false
+	var data = read_slot(path)
+	if data.is_empty():
+		data = read_slot(path+".bak")
+		game.from_backup = not data.is_empty()
+	if data.is_empty():
+		game.unreadable = true
 		game.save_path = ""
 		game.message(Loc.t("저장 파일을 읽지 못했습니다. 원본을 보호하려고 자동 저장을 껐어요."))
 		return false
-	for key in fields: game.set(key,data[key])
+	for key in FIELDS: game.set(key,data[key])
 	game.travel.restore(data.get("travel",{}))
 	game.atlas.restore(data.get("atlas",{}))
 	game.building.restore(data.get("building",{}))
