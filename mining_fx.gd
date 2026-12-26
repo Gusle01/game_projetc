@@ -202,7 +202,12 @@ func _physics_process(dt):
 			node.global_position = contact.position+n*(radius+0.001)
 			var tangent = chip.velocity.slide(n)
 			chip.velocity = tangent*0.63-n*chip.velocity.dot(n)*0.31
-			chip.spin *= 0.48
+			# Transfer glancing momentum to rotation on the contact plane.
+			if tangent.length_squared()>0.09:
+				chip.axis = n.cross(tangent).normalized()
+				chip.spin = minf(19.0,tangent.length()/radius)*0.63
+			else:
+				chip.spin *= 0.36
 			chip.resting = n.y>0.65 and chip.velocity.length_squared()<0.12
 		else:
 			node.global_position += step

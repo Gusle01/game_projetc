@@ -45,6 +45,13 @@ void fragment() {
 		base *= 1.09;
 	}
 	float dirt = buildup*smoothstep(0.33,0.53,local.y+0.07*packed_map.g)*smoothstep(0.36,0.73,packed_map.g+0.21*grain);
+	// Reuse the high frequency normal map for directional abrasion on forged steel.
+	if (steel) {
+		float grit = texture(arm,UV*vec2(2.0,9.0)).g;
+		float score = smoothstep(0.56,0.85,grit)*(0.15+0.48*edge);
+		base = mix(base,vec3(0.63,0.65,0.66),score);
+		packed_map.g = mix(packed_map.g,0.31,score);
+	}
 	vec3 worn = mix(base,vec3(0.34,0.37,0.39),edge*0.58);
 	ALBEDO = mix(worn,residue*0.52,dirt*0.86);
 	AO = packed_map.r;

@@ -134,12 +134,21 @@ func collapse(cells):
 			body.gravity_scale = 18.0/ProjectSettings.get_setting("physics/3d/default_gravity")
 			body.position = Vector3(p)+Vector3(0.25*(i-1),-0.24,0.16*sin(p.x+i))
 			body.angular_velocity = Vector3(2+i,4,2-i)
+			body.linear_velocity = Vector3((i-1)*0.74,-0.32,0.55*sin(p.x*2+p.z+i))
+			body.continuous_cd = true
+			body.physics_material_override = PhysicsMaterial.new()
+			body.physics_material_override.bounce = 0.09 if sand else 0.24
+			body.physics_material_override.friction = 0.86 if sand else 0.65
 			var shape = CollisionShape3D.new()
 			shape.shape = SphereShape3D.new()
 			shape.shape.radius = 0.11 if sand else 0.16
 			body.add_child(shape)
 			debris.add_child(body)
-			var mesh = game.box(body,Vector3.ZERO,Vector3(1.4,1.1,1.7)*shape.shape.radius,tint)
+			var mesh = MeshInstance3D.new()
+			mesh.mesh = game.mining.shard(3 if sand else 5)
+			mesh.scale = Vector3.ONE*shape.shape.radius*15.0
+			mesh.material_override = preload("res://finishes.gd").aged(tint,false)
+			body.add_child(mesh)
 			var fade = body.create_tween()
 			mesh.visibility_range_begin = 0.38
 			fade.tween_interval(0.85)

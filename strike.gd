@@ -78,7 +78,8 @@ func advance(g,dt,pressed):
 		point = target.position
 		normal = target.normal
 		elapsed = 0.0
-		duration = minf([0.133,0.1,0.05,0.034][g.equipped],g.dig_interval(-point.y)*0.29)
+		var portion = 0.43 if g.equipped==1 else 0.29
+		duration = minf([0.133,0.155,0.05,0.034][g.equipped],g.dig_interval(-point.y)*portion)
 		if g.equipped<2: g.sound.sweep(g.equipped)
 	else:
 		elapsed += dt

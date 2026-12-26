@@ -4,7 +4,10 @@ const WALL = ["5b3831","243543","903e36","413654","294759"]
 var game
 
 func block(x,y,z,w,h,d,color):
-	return game.box(self,Vector3(x,y,z),Vector3(w,h,d),color)
+	var part = game.box(self,Vector3(x,y,z),Vector3(w,h,d),color)
+	if color=="a5814e": part.material_override = preload("res://finishes.gd").aged(color)
+	elif color=="593137": part.material_override = preload("res://finishes.gd").plank(color)
+	return part
 
 func build(town,id,p):
 	game = town.game

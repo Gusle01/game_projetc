@@ -187,4 +187,4 @@ func _draw():
 	draw_start()
 	tile(Rect2(80,641,86,54),"102732",10)
 	caption(94,664,"v0.37","b8d3d9",16)
-	caption(103,685,"RC6","ffcf79",16)
+	caption(103,685,"RC7","ffcf79",16)

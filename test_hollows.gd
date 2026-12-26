@@ -42,8 +42,10 @@ func run():
 	h = g.hollows
 	assert(h.rooms==plan and h.opened.has(1) and h.visited.has(1) and h.nearby()<0)
 	assert(g.deposits.loose[seam].grade==grade and g.cash==cash)
-	g.player.position = Vector3(seam)+Vector3(0,-0.6,0.55)
-	g.camera.look_at(Vector3(seam))
+	# Released pieces can start on the exposed face, offset from the cell center.
+	var target = g.deposits.loose[seam].global_position
+	g.player.position = target+Vector3(0,-0.6,0.35)
+	g.camera.look_at(target)
 	g.pickup()
 	assert(g.bag==[2] and g.quality.best[2]==grade)
 	g.player.position = Vector3(plan[2][0])

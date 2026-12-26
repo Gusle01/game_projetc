@@ -6,6 +6,7 @@ uniform sampler2D geology : repeat_enable, filter_linear_mipmap;
 uniform float purity = -1.0;
 uniform float water = 0.0;
 uniform float cleaned = 0.0;
+uniform float glow = 0.0;
 uniform float grade = 0.0;
 uniform bool copper = false;
 uniform int ore_id = -1;
@@ -40,7 +41,12 @@ void fragment() {
 		vec3 host = vec3(0.125,0.115,0.106)*(0.22+grain.r+0.54*grit.r);
 		if (copper) host = mix(host,vec3(0.04,0.26,0.19),smoothstep(0.37,0.50,field)*0.78);
 		body = mix(host,body*(0.44+1.28*grit.r),fleck)*(1.0-grain.a*0.44);
-		lustre *= 0.10+0.9*fleck;
+		// Fine metallic grains follow the fracture, embedded in dull host rock.
+		float scatter = smoothstep(0.51,0.76,grit.b+grain.g*0.14);
+		float rind = smoothstep(0.38,0.58,grain.a+grit.a*0.3);
+		body *= 1.0-0.34*rind*(1.0-fleck);
+		body += tint*fleck*scatter*0.21;
+		lustre *= (0.10+0.9*fleck)*(0.83+0.36*scatter);
 		AO = 1.0-0.52*grain.a;
 		NORMAL = normalize(n+vec3(dFdx(field),dFdy(field),0.0)*0.55);
 	} else if (crystal) {
@@ -114,6 +120,6 @@ void fragment() {
 		ROUGHNESS = mix(ROUGHNESS,0.1,sheet);
 		lustre += vec3(0.64,1.12,1.51)*sheet;
 	}
-	EMISSION = body * (crystal ? 0.115 : 0.048)
+	EMISSION = glow*tint*(0.12+height*0.86)*(0.35+grain.g)+body * (crystal ? 0.115 : 0.048)
 		+ lustre * (0.14*stripe + 0.16*rim + 0.035*height);
 }

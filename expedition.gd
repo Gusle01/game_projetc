@@ -88,12 +88,14 @@ func decorate(i,base):
 			var foot = Vector3(3.4*side,base.y,z)+offset(i)
 			light_at(foot+Vector3.UP*1.2,hue,1.7)
 			for j in 5:
-				var tip = game.deposits.model(i+4)
+				var tip = game.deposits.loot_model(i+4)
 				add_child(tip)
 				tip.rotation = Vector3(0.15,j*0.73,(j-2)*0.25)
 				tip.scale = Vector3(1.3,rng.randf_range(1.5,4),1.3)
 				tip.position = foot+Vector3((j-2)*0.18,tip.scale.y*0.25,j%2*0.3)
-				tip.material_override.emission = Color(hue)*0.36
+				tip.material_override = tip.material_override.duplicate()
+				tip.material_override.set_shader_parameter("tint",Color(hue))
+				tip.material_override.set_shader_parameter("glow",0.21)
 	if i==1:
 		# A silent clock hangs in a bronze arch behind the second chest.
 		for side in [-1,1]:
@@ -118,22 +120,39 @@ func make_chest(parent,base,is_open):
 	var root = Node3D.new()
 	parent.add_child(root)
 	root.position = base
-	game.box(root,Vector3(0,0.32,0),Vector3(1.48,0.64,0.84),"a0502e")
-	for y in [0.08,0.3,0.56]:
-		game.box(root,Vector3(0,y,0.428),Vector3(1.44,0.026,0.018),"542923")
+	var finish = preload("res://finishes.gd")
+	var brass = finish.aged("e8af55")
+	var iron = finish.aged("62584d")
+	# Hollow box and moving lid share the original hinge and interaction point.
+	game.box(root,Vector3(0,0.07,0),Vector3(1.46,0.13,0.84),"72412a").material_override = finish.plank("72412a")
+	for side in [-1,1]:
+		for j in 3:
+			var board = game.box(root,Vector3(0,0.218+j*0.17,side*0.38),Vector3(1.46,0.163,0.076),"865434")
+			board.material_override = finish.plank(["995730","b67744","a6653b"][j])
+		game.box(root,Vector3(0.69*side,0.38,0),Vector3(0.08,0.51,0.68),"72412a").material_override = finish.plank("864e32")
 	var lid = Node3D.new()
 	root.add_child(lid)
 	lid.position = Vector3(0,0.64,-0.42)
-	game.box(lid,Vector3(0,0.14,0.42),Vector3(1.5,0.28,0.86),"cb6838")
+	for j in 5:
+		var h = 0.26-0.029*(j-2)*(j-2)
+		game.box(lid,Vector3(0,h*0.5,0.076+j*0.172),Vector3(1.5,h,0.169),"b67744").material_override = finish.plank("b67744")
 	for side in [-1,1]:
-		game.box(root,Vector3(side*0.57,0.32,0),Vector3(0.12,0.67,0.88),"ffd15b")
-		game.box(lid,Vector3(side*0.57,0.14,0.42),Vector3(0.12,0.3,0.89),"ffd15b")
-		for y in [0.105,0.49]:
-			game.box(root,Vector3(0.57*side,y,0.446),Vector3(0.055,0.055,0.025),"8b4a24")
-	game.box(lid,Vector3(0,0.04,0.868),Vector3(1.54,0.09,0.046),"7b381d")
+		var x = side*0.56
+		game.box(root,Vector3(x,0.32,0),Vector3(0.104,0.64,0.87),"574735").material_override = iron
+		for j in 3:
+			var strap = game.box(lid,Vector3(x,0.20-0.046*abs(j-1),0.42+(j-1)*0.3),Vector3(0.108,0.17,0.31),"574735")
+			strap.material_override = iron
+			strap.rotation.x = (j-1)*0.36
+		for y in [0.10,0.53]:
+			game.box(root,Vector3(x,y,0.445),Vector3(0.044,0.044,0.024),"d9a053").material_override = brass
+	for y in [0.045,0.605]:
+		for side in [-1,1]:
+			game.box(root,Vector3(0,y,0.42*side),Vector3(1.5,0.06,0.025),"d9a053").material_override = brass
+			game.box(root,Vector3(0.73*side,y,0),Vector3(0.035,0.06,0.83),"d9a053").material_override = brass
+	game.box(lid,Vector3(0,0.055,0.862),Vector3(1.54,0.075,0.046),"d9a053").material_override = brass
 	var latch = game.box(lid,Vector3(0,0.01,0.89),Vector3(0.24,0.29,0.08),"ffd572")
 	latch.material_override.emission_enabled = true
-	latch.material_override.emission = Color("ffc251")*0.65
+	latch.material_override.emission = Color("ffc251")*0.25
 	game.box(latch,Vector3(0,0.026,0.05),Vector3(0.087,0.087,0.025),"352430").rotation.z = PI/4
 	game.box(latch,Vector3(0,-0.038,0.05),Vector3(0.044,0.09,0.025),"352430")
 	latch.visible = not is_open

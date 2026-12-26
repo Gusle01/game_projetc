@@ -57,10 +57,14 @@ func build(i):
 	rig.add_child(model)
 	var skin = model.mesh.surface_get_material(0).duplicate()
 	skin.albedo_color = Color("f5e6da")
-	skin.roughness = 0.73
+	skin.roughness = 0.64
+	skin.metallic_specular = 0.30
 	model.set_surface_override_material(0,skin)
 	var cloth = model.mesh.surface_get_material(1).duplicate()
 	cloth.albedo_color = Color(["edc39c","91b9cb","ffd5b6","aecee5","f2b076","b7c8a4","9dd1be","cca57d"][i])
+	cloth.albedo_color = cloth.albedo_color.lerp(Color("b99e82"),0.16)
+	cloth.roughness = 0.88
+	cloth.metallic_specular = 0.22
 	model.set_surface_override_material(1,cloth)
 	if i in [0,2,3]:
 		preload("res://apron.gd").attach(rig,{0:"834624",2:"e9cea0",3:"36594f"}[i])

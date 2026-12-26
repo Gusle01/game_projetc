@@ -172,6 +172,13 @@ func hands():
 	grip.add_child(cuff)
 	cuff.position = WRIST
 	cuff.rotation.x = PI/2
+	# A rounded leather gusset bridges the glove and rigid strap during wrist flexion.
+	var gusset = SphereMesh.new()
+	gusset.radius = 0.069
+	gusset.height = 0.138
+	gusset.radial_segments = 18
+	gusset.rings = 8
+	part(cuff,Vector3.DOWN*0.007,gusset,"573c28").material_override = LEATHER
 	tube(cuff,Vector3.UP*0.027,0.102,0.079,0.067,"573c28").material_override = LEATHER
 	for y in [-0.017,0.066]:
 		var radius = 0.069 if y<0 else 0.079
@@ -411,6 +418,21 @@ func reinforce_motor(motor):
 		for j in [1,3,5]:
 			shine(collar(bit,0.255+j*0.045,0.016,0.096-j*0.012,hue()))
 
+# In view-model units. Solve the elbow on the intersection of the upper
+# arm and forearm spheres. The pole keeps the elbow outside the sight line.
+const FOREARM = 0.78
+const UPPER_ARM = 0.79
+const POINT = Vector3(0.325,0.347,0)
+const PICK_CONTACT = Vector3(-0.96,1.34,0.11)
+
+func elbow_for(wrist):
+	var shoulder = Vector3(0.69,-0.48,0.31)
+	var axis = (shoulder-wrist).normalized()
+	var distance = minf(shoulder.distance_to(wrist),UPPER_ARM+FOREARM-0.001)
+	var along = (FOREARM*FOREARM-UPPER_ARM*UPPER_ARM+distance*distance)/(2*distance)
+	var pole = Vector3(0.68,-1,0).slide(axis).normalized()
+	return wrist+axis*along+pole*sqrt(maxf(0,FOREARM*FOREARM-along*along))
+
 func animate(dt, swing, speed):
 	age += dt
 	if rank>=3:
@@ -420,7 +442,7 @@ func animate(dt, swing, speed):
 	if display_only: return
 	# swing counts down from 1 to 0 within one strike, even with speed upgrades.
 	var t = 1.0-swing
-	var load_back = sin(PI*smoothstep(0.0,0.72,windup)) if not reduced else 0.0
+	var load_back = sin(PI*smoothstep(0.0,0.65,windup)) if not reduced else 0.0
 	# The input windup reaches the face before the terrain breaks.
 	var reach = [0.115,0.105,0.14,0.12][kind]
 	# Compress the grip on contact, then release without rotating the camera
@@ -431,9 +453,10 @@ func animate(dt, swing, speed):
 		compression = resistance*smoothstep(0.0,reach,t)*(1.0-smoothstep(hold,hold+0.13,t))
 		if t>reach and t<0.40:
 			t = reach+(0.40-reach)*maxf(0.0,t-hold)/(0.40-hold)
-	var drive = smoothstep(0.28,0.75,windup) if windup>0 else 1.0
+	var drive = smoothstep(0.18,1.0,windup) if windup>0 else 1.0
 	var hit = drive*(1.0-smoothstep(0.22,0.63 if kind<2 else 0.76,t))
 	if windup>0: hit = drive
+	if kind==1 and windup==0: hit = 1.0-smoothstep(0.08,0.87,t)
 	var rebound = sin(PI*smoothstep(0.22,0.58,t))*resistance
 	var lift = sin(PI*smoothstep(0.42,1,t))
 	if reduced: rebound = 0.0
@@ -448,21 +471,26 @@ func animate(dt, swing, speed):
 	grip.position = Vector3(0.48,-0.324+sway,-0.65)
 	if kind<2:
 		var steel = kind==1
-		grip.position += Vector3(-0.276 if steel else -0.263,0.275,-0.22)*hit
-		grip.position += Vector3(0.026,-0.026,0.074)*rebound
-		grip.position += Vector3(0.018,0.055,0.071)*lift
-		grip.rotation = Vector3(-0.68-0.93*hit+0.18*lift+0.12*rebound,0.06+0.12*hit,0.27-0.25*hit)
-		# Scoop with the wooden handle, cut diagonally with the steel edge.
 		if steel:
-			grip.rotation.y += 0.54+0.75*hit
-			grip.rotation.x += 0.25-0.32*hit
-			grip.rotation.z += 0.21*hit
+			# The point, not the centre of the head, lands on the reticle.
+			var contact = Basis.from_euler(PICK_CONTACT)
+			var end = Vector3(0,0,-1.32)-contact*POINT
+			grip.position = grip.position.lerp(end,hit)
+			grip.position += Vector3(0.054,0.06,-0.02)*sin(hit*PI)
+			grip.position += Vector3(0.022,-0.022,0.066)*rebound
+			grip.position += Vector3(0.012,-0.036,0.060)*lift
+			grip.basis = Basis.from_euler(Vector3(-0.43,0.60,0.27)).slerp(contact,hit)
+			grip.rotation.x += 0.12*rebound+0.08*lift
 			if embedded and not reduced and windup==0:
 				var bite = smoothstep(0.0,0.09,t)*(1.0-smoothstep(0.17,0.31,t))
 				grip.position.z -= 0.043*bite
 				grip.rotation.z += 0.095*bite-0.13*rebound
 				grip.position.x += 0.039*rebound
 		else:
+			grip.position += Vector3(-0.263,0.275,-0.22)*hit
+			grip.position += Vector3(0.026,-0.026,0.074)*rebound
+			grip.position += Vector3(0.018,0.055,0.071)*lift
+			grip.rotation = Vector3(-0.68-0.93*hit+0.18*lift+0.12*rebound,0.06+0.12*hit,0.27-0.25*hit)
 			var tip = smoothstep(0.53,0.76,t)
 			var toss = tip*(1.0-smoothstep(0.76,1.0,t))
 			grip.rotation.z -= 0.18*lift+0.54*toss*strength
@@ -481,7 +509,7 @@ func animate(dt, swing, speed):
 		if swing>0 and not reduced: bit.rotate_y(dt*(16+hit*(46 if solar else 27)))
 	if kind<2:
 		grip.position += Vector3(0.042,0.082,0.11)*load_back
-		grip.rotation += Vector3(0.42,-0.06,0.16)*load_back
+		grip.rotation += Vector3(0.22,-0.06,0.09)*load_back
 	else:
 		grip.position.z += 0.035*load_back
 		if windup>0 and not reduced: bit.rotate_y(dt*24)
@@ -499,7 +527,7 @@ func animate(dt, swing, speed):
 		grip.rotation.y += recovery*(0.13 if kind==0 else -0.10)
 		grip.position.y -= recovery*0.029*resistance
 	# Bend the leather and strap about the same wrist, leaving the fingers on the grip.
-	var elbow = Vector3(0.71,-0.58,-0.09)
+	var elbow = elbow_for(grip.transform*WRIST)
 	var forearm = grip.transform.affine_inverse()*elbow-WRIST
 	var bend = Basis(Quaternion(Vector3.BACK,forearm.normalized()))
 	cuff.basis = bend * Basis(Vector3.RIGHT,PI/2)

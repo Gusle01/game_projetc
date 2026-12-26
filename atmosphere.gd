@@ -150,14 +150,14 @@ func update(dt):
 		env.ambient_light_energy = 0.16+town.daylight*0.09
 		game.lodge.interior.lighting(town.daylight,town.weather.rain,shadows)
 	else:
-		env.ambient_light_color = town.surface_tint.lerp(Color("b5c3cc").lerp(palette,0.14),blend)
+		env.ambient_light_color = town.surface_tint.lerp(Color("a2b6c9").lerp(palette,0.14),blend)
 		env.ambient_light_energy = lerpf(town.surface_ambient,0.15-0.072*deep,blend)
 	var exterior = 0.0 if game.lodge.inside else 1.0-blend
 	var haze = town.weather.surface_fog()
 	var gold = town.twilight
-	env.tonemap_exposure = 0.86+exterior*(0.053*(1.0-town.daylight)-0.035*gold)
+	env.tonemap_exposure = 0.86+exterior*(0.053*(1.0-town.daylight)-0.05*gold)
 	env.adjustment_enabled = exterior>0.0
-	env.adjustment_contrast = 1.0+exterior*(0.047-0.02*town.weather.rain)
+	env.adjustment_contrast = 1.0+exterior*(0.066-0.02*town.weather.rain)
 	env.adjustment_saturation = 1.0-exterior*(0.09+0.14*town.weather.rain)
 	env.glow_enabled = shadows and exterior>0.0
 	env.glow_intensity = exterior*(0.22+0.15*gold)
