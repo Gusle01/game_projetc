@@ -1,6 +1,7 @@
 extends MultiMeshInstance3D
 
 var ground
+var density = 1.0
 var roots = []
 var terrain_cells = []
 
@@ -22,10 +23,10 @@ func build(terrain,weather):
 		var z = rng.randf_range(-5.43,7.1)
 		var edge = absf(x+0.32*sin(z*0.74))
 		if edge<1.03 or (z>5.9 and absf(x)<3.7): continue
-		var density = patches.get_noise_2d(x,z)
+		var patch_density = patches.get_noise_2d(x,z)
 		var outer = absf(x)>6.55
-		if not outer and density<rng.randf_range(-0.52,0.27): continue
-		var size = rng.randf_range(0.65,1.46)*(1.0+0.6*density)
+		if not outer and patch_density<rng.randf_range(-0.52,0.27): continue
+		var size = rng.randf_range(0.65,1.46)*(1.0+0.6*patch_density)
 		size *= 1.17 if outer else 0.26+0.47*smoothstep(1.1,5.9,edge)
 		var pose = Transform3D(Basis(Vector3.UP,rng.randf()*TAU).scaled(Vector3.ONE*size),Vector3(x,0.485,z))
 		roots.append(pose)
@@ -48,7 +49,7 @@ func refresh():
 		if cleared.has(terrain_cells[i]): continue
 		multimesh.set_instance_transform(count,roots[i])
 		count += 1
-	multimesh.visible_instance_count = count
+	multimesh.visible_instance_count = roundi(count*density)
 
 func tuft(rng,mat):
 	var st = SurfaceTool.new()

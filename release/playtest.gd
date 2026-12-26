@@ -28,5 +28,19 @@ func run():
 	if game.terrain.solid(Vector3i(0,0,4)):
 		quit(3)
 		return
+	game.menu.show_page(-4)
+	var settings = game.menu.settings
+	settings.select_quality(0)
+	for i in 5: await process_frame
+	if game.village.sun.shadow_enabled or not is_equal_approx(root.scaling_3d_scale,0.7):
+		quit(4)
+		return
+	settings.select_quality(2)
+	game.bag = [0,0,53]
+	game.menu.show_page(-1)
+	game.menu.sort_inventory(1)
+	if game.menu.inventory[0].kind!=53:
+		quit(5)
+		return
 	print("PACKAGED PLAY PASS")
 	game.menu.exit_game()

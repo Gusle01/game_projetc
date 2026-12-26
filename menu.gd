@@ -567,7 +567,7 @@ func refresh_content():
 		return
 	if shop==-4:
 		title.text = Loc.t("환경 설정")
-		balance.text = Loc.t("변경 사항은 바로 적용됩니다")
+		balance.text = Loc.t("3D 해상도와 프레임 제한은 즉시 적용됩니다.")
 		settings.refresh()
 		var links = HBoxContainer.new()
 		links.add_theme_constant_override("separation",12)

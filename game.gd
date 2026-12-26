@@ -79,6 +79,7 @@ var timer = 0.0
 var recall = 0.0
 const SaveData = preload("res://save_data.gd")
 const Preferences = preload("res://preferences.gd")
+var graphics = preload("res://graphics.gd").new()
 var from_backup = false
 var unreadable = false
 var save_path = Preferences.DEFAULT_SAVE
@@ -313,6 +314,7 @@ func _ready():
 	add_child(atmosphere)
 	atmosphere.setup(self)
 	building.setup()
+	graphics.apply(self)
 	started = get_tree().current_scene != self
 	if not started: menu.show_page(-3)
 

@@ -1,7 +1,7 @@
 #!/bin/bash
 # macOS packaging gate. Windows executable still needs a native play test.
 set -eo pipefail
-cd "$(dirname "$0")/../build/0.37.0-rc1"
+cd "$(dirname "$0")/../build/0.37.0-rc3"
 out=$PWD
 script="$PWD/../../release/playtest.gd"
 shasum -a 256 -c SHA256SUMS

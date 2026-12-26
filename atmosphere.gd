@@ -103,11 +103,13 @@ func update(dt):
 		zone = next
 		dust.color = Color("e4d9be").lerp(Color(game.expedition.HUES[zone]),0.18)
 		dust.direction = Vector3(0.2,1,0.15) if zone in [3,6,8] else Vector3(0.2,-1,0)
+	var quality = game.graphics.quality
 	var quiet = game.tool.reduced
+	var shadows = advanced and not quiet and quality>0
 	if last_quiet!=quiet:
 		last_quiet = quiet
 		if advanced:
-			game.village.env.ssao_enabled = not quiet
+			game.village.env.ssao_enabled = not quiet and quality==2
 			beam.light_volumetric_fog_energy = 1.15
 		for pool in game.expedition.abyss.pools:
 			pool.material_override.set_shader_parameter("quiet",quiet)
@@ -127,7 +129,7 @@ func update(dt):
 	if game.lodge.inside:
 		env.ambient_light_color = Color("bfd1df")
 		env.ambient_light_energy = 0.16+town.daylight*0.09
-		game.lodge.interior.lighting(town.daylight,town.weather.rain,advanced and not quiet)
+		game.lodge.interior.lighting(town.daylight,town.weather.rain,shadows)
 	else:
 		env.ambient_light_color = town.surface_tint.lerp(Color("b5c3cc").lerp(palette,0.14),blend)
 		env.ambient_light_energy = lerpf(town.surface_ambient,0.15-0.072*deep,blend)
@@ -138,7 +140,7 @@ func update(dt):
 	env.adjustment_enabled = exterior>0.0
 	env.adjustment_contrast = 1.0+exterior*(0.047-0.02*town.weather.rain)
 	env.adjustment_saturation = 1.0-exterior*(0.09+0.14*town.weather.rain)
-	env.glow_enabled = advanced and not quiet and exterior>0.0
+	env.glow_enabled = shadows and exterior>0.0
 	env.glow_intensity = exterior*(0.22+0.15*gold)
 	env.fog_sun_scatter = 0.26*exterior
 	env.fog_height = 0.44
@@ -146,7 +148,7 @@ func update(dt):
 	env.fog_enabled = blend>0.01 or haze>0.0001
 	env.fog_density = blend*(0.028+0.016*deep)+haze
 	if advanced:
-		var mist = not quiet and (blend>0.55 or haze>0.004)
+		var mist = quality==2 and not quiet and (blend>0.55 or haze>0.004)
 		if env.volumetric_fog_enabled!=mist: env.volumetric_fog_enabled = mist
 		if mist:
 			env.fog_density -= blend*(0.005+0.003*deep)
@@ -154,14 +156,14 @@ func update(dt):
 	env.fog_light_color = Color("536994").lerp(Color("b7c9d5"),town.daylight).lerp(Color("ffbb82"),gold*0.75) if haze>0 else palette.lerp(Color("313538"),0.52)
 	game.terrain.mat.set_shader_parameter("rain",town.weather.rain)
 	beam.visible = enabled and blend>0.01
-	beam.shadow_enabled = advanced and not quiet and beam.visible
+	beam.shadow_enabled = shadows and beam.visible
 	beam.light_energy = blend*brightness*0.01*(1.15 if room>=0 or inside else 1.68)
 	fill.light_energy = blend*0.31
 	game.lamp.light_energy = blend*(0.22 if enabled else 0.12)*(1.0-deep*0.26)
 	var power = blend*brightness*0.01 if enabled else 0.0
 	game.terrain.mat.set_shader_parameter("lamp_power",power)
 	dust.mesh.material.set_shader_parameter("lamp_power",power)
-	var floating = blend>0.7 and not quiet and not inside and DisplayServer.get_name()!="headless"
+	var floating = quality>0 and blend>0.7 and not quiet and not inside and DisplayServer.get_name()!="headless"
 	var water = depth>8 and not inside and zone not in [6,8]
 	game.terrain.mat.set_shader_parameter("groundwater",water)
 	seepage.update(dt,water and floating)

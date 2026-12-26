@@ -8,6 +8,11 @@ func run():
 	g.save_path = ""
 	seed(193092)
 	root.add_child(g)
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--quality="):
+			g.graphics.quality = clampi(arg.get_slice("=",1).to_int(),0,2)
+			g.graphics.apply(g)
+	print("quality ",g.graphics.quality," scale ",root.scaling_3d_scale)
 	print("world seed ",g.deposits.world_seed," viewport ",root.get_texture().get_size())
 	g.started = false
 	g.set_process_input(false)

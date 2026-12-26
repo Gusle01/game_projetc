@@ -2,6 +2,15 @@ extends RefCounted
 
 # Korean source text → English, Japanese
 const TEXT = {
+	"3D 해상도와 프레임 제한은 즉시 적용됩니다.": ["3D resolution and frame limits apply immediately.", "3D解像度とフレーム制限はすぐに反映されます。"],
+	"성능": ["Low", "軽量"],
+	"균형": ["Balanced", "標準"],
+	"고화질": ["High", "高画質"],
+	"제한 없음": ["Uncapped", "無制限"],
+	"화면에 초당 프레임 표시": ["Show frame rate in game", "ゲーム中にFPSを表示"],
+	"그림자와 안개 효과 최소화": ["Minimal shadows and fog", "影と霧を最小限に"],
+	"근거리 그림자와 기본 안개": ["Near shadows and standard fog", "近距離の影と通常の霧"],
+	"전체 그림자와 입체 안개": ["Full shadows and volumetric fog", "高精細な影と立体的な霧"],
 	"기본 순서": ["Default", "標準順"],
 	"판매액순": ["Sale value", "売却額順"],
 	"수량순": ["Quantity", "数量順"],

@@ -189,6 +189,10 @@ func _draw():
 	feed.position.y = 99 if compact else (182 if game.workshop.freight else 131)
 	draw_hints()
 	draw_stats()
+	if game.graphics.show_fps:
+		draw_style_box(panel,Rect2(585,20,110,32))
+		var fps = Engine.get_frames_per_second()
+		draw_string(font,Vector2(585,42),"%d FPS"%fps,HORIZONTAL_ALIGNMENT_CENTER,110,16,Color(Palette.ALERT if fps<30 else Palette.MINT))
 	var roof = game.trail.roof
 	if roof.remaining>0:
 		var danger = roof.exposed(game)

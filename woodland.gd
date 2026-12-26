@@ -7,6 +7,7 @@ const BARK = preload("res://nature/pine_bark.res")
 const OUTCROP = preload("res://nature/outcrop.res")
 var rng = RandomNumberGenerator.new()
 var trees = []
+var undergrowth = {}
 var town
 
 func build(village):
@@ -73,6 +74,8 @@ func plant(mesh,pos,s,moving=false):
 	node.visibility_range_end = 43 if s>1.1 or moving else 27
 	if pos.length()>19 or mesh.get_aabb().size.y<0.6:
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if not moving and mesh not in trees and pos.length()<19:
+		undergrowth[node] = node.visibility_range_end
 	if moving: town.weather.foliage.append(node)
 	add_child(node)
 	return node
@@ -211,3 +214,7 @@ func garden():
 			flowers.rotation.y = PI if z*side>0 else 0.0
 			flowers.visibility_range_end = 24
 			add_child(flowers)
+
+func set_detail(quality):
+	for node in undergrowth:
+		node.visibility_range_end = minf(undergrowth[node],[10.0,16.0,43.0][quality])

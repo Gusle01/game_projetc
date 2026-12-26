@@ -4,6 +4,20 @@ Steam 출시를 목표로 하는 1인칭 채굴 탐험 게임. 지하 500m까지
 
 ![광산 선택 화면](docs/screenshots/v029-mines.png)
 
+## v0.37 RC3 · 그래픽 설정과 RC2 인터페이스
+
+[실행 방법과 성능 측정 결과](release/RC3.md) · [성능](docs/screenshots/rc3-mode0.png) · [균형](docs/screenshots/rc3-mode1.png) · [고화질](docs/screenshots/rc3-mode2.png)
+
+**Esc → 환경 설정**에서 그래픽 품질을 바꾸고 30·60·120 FPS 또는 제한 없음을 선택하세요. FPS 표시를 켜면 실제 게임 화면 위쪽에 프레임 수가 표시됩니다.
+
+![그래픽 설정](docs/screenshots/rc3-settings.png)
+
+RC2에서 [타이틀의 광산 선택](docs/screenshots/rc2-title.png)과 [장비 내구도 표시](docs/screenshots/rc2-hud.png)를 정리했습니다. 가방과 매입소에서는 기본 순서, 판매액, 보유 수량, 보관 우선으로 정렬할 수 있습니다. 판매액은 보관분을 제외한 품목별 기본 합계입니다. 상점의 소모품은 구매 후 잔액 또는 부족 금액을 표시합니다.
+
+| 가방 정렬 | 상점 잔액 안내 |
+| --- | --- |
+| ![판매액순으로 본 가방](docs/screenshots/rc2-bag.png) | ![철물점](docs/screenshots/rc2-shop.png) |
+
 ## v0.37 RC1 · 천장 보강과 저장 복구
 
 [패키지 실행과 검증 안내](release/RC1.md) · [경고부터 지지대 설치까지 약 6초 영상](docs/screenshots/v037-support.mp4)

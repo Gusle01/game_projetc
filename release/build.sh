@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 engine="${GODOT:-$PWD/.tools/Godot.app/Contents/MacOS/Godot}"
 "$engine" --version | grep '^4.4.1.stable'
 templates="$HOME/Library/Application Support/Godot/export_templates/4.4.1.stable"
-out="$PWD/build/0.37.0-rc1"
+out="$PWD/build/0.37.0-rc3"
 mkdir -p "$out"
 stage=$(mktemp -d "${TMPDIR:-/tmp}/deepyard.XXXXXXXX")
 trap 'rm -rf "$stage"' EXIT

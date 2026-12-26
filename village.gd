@@ -131,11 +131,11 @@ func update(t):
 	sun.light_energy = strength*beam*(1.0-0.91*cloud)
 	sun.light_color = Color("9dbeff") if night else Color("fff4df").lerp(Color("ff994d"),twilight)
 	# Distant trees need no second shadow cascade under faint moonlight.
-	var mode = DirectionalLight3D.SHADOW_ORTHOGONAL if night else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	var mode = DirectionalLight3D.SHADOW_ORTHOGONAL if night or game.graphics.quality<2 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	if sun.directional_shadow_mode!=mode:
 		sun.directional_shadow_mode = mode
-		sun.directional_shadow_max_distance = 19.0 if night else 38.0
-	sun.shadow_enabled = not night or not game.tool.reduced
+		sun.directional_shadow_max_distance = 19.0 if mode==DirectionalLight3D.SHADOW_ORTHOGONAL else 38.0
+	sun.shadow_enabled = game.graphics.quality>0 and (not night or not game.tool.reduced)
 	sun.shadow_blur = 1.08+0.68*twilight+0.45*cloud
 	sun.shadow_opacity = 0.94-0.42*cloud
 	env.ambient_light_color = Color("8facf4").lerp(Color("d2e4ff"),daylight).lerp(Color("ffd4ae"),twilight*0.34).lerp(Color("b9cce2"),cloud*0.68)

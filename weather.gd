@@ -54,14 +54,14 @@ func outdoors():
 func tick(dt):
 	var outside = outdoors()
 	var moving = outside and not game.tool.reduced
-	var wet = moving and rain>0.02 and DisplayServer.get_name()!="headless"
+	var wet = game.graphics.quality>0 and moving and rain>0.02 and DisplayServer.get_name()!="headless"
 	if wet:
 		shower.global_position = Vector3(game.player.position.x,7.4,game.player.position.z)
 		shower.mesh.material.albedo_color = Color(0.72,0.88,1.0,0.33*rain)
 		if not shower.emitting: shower.restart()
 	shower.emitting = wet
 	shower.visible = wet
-	if not moving: return
+	if not moving or game.graphics.quality==0: return
 	breeze += dt*(1.0+rain*0.62)
 	grass.set_shader_parameter("wind_time",breeze)
 	for canopy in canopies: canopy.set_shader_parameter("wind_time",breeze)

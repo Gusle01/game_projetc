@@ -108,7 +108,7 @@ func lighting(dt):
 			var range_factor = -1.0 if placed[p].kind==1 else 1.0
 			sources.append(Vector4(pt.x,pt.y,pt.z,range_factor*lights[p].omni_range))
 			lights[p].show()
-			lights[p].shadow_enabled = p==active_lights[0] and not game.tool.reduced
+			lights[p].shadow_enabled = p==active_lights[0] and game.graphics.quality>0 and not game.tool.reduced
 		game.terrain.mat.set_shader_parameter("source_count",sources.size())
 		if not sources.is_empty():
 			sources.resize(3)
