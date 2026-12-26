@@ -161,7 +161,7 @@ void fragment() {
 		base = mix(base,vec3(0.96,0.32,0.05),zone*(0.24+0.16*bands));
 		EMISSION = vec3(1.0,0.51,0.08)*(edge+zone*0.09);
 	}
-	if (fracture > 0.0) {
+	if (fracture > 0.0 && distance(world,aim)<1.3) {
 		vec3 offset = world-aim;
 		float d = length(offset);
 		vec3 ref = abs(face_normal.y)>0.9 ? vec3(1,0,0) : vec3(0,1,0);
@@ -177,7 +177,10 @@ void fragment() {
 		float lip = smoothstep(0.006,0.023,fissure)*(1.0-smoothstep(0.023,0.061,fissure));
 		NORMAL = normalize(NORMAL+mat3(VIEW_MATRIX)*offset*lip*max(0.0,extent-d)*1.8);
 		float mask = (1.0-smoothstep(extent*0.6,extent,d))*smoothstep(0.1,0.7,dot(n,face_normal));
-		base *= 1.0+mask*(0.23*(1.0-smoothstep(0.034,0.06,fissure))-1.1*(1.0-smoothstep(0.014,0.042,fissure)));
+		float core = 1.0-smoothstep(0.013,0.038,fissure);
+		float fresh = (1.0-smoothstep(0.034,0.055,fissure))*(1.0-core);
+		base = mix(base,base*0.06,mask*core);
+		base += vec3(0.14,0.11,0.075)*fresh*mask;
 	}
 	// A focused reflector inside a wider pool of light. Use view angle so
 	// changing FOV or aspect ratio does not change the physical beam width.

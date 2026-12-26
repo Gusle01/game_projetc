@@ -11,6 +11,7 @@ var ores = {}
 var mineral_edges = {}
 var mineral_sums = {}
 var holes := {}
+var fractures := {}
 const LIMIT = 500
 const HEIGHT = 8
 var sections = {}
@@ -48,7 +49,7 @@ static func bed(y:int) -> int:
 		10,11: return GRAVEL
 	return ROCK
 
-func excavate(hit: Vector3, radius: float, fallen=null, power=Rules.EXTREME) -> Array[Vector3i]:
+func excavate(hit: Vector3, radius: float, fallen=null, power=Rules.EXTREME,focused=false) -> Array[Vector3i]:
 	if boundaries.is_empty(): rebuild()
 	var center = Vector3i(hit.round())
 	var removed: Array[Vector3i] = []
@@ -59,6 +60,8 @@ func excavate(hit: Vector3, radius: float, fallen=null, power=Rules.EXTREME) -> 
 				var p = center + Vector3i(x,y,z)
 				if abs(p.x)>6 or abs(p.z)>6 or p.y < -LIMIT or protected_cells.has(p) or not solid(p):
 					continue
+				# Leave embedded ore and unfinished cuts for a direct strike.
+				if focused and p!=center and (fractures.has(p) or (p.y< -5 and ores.has(p))): continue
 				if Vector3(p).distance_to(hit) <= radius and (power>=Rules.EXTREME or Rules.required(self,p)<=power):
 					holes[p] = true
 					removed.append(p)
@@ -66,12 +69,14 @@ func excavate(hit: Vector3, radius: float, fallen=null, power=Rules.EXTREME) -> 
 	for i in removed.size():
 		var above = removed[i]+Vector3i.UP
 		while bed(above.y)!=ROCK and solid(above) and not protected_cells.has(above) and Rules.required(self,above)<=power:
+			if focused and (fractures.has(above) or (above.y< -5 and ores.has(above))): break
 			holes[above] = true
 			removed.append(above)
 			if fallen!=null: fallen.append(above)
 			above += Vector3i.UP
 	var dirty = {}
 	for p in removed:
+		fractures.erase(p)
 		update_edges(p)
 		for y in range(p.y-2,p.y+3):
 			dirty[section(y)] = true

@@ -26,7 +26,7 @@ static func write(game):
 		"deep_solved": game.expedition.deep.solved, "opened": game.expedition.opened, "visited": game.expedition.visited,
 		"discovered": game.discovered, "seed": game.deposits.world_seed, "starter_seam":game.deposits.starter_seam,
 		"legacy_voids":game.deposits.legacy_voids,
-		"drops": game.deposits.snapshot(), "collected": game.deposits.collected, "holes": game.terrain.holes,
+		"drops": game.deposits.snapshot(), "collected": game.deposits.collected, "holes": game.terrain.holes, "fractures":game.terrain.fractures,
 		"position": game.player.position, "yaw": game.player.rotation.y,
 		"pitch": game.camera.rotation.x
 	}
@@ -84,6 +84,7 @@ static func restore(game):
 	game.refinery.restore(data.get("refinery",{}))
 	game.layout.data = data.get("layout",{})
 	game.terrain.holes = data.holes
+	game.terrain.fractures = data.get("fractures",{})
 	game.sites.restore(data.get("sites",{}))
 	game.expedition.visited = data.get("visited",{})
 	game.expedition.deep.solved = data.get("deep_solved",{})

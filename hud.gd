@@ -329,6 +329,10 @@ func draw_reticle():
 	var gold = Color("ffce69")
 	var ink = Color("102330")
 	var impact = 0.0 if game.tool.reduced else game.guide.impact/0.13
+	if game.strike.progress>0 and not active and not compact:
+		var start = center+Vector2(-21,26)
+		draw_line(start,start+Vector2(42,0),ink,5,true)
+		draw_line(start,start+Vector2(42*game.strike.progress,0),gold,3,true)
 	if game.cooldown>0 and not game.tool.reduced and game.guide.strike_interval>0 and not game.blasting.armed and not compact and game.recall<=0:
 		var sweep = clampf(game.cooldown/game.guide.strike_interval,0,1)
 		var hue = Color("ffb17b" if game.stamina<=0 else "9ae7d2")

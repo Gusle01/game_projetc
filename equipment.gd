@@ -16,6 +16,7 @@ var age = 0.0
 var windup = 0.0
 var dirt = 0.0
 var dust_color = Color.WHITE
+var embedded = false
 var resistance = 1.0
 var kind = 0
 var grade = 0
@@ -127,6 +128,7 @@ func apply_dust():
 		mat.set_shader_parameter("buildup",dirt)
 
 func equip(index,level=0,attachment=0,quality=0,head_level=0,fitting=0):
+	embedded = false
 	edge_part = fitting
 	head_tier = head_level if index==1 else 0
 	grade = quality
@@ -448,6 +450,11 @@ func animate(dt, swing, speed):
 			grip.rotation.y += 0.54+0.75*hit
 			grip.rotation.x += 0.25-0.32*hit
 			grip.rotation.z += 0.21*hit
+			if embedded and not reduced and windup==0:
+				var bite = smoothstep(0.0,0.09,t)*(1.0-smoothstep(0.17,0.31,t))
+				grip.position.z -= 0.043*bite
+				grip.rotation.z += 0.095*bite-0.13*rebound
+				grip.position.x += 0.039*rebound
 		else:
 			var tip = smoothstep(0.53,0.76,t)
 			var toss = tip*(1.0-smoothstep(0.76,1.0,t))

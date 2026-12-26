@@ -8,8 +8,50 @@ var normal = Vector3.UP
 var recoil = 0.0
 var force = 0.0
 var prompt = ""
+var progress = 0.0
+
+func strength(g):
+	match g.equipped:
+		1: return 2 if g.forge.pick.tier>=2 or g.forge.ranks[1]>=5 else 1
+		2: return 3 if g.forge.ranks[2]>=2 else 2
+		3: return 4
+	return 1
+
+func show_cut(g,cell):
+	var cut = g.terrain.fractures.get(cell)
+	if cut==null:
+		progress = 0.0
+		g.blasting.clear_cracks()
+		return
+	progress = cut.damage/float(1+g.Rules.required(g.terrain,cell))
+	g.blasting.cracks(cut.point,cut.normal,0.35+progress*0.96)
+
+# Surface nets can round the impact back into an empty sample at a corner.
+func target_cell(t,position,face):
+	var inset = position-face*0.35
+	var center = Vector3i(inset.round())
+	if t.solid(center): return center
+	var nearest = center
+	var best = 1.21
+	for axis in t.AXES:
+		for sign_dir in t.SIGNS:
+			var next = center+axis*sign_dir
+			var distance = inset.distance_squared_to(Vector3(next))
+			if distance<best and t.solid(next) and (Vector3(next)-position).dot(face)<0:
+				nearest = next
+				best = distance
+	return nearest
+
+func chip(g,cell,level,hit,face):
+	var cuts = g.terrain.fractures
+	var damage = cuts.get(cell,{}).get("damage",0)+strength(g)
+	if damage>=1+level: return false
+	cuts[cell] = {"damage":damage,"point":hit+face*0.35,"normal":face}
+	show_cut(g,cell)
+	return true
 
 func cancel(g):
+	progress = 0.0
 	prompt = ""
 	duration = 0.0
 	g.tool.windup = 0.0
@@ -24,8 +66,12 @@ func advance(g,dt,pressed):
 		prompt = ""
 		if g.cooldown>0: return
 		var target = g.blasting.trace(4)
-		if not target: return
-		var cell = Vector3i((target.position-target.normal*0.35).round())
+		if not target:
+			progress = 0.0
+			g.blasting.clear_cracks()
+			return
+		var cell = target_cell(g.terrain,target.position,target.normal)
+		show_cut(g,cell)
 		prompt = g.Rules.hint(g,cell)
 		if not pressed or (g.terrain.solid(cell) and g.Rules.required(g.terrain,cell)>g.Rules.equipped(g)): return
 		prompt = ""
@@ -38,11 +84,12 @@ func advance(g,dt,pressed):
 		elapsed += dt
 	var phase = minf(1.0,elapsed/duration)
 	g.tool.windup = phase
-	var hard = g.Rules.required(g.terrain,Vector3i((point-normal*0.35).round()))>g.Rules.SOFT
-	if hard and phase>=0.48 and not g.tool.reduced:
-		g.blasting.cracks(point,normal,smoothstep(0.45,0.93,phase))
+	var hard = g.Rules.required(g.terrain,target_cell(g.terrain,point,normal))>g.Rules.SOFT
+	if hard and progress==0 and phase>=0.48 and not g.tool.reduced:
+		g.blasting.cracks(point,normal,0.17*smoothstep(0.45,0.93,phase))
 	if phase<1.0: return
 	duration = 0.0
+	progress = 0.0
 	g.tool.windup = 0.0
 	g.blasting.clear_cracks()
 	# A tap completes even after release. Never mine through a new obstruction
@@ -54,7 +101,7 @@ func advance(g,dt,pressed):
 	var ray = PhysicsRayQueryParameters3D.create(eye,point-normal*0.025,1)
 	var check = g.get_world_3d().direct_space_state.intersect_ray(ray)
 	if not check or check.collider!=g.terrain or check.position.distance_to(point)>0.05: return
-	g.dig(point-normal*0.35,normal)
+	g.dig(point-normal*0.35,normal,false,true)
 	if g.cooldown>0:
 		g.cooldown = maxf(0.0,g.cooldown-elapsed)
 		g.stroke_time = clampf(g.stroke_time,0.025,g.cooldown)

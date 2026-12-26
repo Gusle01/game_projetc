@@ -48,24 +48,32 @@ static func shard(layer):
 		taper.add_point(Vector2(1,0))
 	return mesh
 
-func burst(hit,normal,layer,tint,tool,ore,reduced):
+func burst(hit,normal,layer,tint,tool,ore,reduced,partial=false,incoming=Vector3.ZERO):
 	if DisplayServer.get_name()=="headless": return
 	var fast = tool>=2
 	var count = 4 if reduced else (15 if fast else 11)
 	var origin = hit+normal*0.38
-	spray(origin,normal,layer,tint.lightened(0.16),count,SPEED[layer],fast,false)
+	# Glancing blows sweep debris along the wall while dust rises.
+	var tangent = incoming.slide(normal)
+	var eject = (normal+tangent*0.9).normalized()
+	var drift = (normal*0.67+tangent*1.1+Vector3.UP*0.32).normalized()
+	if partial:
+		spray(origin,eject,layer,tint.lightened(0.12),2 if reduced else 6,SPEED[layer]*0.69,fast,false,true)
+		if not reduced: plume(origin,drift,tint,false,true)
+		return
+	spray(origin,eject,layer,tint.lightened(0.16),count,SPEED[layer],fast,false)
 	if reduced: return
-	scatter(origin,normal,layer,tint)
-	plume(origin,normal,tint,layer in [0,3,4])
+	scatter(origin,eject,layer,tint)
+	plume(origin,drift,tint,layer in [0,3,4])
 	if ore>=0:
 		var hue = Color(preload("res://catalog.gd").COLORS[ore])
 		reflect_at(origin,hue)
-		spray(origin,normal,2,hue,9,4.7,fast,true)
+		spray(origin,eject,2,hue,9,4.7,fast,true)
 	elif layer in [2,5,6] or tool==3:
 		var accent = "ffbb59" if layer==5 or tool==3 else "91edff"
-		spray(origin,normal,2,Color(accent),5,3.6,fast,true)
+		spray(origin,eject,2,Color(accent),5,3.6,fast,true)
 
-func spray(origin,normal,layer,tint,count,speed,fast,bright):
+func spray(origin,normal,layer,tint,count,speed,fast,bright,partial=false):
 	var p = CPUParticles3D.new()
 	p.mesh = shard(layer)
 	if bright:
@@ -81,9 +89,9 @@ func spray(origin,normal,layer,tint,count,speed,fast,bright):
 	p.lifetime = 0.32 if bright else 0.46
 	p.explosiveness = 1
 	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
-	p.emission_sphere_radius = 0.24 if bright else 0.39
+	p.emission_sphere_radius = 0.07 if partial else (0.24 if bright else 0.39)
 	p.direction = normal
-	p.spread = 74 if fast else 58
+	p.spread = 39 if partial else (74 if fast else 58)
 	p.gravity = Vector3.DOWN*16.0
 	p.initial_velocity_min = speed*0.52
 	p.initial_velocity_max = speed
@@ -93,7 +101,7 @@ func spray(origin,normal,layer,tint,count,speed,fast,bright):
 	p.angular_velocity_min = -520
 	p.angular_velocity_max = 520
 	p.scale_amount_min = 0.26 if bright else 0.48
-	p.scale_amount_max = 0.59 if bright else (0.97 if fast else 1.32)
+	p.scale_amount_max = 0.59 if bright or partial else (0.97 if fast else 1.32)
 	p.scale_amount_curve = taper
 	p.position = origin
 	p.finished.connect(p.queue_free)
@@ -202,7 +210,7 @@ func _physics_process(dt):
 
 static var mist_mesh: QuadMesh
 
-func plume(origin,normal,tint,soft):
+func plume(origin,normal,tint,soft,partial=false):
 	if not mist_mesh:
 		mist_mesh = QuadMesh.new()
 		mist_mesh.size = Vector2.ONE*0.88
@@ -232,13 +240,13 @@ func plume(origin,normal,tint,soft):
 	p.mesh = mist_mesh
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	p.one_shot = true
-	p.amount = 10 if soft else 6
-	p.lifetime = 1.18 if soft else 0.87
+	p.amount = 3 if partial else (10 if soft else 6)
+	p.lifetime = 0.44 if partial else (1.18 if soft else 0.87)
 	p.explosiveness = 0.94
 	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
-	p.emission_sphere_radius = 0.38
+	p.emission_sphere_radius = 0.1 if partial else 0.38
 	p.direction = normal
-	p.spread = 88
+	p.spread = 42 if partial else 64
 	p.gravity = Vector3.DOWN*0.49
 	p.damping_min = 1.2
 	p.damping_max = 2.3
@@ -252,7 +260,7 @@ func plume(origin,normal,tint,soft):
 	p.color_ramp.colors = PackedColorArray([Color.WHITE,Color(1,1,1,0)])
 	p.scale_amount_curve = Curve.new()
 	p.scale_amount_curve.add_point(Vector2(0,0.4))
-	p.scale_amount_curve.add_point(Vector2(1,1.86))
+	p.scale_amount_curve.add_point(Vector2(1,0.83 if partial else 1.86))
 	p.position = origin
 	p.finished.connect(p.queue_free)
 	add_child(p)

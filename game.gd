@@ -691,23 +691,57 @@ func pickup_hint():
 func dig_interval(depth):
 	return progress.delay(depth)*workshop.delay_factor()*(0.9 if lodge.expanded.has(1) else 1.0)
 
-func dig(hit,normal=Vector3.UP,blast=false):
+func strike_feedback(hit,normal,required,ore,removed,burst,partial):
+	var bed = terrain.bed(roundi(hit.y))
+	var resistance = [1.0,0.72,0.88][bed]
+	cooldown = dig_interval(-hit.y)*resistance*(2 if stamina<=0 else 1)
+	if risk.active==2 and not risk.gear.has(2): cooldown *= 1.6
+	if required==Rules.SOFT and equipped!=0:
+		# Powered tools clear incidental soil but clog when aimed into it.
+		var soft_delay = dig_interval(-hit.y)*DELAYS[0]/DELAYS[equipped]*1.55
+		cooldown = maxf(cooldown,soft_delay*resistance*(2 if stamina<=0 else 1))
+	engraving.spend_stamina()
+	forge.service.strike(self,required)
+	if not partial: engraving.after_dig(removed,ore,burst)
+	stroke_time = minf(cooldown,[0.36,0.28,0.22,0.17][equipped])
+	swing = 1.0
+	guide.strike(ore,cooldown)
+	if not partial: master_strike(hit,normal)
+	var layer = mining.surface(hit.y) if bed==terrain.ROCK else (0 if bed==terrain.SAND else 3)
+	if required>=Rules.HARD: layer = 5 if required==Rules.HARD else 2
+	tool.resistance = mining.hardness(layer,ore>=0)+0.12*maxi(0,required-1)
+	sound.impact(equipped,hit.y,ore>=0,layer,guide.hit_tier)
+	var debris = terrain.strata(hit.y,normal.y)
+	tool.embedded = partial and equipped==1
+	tool.contact(debris)
+	strike.kick(tool)
+	mining.burst(hit,normal,layer,debris,equipped,ore,tool.reduced,partial,-camera.global_basis.z)
+
+func dig(hit,normal=Vector3.UP,blast=false,focused=false):
 	if blast and (not blasting.armed or blasting.stock<=0): return
 	if terrain.protected_cells.has(Vector3i(hit.round())) and sites.indoors():
 		message(Loc.t("방 바닥은 튼튼해요   ·   입구로 나가 옆에서 더 내려가세요"))
 		return
-	var cell = Vector3i(hit.round())
+	var cell = strike.target_cell(terrain,hit+normal*0.35,normal) if focused else Vector3i(hit.round())
+	if focused and (not terrain.solid(cell) or terrain.protected_cells.has(cell) or absi(cell.x)>6 or absi(cell.z)>6 or cell.y< -terrain.LIMIT):
+		message(Loc.t("채굴 구역 끝입니다"))
+		return
 	var power = Rules.STONE if blast else Rules.equipped(self)
 	var required = Rules.required(terrain,cell)
 	if cell.y>=-terrain.LIMIT and terrain.solid(cell) and required>power:
 		if blast: blasting.status = Rules.advice(self,required)
 		else: strike.prompt = Rules.hint(self,cell)
 		return
+	if focused and required>Rules.SOFT:
+		if strike.chip(self,cell,required,hit,normal):
+			strike_feedback(hit,normal,required,-1,[],false,true)
+			return
 	var radius = blasting.RADIUS if blast else RADII[equipped]+0.15*progress.levels[2]+workshop.radius_bonus()
 	var burst = not blast and engraving.proc(engraving.BURST)
 	if burst: radius += 0.8
 	var fallen = []
-	var removed = terrain.excavate(hit,radius,fallen,power)
+	var center = Vector3(cell) if focused and Vector3i(hit.round())!=cell else hit
+	var removed = terrain.excavate(center,radius,fallen,mini(power,required) if focused else power,focused)
 	if removed.is_empty():
 		message(Loc.t("500m 도달!  V 승강기 확인") if hit.y<=-terrain.LIMIT else Loc.t("채굴 구역 끝입니다"))
 		return
@@ -721,29 +755,7 @@ func dig(hit,normal=Vector3.UP,blast=false):
 		swing = 0
 		blasting.detonate(hit,normal,removed)
 	else:
-		var bed = terrain.bed(roundi(hit.y))
-		var resistance = [1.0,0.72,0.88][bed]
-		cooldown = dig_interval(-hit.y)*resistance*(2 if stamina<=0 else 1)
-		if risk.active==2 and not risk.gear.has(2): cooldown *= 1.6
-		if required==Rules.SOFT and equipped!=0:
-			# Powered tools clear incidental soil but clog when aimed into it.
-			var soft_delay = dig_interval(-hit.y)*DELAYS[0]/DELAYS[equipped]*1.55
-			cooldown = maxf(cooldown,soft_delay*resistance*(2 if stamina<=0 else 1))
-		engraving.spend_stamina()
-		forge.service.strike(self,required)
-		engraving.after_dig(removed,ore,burst)
-		stroke_time = minf(cooldown,[0.36,0.28,0.22,0.17][equipped])
-		swing = 1.0
-		guide.strike(ore,cooldown)
-		master_strike(hit,normal)
-		var layer = mining.surface(hit.y) if bed==terrain.ROCK else (0 if bed==terrain.SAND else 3)
-		if required>=Rules.HARD: layer = 5 if required==Rules.HARD else 2
-		tool.resistance = mining.hardness(layer,ore>=0)+0.12*maxi(0,required-1)
-		sound.impact(equipped,hit.y,ore>=0,layer,guide.hit_tier)
-		var debris = terrain.strata(hit.y,normal.y)
-		tool.contact(debris)
-		strike.kick(tool)
-		mining.burst(hit,normal,layer,debris,equipped,ore,tool.reduced)
+		strike_feedback(hit,normal,required,ore,removed,burst,false)
 	if bag.size()>=capacity and not (timer>0 and (notice.text.begins_with(Loc.t("타임캡슐")) or notice.text.begins_with(Loc.t("탐험 사건")) or notice.text.begins_with(Loc.t("비밀 상자")))):
 		message(Loc.t("가방이 가득 찼어요   ·   남은 광물은 다시 주울 수 있어요"))
 	if not relic and layout.found_capsule(hit,removed):
