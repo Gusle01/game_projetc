@@ -158,6 +158,8 @@ func goal():
 			return Loc.t("%s 재료 준비 완료   ·   집 제작대에서 만들기") % game.lodge.GOODS[index]
 		if game.bag.size()>=game.capacity: return Loc.t("가방이 가득 찼어요   ·   Tab 가방   /   V 탐험 준비")
 		return game.lodge.GOODS[index]+"   /   "+game.lodge.materials(index)
+	var hint = game.career.hint(game)
+	if hint!="" and game.bag.size()<game.capacity: return hint
 	if (game.steel or game.drill) and not game.rewarded and room<2 and game.progress.record<game.expedition.depth(2):
 		if game.solved: return Loc.t("마을 연구소에서 진 박사에게 보상 받기")
 		if game.discovered.has(6) and game.discovered.has(7): return Loc.t("%dm 멈춘 시계 앞에서 E로 시간 맞추기") % game.expedition.depth(1)

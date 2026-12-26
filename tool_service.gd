@@ -2,7 +2,7 @@ extends RefCounted
 
 const Loc = preload("res://locales.gd")
 const Catalog = preload("res://catalog.gd")
-const COST = [0,180,320,550,900]
+const COST = [0,180,280,480,900]
 const EFFECT = ["기본", "마모 −50%", "타격 간격 −12%", "현무암 채굴", "흑요석 채굴"]
 const MAX_WEAR = 200
 # Two wear units equal one percentage point. Owned parts use one bit per material.

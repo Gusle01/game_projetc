@@ -28,6 +28,7 @@ var social = preload("res://residents.gd").new()
 var town = preload("res://town.gd").new()
 var workshop = preload("res://workshop.gd").new()
 var lodge = preload("res://homestead.gd").new()
+var career = preload("res://career.gd").new()
 var guide = preload("res://guide.gd").new()
 var progress = preload("res://progression.gd").new()
 var terrain = preload("res://terrain.gd").new()
@@ -315,6 +316,7 @@ func _ready():
 	atmosphere.setup(self)
 	building.setup()
 	graphics.apply(self)
+	career.sync(self,false)
 	started = get_tree().current_scene != self
 	if not started: menu.show_page(-3)
 
@@ -672,6 +674,7 @@ func pickup():
 	var kind = deposits.take(key)
 	quality.add(kind,q)
 	if key is Vector3i:
+		career.collect(kind,key)
 		trail.record(kind,q)
 		quality.log_find(kind,q,-key.y)
 	elif not discovered.has(kind):
@@ -815,6 +818,7 @@ func step_player(dt):
 	if autosave >= 10:
 		autosave = 0
 		SaveData.write(self)
+	career.step(self,dt)
 	lodge.step(dt)
 	workshop.observe(dt)
 	town.tick(dt)
@@ -869,6 +873,7 @@ func step_player(dt):
 	hollows.tick(dt)
 	expedition.enter(expedition.room())
 	progress.cross(0.5-player.position.y)
+	if career.land(self): return
 	trail.tick(dt)
 	if travel.trip!=null: return
 	if risk.tick(dt,falling): return

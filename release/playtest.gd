@@ -42,5 +42,9 @@ func run():
 	if game.menu.inventory[0].kind!=53:
 		quit(5)
 		return
+	game.menu.show_page(game.menu.CAREER)
+	if game.menu.options.get_child_count()<3:
+		quit(6)
+		return
 	print("PACKAGED PLAY PASS")
 	game.menu.exit_game()

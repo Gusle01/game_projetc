@@ -53,6 +53,7 @@ func run():
 		game.player.position = landing
 	print("depth ",game.player.position.y," steps ",steps," elapsed ms ",(Time.get_ticks_usec()-start)/1000)
 	assert(game.player.position.y < -500 and game.player.position.y > -504)
+	assert(game.career.ended and game.menu.shop==game.menu.ENDING)
 	assert(game.expedition.visited.size()==10)
 	assert(game.progress.events.size()==10 and game.expedition.opened.size()==5)
 	for k in 10: assert(game.progress.order.has(k) and game.progress.events.has(k))

@@ -221,6 +221,8 @@ func _draw():
 		caption(41,top+28,"%s  ·  %s" % [game.Catalog.LABELS[e.tiers[game.equipped]],e.NAMES[e.options[game.equipped]]],game.Catalog.TINTS[e.tiers[game.equipped]],17)
 		right_label(286,top+28,Loc.t("각인석 %d") % e.stones,"cfebe5",16)
 	var goal = game.keys.text(game.guide.goal())
+	if game.guide.enabled and game.career.remaining>0 and not game.guide.learning():
+		goal = game.keys.text(game.career.toast)
 	discovery.position.y = 330 if game.guide.learning() and game.guide.destination()>=0 else (264 if not compact and e.tiers[game.equipped]>0 else 214)
 	if game.guide.learning() and not compact:
 		draw_lesson(goal)

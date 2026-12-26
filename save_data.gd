@@ -10,7 +10,9 @@ static func exists(path):
 static func write(game):
 	var path = game.save_path
 	if path.is_empty(): return false
+	game.career.sync(game)
 	var data = {
+		"career":game.career.state(),
 		"layout": game.layout.data,
 		"quality": game.quality.state(),
 		"assay": game.assay.state(),
@@ -98,6 +100,7 @@ static func restore(game):
 	game.building.restore(data.get("building",{}))
 	game.blasting.stock = data.get("charges",0)
 	game.progress.record = data.get("record",maxf(0,0.5-game.deepest.y) if game.deepest!=null else 0.0)
+	game.career.restore(data.get("career",{}),game.progress.record)
 	game.guide.sold = data.get("sold",game.drill or data.get("steel",false))
 	game.guide.enabled = data.get("guide",true)
 	game.guide.completed = data.get("encounters",{})
@@ -131,6 +134,7 @@ static func restore(game):
 	game.risk.layout(data.get("risk",{}))
 	game.hollows.restore(data.get("hollows",{}))
 	game.deposits.restore_drops(data.get("drops",{}))
+	if game.career.ended and not data.has("career"): game.career.start_survey(game)
 	for cell in data.collected:
 		if game.deposits.ores.has(cell):
 			game.discovered[game.deposits.ores[cell]] = true

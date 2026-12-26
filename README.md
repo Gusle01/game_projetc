@@ -4,6 +4,12 @@ Steam 출시를 목표로 하는 1인칭 채굴 탐험 게임. 지하 500m까지
 
 ![광산 선택 화면](docs/screenshots/v029-mines.png)
 
+## v0.37 RC4 · 첫 탐사와 500m 이후
+
+**J → 광부 수첩**에서 첫 탐사 목표와 업적 11개를 확인하세요. 첫 판매 후 강철 곡괭이나 드릴을 마련하고 10m를 탐사한 뒤 지상에서 사다리를 받을 수 있습니다. 500m에 도달하면 엔딩 다시 보기와 반복 심층 조사가 열립니다.
+
+[실행 방법과 밸런스 변경](release/RC4.md) · [첫 탐사](docs/screenshots/rc4-first.png) · [엔딩 미리 보기](docs/screenshots/rc4-ending.mp4) · [심층 조사](docs/screenshots/rc4-career.png)
+
 ## v0.37 RC3 · 그래픽 설정과 RC2 인터페이스
 
 [실행 방법과 성능 측정 결과](release/RC3.md) · [성능](docs/screenshots/rc3-mode0.png) · [균형](docs/screenshots/rc3-mode1.png) · [고화질](docs/screenshots/rc3-mode2.png)

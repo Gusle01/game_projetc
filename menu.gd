@@ -43,6 +43,10 @@ const ORDERS = -14
 const ASSAY = -28
 var assay_panel = preload("res://assay_panel.gd").new()
 const DEEP = -15
+const CAREER = -32
+const ENDING = -33
+const ACHIEVEMENTS = -34
+var notebook = preload("res://career_panel.gd").new()
 const BOOK = -17
 var book = preload("res://equipment_book.gd").new()
 var card = PanelContainer.new()
@@ -505,6 +509,12 @@ func refresh_content():
 		start.disabled = game.unreadable
 		start.text = Loc.t("이어서 탐험하기    [Enter]") if game.resumed else Loc.t("탐험 시작    [Enter]")
 		return
+	if shop in [CAREER,ENDING,ACHIEVEMENTS]:
+		action.hide()
+		card.custom_minimum_size.x = 760
+		shade.material = backdrop
+		notebook.draw(self)
+		return
 	if shop==BOOK:
 		action.hide()
 		book.refresh()
@@ -687,6 +697,7 @@ func refresh_content():
 		options.add_child(links)
 		choice(Loc.t("탐험 사건과 기록"),show_page.bind(-7),links).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		choice(Loc.t("장비 도감과 강화"),book.open.bind(game.equipped),links).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		choice(Loc.t("광부 수첩"),show_page.bind(CAREER),links).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		info.text = Loc.t("동굴 %d / 10      상자 %d / 10      사건 %d / 10") % [game.expedition.visited.size(),game.expedition.opened.size(),game.progress.events.size()]
 		return
 	title.text = Loc.t("탐험 가방")
