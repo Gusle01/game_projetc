@@ -2,6 +2,7 @@ extends RefCounted
 
 # Korean source text → English, Japanese
 const TEXT = {
+	"주변 탐색": ["Search nearby", "周辺を探索"],
 	"매입액 %s   ·   구조비 %s\n실수령 %s   ·   판매 후 잔액 %s": ["Gross %s   ·   Rescue fee %s\nNet %s   ·   New balance %s", "買取額 %s   ·   救助費 %s\n手取り %s   ·   売却後の残高 %s"],
 	"전체 보기": ["Show all", "すべて表示"],
 	"판매 가능만": ["Sellable only", "売却可能のみ"],

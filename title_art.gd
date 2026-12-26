@@ -53,7 +53,21 @@ var wallet = ""
 var finds = 0
 var total = 0
 
+var clock = 0.0
+var last_frame = -1
+
+func _process(dt):
+	if not is_visible_in_tree(): return
+	clock += dt
+	# Limit redraws of the illustrated landscape to 20 Hz.
+	var frame = int(clock*20)
+	if frame!=last_frame:
+		last_frame = frame
+		queue_redraw()
+
 func present(game):
+	if game.tool.reduced: clock = 0.0
+	set_process(not game.tool.reduced)
 	resume = game.resumed
 	recovery = ""
 	if game.from_backup: recovery = Loc.t("이전 백업에서 복구했어요.")
@@ -99,7 +113,7 @@ func _draw():
 	for i in 5:
 		oval(989,234,190-i*22,190-i*22,"fff2ad37" if i<4 else "fff4c0")
 	for cloud in [Vector2(67,140),Vector2(516,89),Vector2(1222,161),Vector2(765,209)]:
-		for k in 5: oval(cloud.x+52*k-93,cloud.y,65,11+sin(k*PI/4)*27,"fff8dc")
+		for k in 5: oval(cloud.x+52*k-93+18*sin(clock*0.28+cloud.y),cloud.y,65,11+sin(k*PI/4)*27,"fff8dc")
 	for layer in 3:
 		var base = 310+layer*83
 		var ridge = [Vector2(-10,720)]
@@ -135,8 +149,9 @@ func _draw():
 	oval(930,478,133,97,"efb580")
 	for side in [-1,1]:
 		var x = 931+side*94
-		oval(x,410,17,23,INK)
-		oval(x-4,402,5,7,"fff9db")
+		var blink = smoothstep(0.0,0.11,absf(fmod(clock,5.1)-3.1))
+		oval(x,410,17,3+20*blink,INK)
+		if blink>0.4: oval(x-4,410-8*blink,5,7*blink,"fff9db")
 		oval(931+side*136,456,24,12,"d07a65")
 		for j in 2:
 			draw_line(Vector2(931+side*137,475+j*14),Vector2(931+side*190,468+j*27),Color("ffc992"),4,true)
@@ -151,7 +166,9 @@ func _draw():
 	draw_rect(Rect2(751,294,384,47),Color("8b4826"))
 	for j in 3: oval(944,343-j*5,232-j*7,36-j*5,[INK,"ed8528","ffca46"][j])
 	for j in 5: oval(931,289,79-11*j,79-11*j,[INK,"446171","1a353d","ffc03e","fff6c1"][j])
-	star(924,278,28,"ffffff")
+	for i in 4:
+		draw_circle(Vector2(931,289),46+i*19+6*sin(clock*1.7),Color("fff1ab16"))
+	star(924,278,28+6*sin(clock*1.7),"ffffff")
 	oval(948,657,298,42,"292433")
 	for side in [-1,1]:
 		var x = 945+side*158
@@ -161,7 +178,7 @@ func _draw():
 			oval(x+j*50,606,26,44,INK)
 			oval(x+j*50,603,20,38,"ffe3ab")
 	for k in 16:
-		star(rng.randf_range(637,1268),rng.randf_range(525,712),rng.randf_range(3,11),"ffdf88")
+		star(rng.randf_range(637,1268),rng.randf_range(525,712)-9*sin(clock+k),rng.randf_range(3,11)*(1.0+0.32*sin(clock*2+k)),"ffdf88")
 	word(106,191,Loc.t("지구"),116,"fff8d7")
 	word(99,310,Loc.t("반대편까지"),110,"ffc445")
 	var accent_x = 402 if Loc.language!="en" else 640
@@ -170,4 +187,4 @@ func _draw():
 	draw_start()
 	tile(Rect2(80,641,86,54),"102732",10)
 	caption(94,664,"v0.37","b8d3d9",16)
-	caption(103,685,"RC5","ffcf79",16)
+	caption(103,685,"RC6","ffcf79",16)

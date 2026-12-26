@@ -1,7 +1,7 @@
 #!/bin/bash
 # macOS packaging gate. Windows executable still needs a native play test.
 set -eo pipefail
-cd "$(dirname "$0")/../build/0.37.0-rc5${DEEPYARD_STEAM_APP_ID:+-steam}"
+cd "$(dirname "$0")/../build/0.37.0-rc6${DEEPYARD_STEAM_APP_ID:+-steam}"
 out=$PWD
 script="$PWD/../../release/playtest.gd"
 shasum -a 256 -c SHA256SUMS

@@ -3,6 +3,16 @@ extends RefCounted
 const Loc = preload("res://locales.gd")
 var ui = preload("res://refinery_panel.gd").new()
 
+func route(g):
+	var goals = []
+	if not g.relic: goals.append([Loc.t("타임캡슐"),g.layout.capsule_depth()])
+	for i in g.expedition.chests.size():
+		if goals.size()==3: break
+		if not g.expedition.opened.has(i):
+			goals.append([g.expedition.NAMES[i],g.expedition.depth(i)])
+	if goals.size()<3: goals.append([Loc.t("500m 도달"),500])
+	return goals
+
 func draw(m):
 	var g = m.game
 	var c = g.career
@@ -48,7 +58,15 @@ func draw(m):
 	elif not c.ended:
 		ui.line(p,Loc.t("첫 탐사 완료   ·   사다리 지급 완료"),"70dfbf")
 		ui.line(p,g.keys.text(Loc.t("Z로 사다리 설치   ·   W로 오르기")),"ffcf6b",22)
-		ui.line(p,Loc.t("다음 목표   ·   지하 500m에서 심층 조사 해금"))
+		var depth = 0 if g.lodge.inside else clampi(roundi(0.5-g.player.position.y),0,500)
+		for goal in route(g):
+			var diff = goal[1]-depth
+			var direction = Loc.t("주변 탐색") if abs(diff)<=2 else ("↓ " if diff>0 else "↑ ")+str(abs(diff))+" m"
+			ui.line(p,"%s   ·   %d m     %s" % [goal[0],goal[1],direction])
+		var links = HBoxContainer.new()
+		p.add_child(links)
+		m.choice(Loc.t("지하 지도"),g.atlas.open,links).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		m.choice(Loc.t("탐험 준비"),g.travel.open.bind(0),links).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	if c.ended:
 		ui.line(p,Loc.t("심층 조사 #%d   ·   보상 %d원") % [c.shifts+1,c.payout()],"ffcf6b",22)
 		ui.line(p,g.keys.text(Loc.t("%dm 이상에서 새로 채굴한 광물을 F로 수집   %d / %d") % [c.depth(),c.samples,c.required()]))

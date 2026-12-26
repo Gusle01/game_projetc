@@ -13,6 +13,9 @@ var cuff: Node3D
 var glove_material: ShaderMaterial
 var bit: Node3D
 var age = 0.0
+var draw_time = 0.0
+var stride_phase = 0.0
+var stride_weight = 0.0
 var windup = 0.0
 var dirt = 0.0
 var dust_color = Color.WHITE
@@ -437,7 +440,11 @@ func animate(dt, swing, speed):
 	var strength = 0.32 if reduced else 1.0
 	hit *= strength
 	lift *= strength
-	var sway = 0.0 if reduced else 0.004*sin(age*2)+speed*0.002*sin(age*10)
+	# Distance drives the walking rhythm. Keep the grip steady on contact.
+	stride_phase = fmod(stride_phase+dt*speed*2.4,TAU)
+	stride_weight = lerpf(stride_weight,clampf(speed/4.0,0.0,1.0),1.0-exp(-dt*12.0))
+	var gait = 0.0 if reduced else stride_weight*(1.0-hit)*(1.0-windup)
+	var sway = (0.0 if reduced else 0.004*sin(age*2))+gait*0.009*sin(stride_phase*2)
 	grip.position = Vector3(0.48,-0.324+sway,-0.65)
 	if kind<2:
 		var steel = kind==1
@@ -480,6 +487,17 @@ func animate(dt, swing, speed):
 		if windup>0 and not reduced: bit.rotate_y(dt*24)
 	grip.position.z += compression*(0.042 if kind<2 else 0.028)
 	grip.rotation.x += compression*(0.082 if kind<2 else 0.032)
+	# Starting an action immediately takes priority over drawing the tool.
+	draw_time = 0.0 if reduced or windup>0 or swing>0 else maxf(0,draw_time-dt)
+	var draw = smoothstep(0.0,0.54,draw_time)
+	grip.position += Vector3(0.08,-0.38,0.15)*draw
+	grip.rotation += Vector3(0.45,-0.12,0.28)*draw
+	grip.position.x += 0.015*gait*sin(stride_phase)
+	grip.rotation.z += 0.028*gait*cos(stride_phase)
+	if not reduced and windup==0 and kind<2:
+		var recovery = sin(PI*smoothstep(0.58,1.0,t))
+		grip.rotation.y += recovery*(0.13 if kind==0 else -0.10)
+		grip.position.y -= recovery*0.029*resistance
 	# Bend the leather and strap about the same wrist, leaving the fingers on the grip.
 	var elbow = Vector3(0.71,-0.58,-0.09)
 	var forearm = grip.transform.affine_inverse()*elbow-WRIST

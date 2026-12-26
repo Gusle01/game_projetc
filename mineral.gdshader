@@ -92,9 +92,21 @@ void fragment() {
 		body += vec3(0.08,0.17,0.24)*(rim+stripe*0.47)*(1.0-clay);
 		lustre += vec3(0.61,0.83,1.0)*(1.0-clay);
 	}
+	// Satin cleavage and fine chips in the exposed metal, attenuated at distance.
+	float fresh = (1.0-clay)*(1.0-smoothstep(1.0,4.0,length(VERTEX)));
+	float chips = smoothstep(0.56,0.78,grain.b+0.16*grain.a);
+	float edge = (1.0-smoothstep(0.0,0.09,abs(grain.r-0.53)))*fresh;
+	if (rough_ore) {
+		body *= 1.0-0.28*chips*fresh;
+		lustre += edge*fleck*vec3(0.39,0.37,0.31);
+	} else if (crystal) {
+		body = mix(body,body*0.63+vec3(0.14,0.17,0.19),edge*0.58);
+		lustre += fresh*rim*vec3(0.26,0.38,0.45);
+	}
 	ALBEDO = body;
 	ROUGHNESS = crystal ? 0.29+0.17*grain.g : (rough_ore ? 0.89-0.62*fleck : 0.38);
 	METALLIC = crystal ? 0.15 : (rough_ore ? 0.71*fleck : 0.57);
+	if (rough_ore || crystal) ROUGHNESS = clamp(ROUGHNESS+fresh*0.16*chips-edge*0.09,0.12,0.98);
 	ROUGHNESS = mix(ROUGHNESS,0.97,clay);
 	METALLIC *= 1.0-clay;
 	if (water>0.0) {

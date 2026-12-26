@@ -873,6 +873,9 @@ func confirm():
 	if shop==-3:
 		if game.unreadable: return
 		game.started = true
+		if not game.tool.reduced:
+			game.tool.draw_time = 0.54
+			game.tool.animate(0,0,0)
 		if game==get_tree().current_scene: game.steam.start(game.career)
 		dismiss()
 		return

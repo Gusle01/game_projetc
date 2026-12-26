@@ -15,6 +15,15 @@ func poly(points,tint):
 func ring(p,r,c,w=2):
 	draw_arc(p,r,0,TAU,28,c,w,true)
 
+func shard(center,angle,length,tint):
+	var tip = center+Vector2.UP.rotated(angle)*length
+	var l = Vector2.LEFT.rotated(angle)*length*0.27
+	var shoulder = center.lerp(tip,0.70)
+	poly([center+l,shoulder+l,tip,center],tint.lightened(0.40))
+	poly([center,tip,shoulder-l,center-l],tint.darkened(0.24))
+	poly([shoulder+l,tip,shoulder-l,shoulder],tint.lightened(0.67))
+	draw_line(center,shoulder,tint,1.6,true)
+
 func _draw():
 	if kind<0: return
 	var c = Color(Catalog.COLORS[kind])
@@ -22,7 +31,26 @@ func _draw():
 	var dark = c.darkened(0.32)
 	var o = Vector2.ZERO
 	draw_set_transform(Vector2(32,get_parent().size.y*0.5))
+	draw_circle(Vector2(0,1),18,Color("0d202bb0"))
 	match kind:
+		2,4,5,13,16,33,34,35,37,38,41,44,46:
+			shard(Vector2(-6,11),-0.47,21,c.darkened(0.16))
+			shard(Vector2(6,11),0.54,19,c)
+			shard(Vector2(0,13),0.06,30,c)
+		0,8,9,10,11,36,43,45,50,51,52:
+			var a = Vector2(-16,4)
+			var b = Vector2(-8,-10)
+			var d = Vector2(5,-14)
+			var e = Vector2(16,-3)
+			var f = Vector2(11,10)
+			var h = Vector2(-5,15)
+			poly([a,b,d,e,f,h],dark)
+			poly([a,b,d,Vector2(2,0)],light)
+			poly([d,e,f,Vector2(2,0)],c)
+			poly([a,Vector2(2,0),h],c.darkened(0.15))
+			draw_polyline(PackedVector2Array([Vector2(-10,8),Vector2(1,-1),Vector2(4,0),Vector2(11,-7)]),light,2.1,true)
+			for j in 3:
+				draw_circle(Vector2(-6+j*5,-5+(kind+j*7)%11),1.6,GOLD if kind==11 else light)
 		1,7,12,30:
 			draw_circle(o,15,dark)
 			draw_circle(Vector2(0,-1),13,c)

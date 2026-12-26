@@ -129,6 +129,13 @@ void fragment() {
 	wet = min(1.0,wet+0.58*seep);
 	base *= mix(vec3(1.0),vec3(1.15,0.92,0.76),depth_mix*smoothstep(0.1,0.83,sin(bedding*2.35)));
 	base = base*(1.0-0.54*crack)+vec3(0.21,0.185,0.14)*calcite;
+	// Iron oxide collects under damp ledges. Keep true ore veins distinct.
+	float oxide = seep*smoothstep(0.24,0.72,coarse.r-grit*0.27)*close;
+	base *= mix(vec3(1.0),vec3(1.23,0.74,0.51),oxide);
+	float pits = depth_mix*close*smoothstep(0.63,0.91,chips.r+vein*0.26);
+	base *= 1.0-0.21*pits;
+	AO *= 1.0-0.27*pits;
+	rough += 0.14*pits;
 	// Vein colour comes only from solid ore bordering excavated cells.
 	float inclusion = 0.0;
 	if (world.y < -0.4 && seam_tint.a>0.025 && dot(seam_tint.rgb,vec3(1.0))>0.001) {
@@ -144,7 +151,7 @@ void fragment() {
 	base *= 1.0 - wet*0.3;
 	// Broken shelves catch the lamp along their lip, with a shadow below.
 	float ledge = smoothstep(0.26,0.77,coarse.r+chips.g*0.18-0.16*vein);
-	float relief = depth_mix*close*(0.015*ledge-0.006*vein)+close * mix(0.012*dirt,0.019*stone-0.003*vein+0.001*strata-0.003*crack+0.001*calcite,rock);
+	float relief = depth_mix*close*(0.015*ledge-0.006*vein-0.002*pits)+close * mix(0.012*dirt,0.019*stone-0.003*vein+0.001*strata-0.003*crack+0.001*calcite,rock);
 	vec3 dx = dFdx(VERTEX);
 	vec3 dy = dFdy(VERTEX);
 	vec3 r1 = cross(dy,NORMAL);
