@@ -21,6 +21,9 @@ func run():
 	g.dig(Vector3(wall),Vector3.BACK,false,true)
 	assert(t.revision==rev and t.fractures[wall].damage==1 and g.tool.embedded)
 	assert(g.stamina<stamina and g.strike.progress==0.5 and g.forge.service.wear[1]==2)
+	var chip_force = g.strike.force
+	var chip_pitch = g.sound.players.steel.pitch_scale
+	assert(g.sound.base_db.steel==-14)
 	g.SaveData.write(g)
 	g.free()
 	g = scene.instantiate()
@@ -32,6 +35,8 @@ func run():
 	t.ores.erase(wall)
 	t.ores[ore] = 53
 	g.dig(Vector3(wall),Vector3.BACK,false,true)
+	assert(g.sound.base_db.steel==-11 and g.sound.players.steel.pitch_scale<chip_pitch)
+	assert(g.strike.force>chip_force)
 	assert(not t.solid(wall) and not t.fractures.has(wall))
 	assert(t.solid(ore) and g.deposits.visible_ores.has(ore) and not g.deposits.loose.has(ore))
 	g.dig(Vector3(ore),Vector3.BACK,false,true)

@@ -29,6 +29,7 @@ var town = preload("res://town.gd").new()
 var workshop = preload("res://workshop.gd").new()
 var lodge = preload("res://homestead.gd").new()
 var career = preload("res://career.gd").new()
+var steam = preload("res://steam_achievements.gd").new()
 var guide = preload("res://guide.gd").new()
 var progress = preload("res://progression.gd").new()
 var terrain = preload("res://terrain.gd").new()
@@ -317,6 +318,7 @@ func _ready():
 	building.setup()
 	graphics.apply(self)
 	career.sync(self,false)
+	add_child(steam)
 	started = get_tree().current_scene != self
 	if not started: menu.show_page(-3)
 
@@ -717,11 +719,11 @@ func strike_feedback(hit,normal,required,ore,removed,burst,partial):
 	var layer = mining.surface(hit.y) if bed==terrain.ROCK else (0 if bed==terrain.SAND else 3)
 	if required>=Rules.HARD: layer = 5 if required==Rules.HARD else 2
 	tool.resistance = mining.hardness(layer,ore>=0)+0.12*maxi(0,required-1)
-	sound.impact(equipped,hit.y,ore>=0,layer,guide.hit_tier)
+	sound.impact(equipped,hit.y,ore>=0,layer,guide.hit_tier,partial)
 	var debris = terrain.strata(hit.y,normal.y)
 	tool.embedded = partial and equipped==1
 	tool.contact(debris)
-	strike.kick(tool)
+	strike.kick(tool,partial,ore>=0)
 	mining.burst(hit,normal,layer,debris,equipped,ore,tool.reduced,partial,-camera.global_basis.z)
 
 func dig(hit,normal=Vector3.UP,blast=false,focused=false):

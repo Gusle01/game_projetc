@@ -106,10 +106,11 @@ func advance(g,dt,pressed):
 		g.cooldown = maxf(0.0,g.cooldown-elapsed)
 		g.stroke_time = clampf(g.stroke_time,0.025,g.cooldown)
 
-func kick(tool):
+func kick(tool,partial=false,ore=false):
 	if tool.reduced: return
 	recoil = 0.16
 	force = tool.resistance*[1.0,1.12,0.57,0.48][tool.kind]
+	force *= 0.58 if partial else (1.18 if ore else 1.0)
 
 func settle(camera,dt,quiet):
 	if recoil<=0.0: return

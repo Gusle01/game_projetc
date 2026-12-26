@@ -16,6 +16,25 @@ var art = preload("res://cave_art.gd").new()
 var seepage = preload("res://seepage.gd").new()
 var last_quiet = null
 var advanced = false
+var focus_target = 1.0
+var focus_time = 0.0
+var reach = 1.0
+
+# Sample the centre of the lamp at 12 Hz. Ease the cone wider at arm’s length.
+func focus(dt,active):
+	if not active:
+		reach = 1.0
+		focus_time = 0.0
+		return
+	focus_time -= dt
+	if dt<=0: return
+	if focus_time<=0:
+		focus_time = 1.0/12
+		var eye = game.camera.global_position
+		var ray = PhysicsRayQueryParameters3D.create(eye,eye-game.camera.global_basis.z*7,1)
+		var hit = game.get_world_3d().direct_space_state.intersect_ray(ray)
+		focus_target = smoothstep(1.0,5.0,eye.distance_to(hit.position)) if hit else 1.0
+	reach = lerpf(reach,focus_target,1.0-exp(-dt*6))
 
 func setup(owner):
 	game = owner
@@ -118,11 +137,11 @@ func update(dt):
 	var town = game.village
 	var env = town.env
 	var landscape = not game.lodge.inside and depth<15.0
-	var reach = 105.0 if landscape else 56.0
-	if game.camera.far!=reach or town.field.visible!=landscape:
+	var view_distance = 105.0 if landscape else 56.0
+	if game.camera.far!=view_distance or town.field.visible!=landscape:
 		town.surroundings.visible = landscape
 		town.field.visible = landscape
-		game.camera.far = reach
+		game.camera.far = view_distance
 	town.sun.light_energy = town.surface_sun*(1.0-blend)
 	town.sun.visible = not game.lodge.inside and town.sun.light_energy>0.0
 	var deep = smoothstep(18.0,390.0,depth)
@@ -157,10 +176,13 @@ func update(dt):
 	game.terrain.mat.set_shader_parameter("rain",town.weather.rain)
 	beam.visible = enabled and blend>0.01
 	beam.shadow_enabled = shadows and beam.visible
-	beam.light_energy = blend*brightness*0.01*(1.15 if room>=0 or inside else 1.68)
+	focus(dt,beam.visible and not quiet and quality>0)
+	beam.spot_angle = lerpf(46.0,34.0,reach)
+	beam.spot_range = lerpf(8.0,14.0,reach) if quality>0 else 12.0
+	beam.light_energy = blend*brightness*0.01*(1.15 if room>=0 or inside else 1.68)*lerpf(0.68,1.0,reach)
 	fill.light_energy = blend*0.31
 	game.lamp.light_energy = blend*(0.22 if enabled else 0.12)*(1.0-deep*0.26)
-	var power = blend*brightness*0.01 if enabled else 0.0
+	var power = blend*brightness*0.01*lerpf(0.68,1.0,reach) if enabled else 0.0
 	game.terrain.mat.set_shader_parameter("lamp_power",power)
 	dust.mesh.material.set_shader_parameter("lamp_power",power)
 	var floating = quality>0 and blend>0.7 and not quiet and not inside and DisplayServer.get_name()!="headless"

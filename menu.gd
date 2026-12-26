@@ -63,6 +63,8 @@ var plan = preload("res://crafting_plan.gd").new()
 const Palette = preload("res://ui_skin.gd")
 var sort_bar = HBoxContainer.new()
 var sort_mode = 0
+var sale_only = false
+var sale_filter
 const SORT_NAMES = ["기본 순서","판매액순","수량순","보관 우선"]
 var inventory = []
 var columns = preload("res://inventory_row.gd").new()
@@ -249,6 +251,11 @@ func _ready():
 		sort_button.add_theme_font_size_override("font_size",16)
 		sort_button.add_theme_stylebox_override("disabled",style(Palette.MINT))
 		sort_button.add_theme_color_override("font_disabled_color",Color(Palette.PANEL))
+	sale_filter = choice("",filter_sale,sort_bar)
+	sale_filter.add_theme_font_size_override("font_size",16)
+	sale_filter.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sale_filter.toggle_mode = true
+	sale_filter.add_theme_stylebox_override("pressed",style("176c62"))
 	panel.add_child(columns)
 	columns.setup(self,true)
 	for i in PAGE_SIZE:
@@ -330,6 +337,7 @@ func leave_motion():
 	transition.tween_callback(exit_shade.hide)
 
 func show_page(index):
+	sale_only = false
 	batches = 1
 	game.blasting.cancel()
 	game.building.cancel()
@@ -450,6 +458,8 @@ func refresh_content():
 	columns.hide()
 	sort_bar.visible = shop in [-1,0] and not game.bag.is_empty()
 	if sort_bar.visible:
+		sale_filter.set_pressed_no_signal(sale_only)
+		sale_filter.text = Loc.t("전체 보기") if sale_only else Loc.t("판매 가능만")
 		for i in SORT_NAMES.size():
 			var sort_button = sort_bar.get_child(i)
 			sort_button.text = Loc.t(SORT_NAMES[i])
@@ -741,6 +751,10 @@ func refresh_content():
 		info.text += Loc.t("   ·   매입 보너스 %d%% 포함") % game.social.premium()
 	if shop in [-1,0] and game.travel.debt>0:
 		info.text += Loc.t("   ·   구조비 −%d원") % mini(game.total(),game.travel.debt)
+	if shop==0 and game.total()>0:
+		var gross = game.total()
+		var paid = mini(gross,game.travel.debt)
+		action.tooltip_text = Loc.t("매입액 %s   ·   구조비 %s\n실수령 %s   ·   판매 후 잔액 %s") % [game.hud.money(gross),game.hud.money(paid),game.hud.money(gross-paid),game.hud.money(game.cash+gross-paid)]
 	var sale_key = "[Enter]" if game.keys.code_for(KEY_E)<0 else "[E]"
 	action.text = sale_key+"   "+game.sale_offer() if shop==0 else Loc.t("빵 먹기   ·   체력 +60")
 	if shop==-1:
@@ -859,6 +873,7 @@ func confirm():
 	if shop==-3:
 		if game.unreadable: return
 		game.started = true
+		if game==get_tree().current_scene: game.steam.start(game.career)
 		dismiss()
 		return
 	if shop==-4:
@@ -950,6 +965,11 @@ func filter_journal(index):
 	page = 0
 	refresh()
 
+func filter_sale():
+	sale_only = not sale_only
+	page = 0
+	refresh()
+
 func sort_inventory(mode):
 	sort_mode = mode
 	page = 0
@@ -974,7 +994,12 @@ func list_items(journal):
 			if journal_filter==1 and not game.discovered.has(kind): continue
 			if journal_filter==2 and game.discovered.has(kind): continue
 			ids.append(kind)
-		elif game.bag.has(kind): ids.append(kind)
+		elif game.bag.has(kind):
+			if sale_only and game.reserved(kind)>=game.bag.count(kind): continue
+			ids.append(kind)
+	if sale_only and ids.is_empty() and not journal and not game.bag.is_empty():
+		rows[0].show()
+		rows[0].text = Loc.t("판매 가능한 품목이 없어요. 전체 보기에서 보관 상태를 확인하세요.")
 	if not journal and sort_mode: order_stacks(ids)
 	if journal and ids.is_empty():
 		rows[0].show()

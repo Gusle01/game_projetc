@@ -2,6 +2,10 @@ extends RefCounted
 
 # Korean source text → English, Japanese
 const TEXT = {
+	"매입액 %s   ·   구조비 %s\n실수령 %s   ·   판매 후 잔액 %s": ["Gross %s   ·   Rescue fee %s\nNet %s   ·   New balance %s", "買取額 %s   ·   救助費 %s\n手取り %s   ·   売却後の残高 %s"],
+	"전체 보기": ["Show all", "すべて表示"],
+	"판매 가능만": ["Sellable only", "売却可能のみ"],
+	"판매 가능한 품목이 없어요. 전체 보기에서 보관 상태를 확인하세요.": ["No items to sell. Choose Show all to check protected items.", "売却できる品がありません。すべて表示で保管状態を確認してください。"],
 	"출발 전 사다리나 귀환석을 준비하세요.": ["Pack ladders or a return stone before you leave.", "出発前にはしごや帰還石を準備しましょう。"],
 	"조사한 광물은 그대로 보유합니다.": ["You keep the ore you survey.", "調査した鉱石は手元に残ります。"],
 	"엔딩 다시 보기": ["Replay ending", "エンディングを再生"],

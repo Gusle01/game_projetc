@@ -5,7 +5,12 @@ cd "$(dirname "$0")/.."
 engine="${GODOT:-$PWD/.tools/Godot.app/Contents/MacOS/Godot}"
 "$engine" --version | grep '^4.4.1.stable'
 templates="$HOME/Library/Application Support/Godot/export_templates/4.4.1.stable"
-out="$PWD/build/0.37.0-rc4"
+out="$PWD/build/0.37.0-rc5"
+if [ -n "${DEEPYARD_STEAM_APP_ID:-}" ]; then
+    [[ "$DEEPYARD_STEAM_APP_ID" =~ ^[1-9][0-9]{0,9}$ ]] && (( DEEPYARD_STEAM_APP_ID < 4294967296 )) || exit 2
+    test -f "${GODOTSTEAM_DIR:?Set GODOTSTEAM_DIR to the GodotSteam addon}/godotsteam.gdextension"
+    out="$out-steam"
+fi
 mkdir -p "$out"
 stage=$(mktemp -d "${TMPDIR:-/tmp}/deepyard.XXXXXXXX")
 trap 'rm -rf "$stage"' EXIT
@@ -22,6 +27,11 @@ for dir in nature workshop settlement; do
     cp "$dir"/*.res "$stage/game/$dir/"
     cp "$dir/CREDITS.md" "$stage/$dir-credits.md"
 done
+if [ -n "${DEEPYARD_STEAM_APP_ID:-}" ]; then
+    mkdir -p "$stage/game/addons"
+    cp -R "$GODOTSTEAM_DIR" "$stage/game/addons/godotsteam"
+    printf '\n[deepyard]\nsteam_app_id=%s\n' "$DEEPYARD_STEAM_APP_ID" >> "$stage/game/project.godot"
+fi
 cp release/export_presets.cfg "$stage/game/"
 cp release/notices.gd "$stage/game/"
 cp nature/RenardNoir-LICENSE.txt "$stage/"

@@ -30,6 +30,23 @@ func run():
 	assert(s.reverb.wet>0 and AudioServer.is_bus_effect_enabled(slot,0))
 	var tunnel = s.reverb.wet
 	var brightness = a.beam.light_energy
+	# Aim at an isolated wall close to the lamp.
+	var obstacle = StaticBody3D.new()
+	var collider = CollisionShape3D.new()
+	collider.shape = BoxShape3D.new()
+	obstacle.add_child(collider)
+	g.add_child(obstacle)
+	obstacle.global_position = g.camera.global_position-g.camera.global_basis.z*1.3
+	g.set_physics_process(false)
+	for i in 3: await physics_frame
+	for i in 30: a.update(1.0/60)
+	assert(a.beam.spot_angle>44 and a.beam.light_energy<brightness*0.8)
+	g.tool.reduced = true
+	a.update(0)
+	assert(a.beam.spot_angle==34 and is_equal_approx(a.beam.light_energy,brightness))
+	g.tool.reduced = false
+	obstacle.free()
+	g.set_physics_process(true)
 	press(g,KEY_L)
 	assert(not a.beam.visible and g.lamp.light_energy>0)
 	assert(g.terrain.mat.get_shader_parameter("lamp_power")==0)

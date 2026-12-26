@@ -42,6 +42,11 @@ func run():
 	if game.menu.inventory[0].kind!=53:
 		quit(5)
 		return
+	game.held[53] = true
+	game.menu.filter_sale()
+	if game.menu.inventory[0].kind!=0 or game.menu.inventory[1].visible:
+		quit(7)
+		return
 	game.menu.show_page(game.menu.CAREER)
 	if game.menu.options.get_child_count()<3:
 		quit(6)
