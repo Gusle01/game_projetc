@@ -55,7 +55,10 @@ func summary(button,g,label,description,value,note):
 func _draw():
 	var font = get_theme_font("font")
 	var left = 59 if symbol>=0 else inset
+	var skin = preload("res://ui_skin.gd")
 	var ink = Color("fff5df")
+	var accent = skin.ALERT if shortfall else (skin.GOLD if primary else skin.MINT)
+	draw_line(Vector2(3,10),Vector2(3,size.y-10),Color(accent),3)
 	var muted = Color("c0dbdf")
 	if primary:
 		var chip = StyleBoxFlat.new()
@@ -63,7 +66,14 @@ func _draw():
 		chip.set_corner_radius_all(6)
 		draw_style_box(chip,Rect2(left,12,26,24))
 		draw_string(font,Vector2(left,30),shortcut_key,HORIZONTAL_ALIGNMENT_CENTER,26,16 if shortcut_key.length()==1 else 10,Color("152e38"))
-	draw_string(font,Vector2(left+(35 if primary else 0),31),title,HORIZONTAL_ALIGNMENT_LEFT,-1,20,ink)
-	draw_string(font,Vector2(left,56),detail,HORIZONTAL_ALIGNMENT_LEFT,-1,16,muted)
+	var right = maxf(font.get_string_size(price,HORIZONTAL_ALIGNMENT_LEFT,-1,20).x,font.get_string_size(status,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x)
+	var space = size.x-40-left-right
+	var start = left+(35 if primary else 0)
+	var px = 20
+	while px>13 and font.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x>space-start+left: px -= 1
+	draw_string(font,Vector2(start,31),title,HORIZONTAL_ALIGNMENT_LEFT,space-start+left,px,ink)
+	px = 16
+	while px>12 and font.get_string_size(detail,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x>space: px -= 1
+	draw_string(font,Vector2(left,56),detail,HORIZONTAL_ALIGNMENT_LEFT,space,px,muted)
 	draw_string(font,Vector2(size.x-205,31),price,HORIZONTAL_ALIGNMENT_RIGHT,186,20,Color("ffdc8b"))
-	draw_string(font,Vector2(size.x-205,56),status,HORIZONTAL_ALIGNMENT_RIGHT,186,16,Color("ffb19f") if shortfall else muted)
+	draw_string(font,Vector2(size.x-205,56),status,HORIZONTAL_ALIGNMENT_RIGHT,186,16,Color(skin.ALERT) if shortfall else (Color(skin.MINT) if price!="" else muted))

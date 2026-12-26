@@ -2,6 +2,7 @@ extends Control
 
 const Loc = preload("res://locales.gd")
 
+const Palette = preload("res://ui_skin.gd")
 var game
 var discovery = preload("res://discovery_card.gd").new()
 var feed = preload("res://loot_feed.gd").new()
@@ -30,13 +31,13 @@ func _ready():
 	keycap.bg_color = Color("ffce69")
 	keycap.set_corner_radius_all(6)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	panel.bg_color = Color("141f22f2")
+	panel.bg_color = Color(Palette.PANEL,0.94)
 	panel.shadow_color = Color("090c0e85")
 	panel.shadow_size = 3
 	panel.shadow_offset = Vector2(0,3)
 	panel.set_corner_radius_all(9)
 	panel.set_border_width_all(1)
-	panel.border_color = Color("c3a16b99")
+	panel.border_color = Color(Palette.LINE)
 
 func caption(x,y,value,color="ffffff",px=19):
 	draw_string(font,Vector2(x,y),value,HORIZONTAL_ALIGNMENT_LEFT,-1,px,Color(color))
@@ -65,6 +66,8 @@ func draw_stats():
 	var full = game.bag.size()>=game.capacity
 	draw_style_box(panel,Rect2(22,20,284,bottom-20))
 	draw_style_box(panel,Rect2(975,20,282,bottom-20))
+	draw_line(Vector2(36,21),Vector2(95,21),Color(Palette.ALERT if low else Palette.MINT),3)
+	draw_line(Vector2(990,21),Vector2(1049,21),Color(Palette.ALERT if full else Palette.GOLD),3)
 	# Lightning and a stitched backpack distinguish the two gauges at a glance.
 	draw_colored_polygon(PackedVector2Array([Vector2(41,43),Vector2(53,29),Vector2(50,40),Vector2(58,40),Vector2(45,56),Vector2(48,44)]),Color("ffce69"))
 	var bread = Loc.t("빵 %d") % game.bread
@@ -105,10 +108,11 @@ func draw_stats():
 	var name_tag = game.engraving.title(game.equipped)
 	if game.tool.rank>0: name_tag += " +%d" % game.tool.rank
 	var condition = 1.0-game.forge.service.wear[game.equipped]/200.0
-	draw_line(Vector2(74,111),Vector2(210,111),Color("483a37"),3)
+	draw_line(Vector2(74,111),Vector2(174,111),Color("483a37"),3)
 	if condition>0:
-		draw_line(Vector2(74,111),Vector2(74+136*condition,111),Color("ff916c" if condition<=0.2 else "82dfba"),3)
-	fit_caption(73,102,141,name_tag,game.Catalog.TINTS[game.engraving.tiers[game.equipped]],17)
+		draw_line(Vector2(74,111),Vector2(74+100*condition,111),Color("ff916c" if condition<=0.2 else "82dfba"),3)
+	right_label(218,113,"%d%%"%ceili(100-game.forge.service.wear[game.equipped]*0.5),Palette.ALERT if condition<=0.2 else Palette.MINT,14)
+	fit_caption(73,99,145,name_tag,game.Catalog.TINTS[game.engraving.tiers[game.equipped]],17)
 	var depth = clampf(0.5-game.player.position.y,0,game.terrain.LIMIT)
 	right_label(286,102,Loc.t("내 집") if game.lodge.inside else (Loc.t("지상") if depth<0.1 else "%.1f m" % depth),"a4dbe2")
 	fit_caption(994,102,160,Loc.t("판매가  ")+money(game.net_sale()),"c0e2e7",17)

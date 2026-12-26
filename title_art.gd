@@ -75,7 +75,9 @@ func caption(x,y,value,tint,px):
 
 func draw_start():
 	tile(Rect2(83,356,510,282),"13212aba",26)
-	tile(Rect2(83,348,510,282),"102d38",26)
+	tile(Rect2(83,348,510,282),preload("res://ui_skin.gd").PANEL,20)
+	tile(Rect2(106,438,464,4),"314952",2)
+	if resume and best>0: tile(Rect2(106,438,464*minf(1,best/500.0),4),"89e9c6",2)
 	draw_circle(Vector2(122,385),14,Color("184e52"))
 	draw_circle(Vector2(122,385),6,Color("77ebc6"))
 	caption(148,393,Loc.t("저장된 탐험") if resume else Loc.t("첫 탐험"),"87f0d4",21)
@@ -166,4 +168,6 @@ func _draw():
 	star(accent_x,110,24,"fff4c0")
 	star(accent_x+40,151,12,"fff4c0")
 	draw_start()
-	caption(87,680,"0.37 RC1","ffdda3",16)
+	tile(Rect2(80,641,86,54),"102732",10)
+	caption(94,664,"v0.37","b8d3d9",16)
+	caption(103,685,"RC2","ffcf79",16)

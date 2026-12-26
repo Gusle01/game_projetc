@@ -56,6 +56,10 @@ var game
 var journey = preload("res://journey.gd").new()
 var settings = preload("res://settings_panel.gd").new()
 var plan = preload("res://crafting_plan.gd").new()
+const Palette = preload("res://ui_skin.gd")
+var sort_bar = HBoxContainer.new()
+var sort_mode = 0
+const SORT_NAMES = ["기본 순서","판매액순","수량순","보관 우선"]
 var inventory = []
 var columns = preload("res://inventory_row.gd").new()
 var page_count = 1
@@ -146,6 +150,10 @@ func change_language(code):
 
 func _ready():
 	game = get_parent()
+	var interface = Theme.new()
+	interface.set_stylebox("focus","Button",Palette.focus_ring())
+	title_scene.theme = interface
+	center.theme = interface
 	add_child(title_scene)
 	title_scene.size = Vector2(1280,720)
 	for i in 3:
@@ -175,12 +183,12 @@ func _ready():
 		var slot = Button.new()
 		title_scene.add_child(slot)
 		mine_buttons.append(slot)
-		slot.position = Vector2(177+134*i,648)
-		slot.size = Vector2(126,46)
-		slot.add_theme_font_size_override("font_size",17)
+		slot.position = Vector2(175+137*i,637)
+		slot.size = Vector2(132,62)
+		slot.add_theme_font_size_override("font_size",15)
 		slot.add_theme_stylebox_override("normal",style("183645"))
 		slot.add_theme_stylebox_override("hover",style("316473"))
-		slot.add_theme_stylebox_override("disabled",style("197463"))
+		slot.add_theme_stylebox_override("disabled",Palette.accent(style("165447"),Palette.MINT))
 		slot.add_theme_color_override("font_disabled_color",Color("afffea"))
 		slot.disabled = i==game.mine_index
 		slot.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
@@ -194,9 +202,9 @@ func _ready():
 	center.minimum_size_changed.connect(fit_menu)
 	add_child(center)
 	card.custom_minimum_size = Vector2(570,0)
-	var frame = style("1a2528",14)
+	var frame = style(Palette.PANEL,16)
 	frame.set_border_width_all(2)
-	frame.border_color = Color("d7af73")
+	frame.border_color = Color(Palette.LINE)
 	frame.shadow_size = 18
 	frame.shadow_offset = Vector2(0,6)
 	frame.shadow_color = Color("090c0ea0")
@@ -229,6 +237,14 @@ func _ready():
 		var filter = choice("",filter_journal.bind(i),filter_bar)
 		filter.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		filter.add_theme_font_size_override("font_size",17)
+	panel.add_child(sort_bar)
+	sort_bar.add_theme_constant_override("separation",6)
+	for i in SORT_NAMES.size():
+		var sort_button = choice("",sort_inventory.bind(i),sort_bar)
+		sort_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		sort_button.add_theme_font_size_override("font_size",16)
+		sort_button.add_theme_stylebox_override("disabled",style(Palette.MINT))
+		sort_button.add_theme_color_override("font_disabled_color",Color(Palette.PANEL))
 	panel.add_child(columns)
 	columns.setup(self,true)
 	for i in PAGE_SIZE:
@@ -428,6 +444,12 @@ func refresh_content():
 	action.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	page_count = 1
 	columns.hide()
+	sort_bar.visible = shop in [-1,0] and not game.bag.is_empty()
+	if sort_bar.visible:
+		for i in SORT_NAMES.size():
+			var sort_button = sort_bar.get_child(i)
+			sort_button.text = Loc.t(SORT_NAMES[i])
+			sort_button.disabled = sort_mode==i
 	list_space.hide()
 	filter_bar.visible = shop==-2
 	workbench.overview.visible = shop==WORKSHOP and workbench.tab==0
@@ -473,6 +495,12 @@ func refresh_content():
 				for version in range(2,8):
 					if game.SaveData.exists("user://yard_v%d.save" % version): exists = true
 			mine_buttons[i].text = ("●  " if exists else "○  ")+Loc.t("광산 %d") % (i+1)
+			var description = Loc.t("저장됨") if exists else Loc.t("빈 슬롯")
+			if i==game.mine_index:
+				if game.unreadable: description = Loc.t("읽기 오류")
+				elif game.resumed: description = "%.1f m"%game.progress.record
+				else: description = Loc.t("새 탐험")
+			mine_buttons[i].text += "\n"+description
 			mine_buttons[i].tooltip_text = Loc.t("저장된 광산 불러오기") if exists else Loc.t("빈 광산에서 새 탐험 시작")
 		start.disabled = game.unreadable
 		start.text = Loc.t("이어서 탐험하기    [Enter]") if game.resumed else Loc.t("탐험 시작    [Enter]")
@@ -739,9 +767,11 @@ func quantity_row(label):
 		b.add_theme_color_override("font_disabled_color",Color("102f39"))
 
 func supply_button(row,label,count,cost,callback):
-	var b = choice("%s   +%d" % [label,count]+"\n"+game.hud.money(cost),callback,row)
+	var after = game.cash-cost
+	var note = Loc.t("구매 후 ")+game.hud.money(after) if after>=0 else game.hud.money(-after)+Loc.t(" 부족")
+	var b = choice("%s   +%d" % [label,count]+"\n"+game.hud.money(cost)+"   ·   "+note,callback,row)
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	b.add_theme_font_size_override("font_size",17)
+	b.add_theme_font_size_override("font_size",15)
 	b.disabled = game.cash<cost
 	b.tooltip_text = game.hud.money(cost-game.cash)+Loc.t(" 부족") if b.disabled else Loc.t("구매 후 ")+game.hud.money(game.cash-cost)
 	if b.disabled: b.add_theme_color_override("font_disabled_color",Color("ffb19f"))
@@ -909,6 +939,23 @@ func filter_journal(index):
 	page = 0
 	refresh()
 
+func sort_inventory(mode):
+	sort_mode = mode
+	page = 0
+	refresh()
+
+func order_stacks(ids):
+	# Sort the view only. Stacks may contain protected units of different grades.
+	var scores = {}
+	for k in ids:
+		var count = game.bag.count(k)
+		var reserved = game.reserved(k)
+		match sort_mode:
+			1: scores[k] = game.quality.sell_amount(k,count-reserved)
+			2: scores[k] = count
+			3: scores[k] = reserved
+	ids.sort_custom(func(a,b): return scores[a]>scores[b] if scores[a]!=scores[b] else a<b)
+
 func list_items(journal):
 	var ids = []
 	for kind in game.LOOT.size():
@@ -917,6 +964,7 @@ func list_items(journal):
 			if journal_filter==2 and game.discovered.has(kind): continue
 			ids.append(kind)
 		elif game.bag.has(kind): ids.append(kind)
+	if not journal and sort_mode: order_stacks(ids)
 	if journal and ids.is_empty():
 		rows[0].show()
 		rows[0].custom_minimum_size.y = 48

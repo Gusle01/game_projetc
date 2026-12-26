@@ -2,6 +2,14 @@ extends RefCounted
 
 # Korean source text → English, Japanese
 const TEXT = {
+	"기본 순서": ["Default", "標準順"],
+	"판매액순": ["Sale value", "売却額順"],
+	"수량순": ["Quantity", "数量順"],
+	"보관 우선": ["Reserved first", "保管優先"],
+	"저장됨": ["Saved", "保存済み"],
+	"빈 슬롯": ["Empty", "空き"],
+	"읽기 오류": ["Read error", "読込エラー"],
+	"새 탐험": ["New trip", "新規探検"],
 	"이전 백업에서 복구했어요.": ["Recovered from the previous backup.", "前回のバックアップから復元しました。"],
 	"저장 손상 · 다른 광산을 선택하세요.": ["Damaged save · Select another mine.", "セーブ破損 · 別の鉱山を選んでください。"],
 	"4m 이내 천장 보강 · 낙석 피해 절반": ["Brace roof within 4m · Half rockfall damage", "4m以内の天井を補強・落石被害半減"],

@@ -48,6 +48,8 @@ func setup(owner,header=false):
 		refresh_heading()
 		return
 	item.gui_input.connect(inspect_item)
+	slot.gui_input.connect(inspect_item)
+	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hold = Button.new()
 	drop = Button.new()
 	for button in [hold,drop]:
@@ -105,7 +107,10 @@ func display(id):
 	var color = Color("ffdc90" if n==kept else "8fe9ce")
 	price.add_theme_color_override("font_color",color)
 	selling.add_theme_color_override("font_color",color)
-	stripe.bg_color = Color("353f3c" if n==kept else "1c404a")
+	stripe.bg_color = Color("3e3c31" if n==kept else "193944")
+	var skin = preload("res://ui_skin.gd")
+	skin.accent(stripe,skin.GOLD if kept else g.Catalog.TINTS[tier])
+	get_child(0).mouse_default_cursor_shape = item.mouse_default_cursor_shape
 	var automatic = Loc.t("예약") if g.orders.required(kind)>0 else Loc.t("재료")
 	hold.text = Loc.t("보관 해제") if locked else (Loc.t("%s %d개") % [automatic,kept] if kept>0 else Loc.t("전부 보관"))
 	hold.disabled = not locked and kept==n
