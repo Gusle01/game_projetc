@@ -1,6 +1,7 @@
 extends StaticBody3D
 
 signal surface_changed
+signal dug(cells)
 
 # Surface nets on a small integer grid. Store only excavated samples.
 const AXES = [Vector3i.RIGHT, Vector3i.UP, Vector3i.BACK]
@@ -81,7 +82,9 @@ func excavate(hit: Vector3, radius: float, fallen=null, power=Rules.EXTREME,focu
 		for y in range(p.y-2,p.y+3):
 			dirty[section(y)] = true
 	for index in dirty: rebuild_section(index)
-	if not removed.is_empty(): revision += 1
+	if not removed.is_empty():
+		revision += 1
+		dug.emit(removed)
 	for p in removed:
 		if p.y==0:
 			surface_changed.emit()

@@ -103,6 +103,7 @@ var strike = preload("res://strike.gd").new()
 var swing = 0.0
 var stroke_time = 0.24
 var blasting = preload("res://blasting.gd").new()
+var haul = preload("res://haulage.gd").new()
 var mining = preload("res://mining_fx.gd").new()
 var release_to_dig = false
 var lighting_timer = 0.0
@@ -237,6 +238,8 @@ func _ready():
 	add_child(workshop)
 	workshop.game = self
 	add_child(terrain)
+	add_child(haul)
+	haul.setup(self)
 	deposits.terrain = terrain
 	terrain.ores = deposits.ores
 	add_child(deposits)
@@ -487,6 +490,7 @@ func _input(event):
 			KEY_TAB: menu.show_page(-1)
 			KEY_L: atmosphere.toggle()
 			KEY_X: blasting.toggle()
+			KEY_O: haul.use()
 			KEY_F: pickup()
 			KEY_B: eat()
 			KEY_M: atlas.open()
@@ -756,6 +760,7 @@ func dig(hit,normal=Vector3.UP,blast=false,focused=false):
 	if removed.is_empty():
 		message(Loc.t("500m 도달!  V 승강기 확인") if hit.y<=-terrain.LIMIT else Loc.t("채굴 구역 끝입니다"))
 		return
+	haul.collect_cut(removed,hit)
 	risk.chain(removed,fallen,power)
 	hollows.chain(removed,fallen,power)
 	var ore = deposits.reveal(removed,not tool.reduced and not blast,Vector3.ZERO if blast else normal)
@@ -853,6 +858,7 @@ func step_player(dt):
 		return
 	var dir = Vector3(int(keys.down(KEY_D))-int(keys.down(KEY_A)),0,int(keys.down(KEY_S))-int(keys.down(KEY_W)))
 	var vel = player.basis*dir.normalized()*5*(1+progress.levels[4]*0.08)
+	vel *= 1.0-0.01*haul.units(haul.cargo)
 	player.velocity.x = vel.x
 	player.velocity.z = vel.z
 	if player.is_on_floor() and keys.down(KEY_SPACE): player.velocity.y = 6.5
@@ -896,6 +902,7 @@ func step_player(dt):
 			stamina = min(maximum,stamina+dt*1.5)
 	if risk.active<0 and building.nearby(5,3.0): stamina = minf(maximum,stamina+dt*7)
 	building.focus()
+	haul.focus()
 	var i = nearby()
 	hud.queue_redraw()
 	hint.text = ""

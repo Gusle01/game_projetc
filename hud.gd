@@ -256,6 +256,7 @@ func _draw():
 		draw_circle(Vector2(640,360),3,tint)
 	else:
 		draw_reticle()
+		game.haul.draw_hud(self)
 		if game.blasting.stock>0 and not compact and not game.lodge.inside:
 			draw_style_box(panel,Rect2(1100,645,157,46))
 			key_label(game.keys.key(KEY_X),1112,655,32,true)

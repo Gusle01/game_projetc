@@ -1,0 +1,284 @@
+extends Node3D
+
+const Loc = preload("res://locales.gd")
+const LIMIT = 12
+const REACH = 3.6
+# x is soil, y is rock. Store quantities, never scene nodes, in the save.
+var cargo = Vector2i.ZERO
+var piles = {}
+var pending = []
+var ready_to_settle = []
+# Index by depth so aiming and merging never scan the entire 500 m shaft.
+var levels = {}
+var models = {}
+var meshes = {}
+var target = null
+var floor_hit = {}
+var game
+
+func setup(owner_game):
+	game = owner_game
+	game.terrain.dug.connect(undercut)
+
+func units(v):
+	return v.x+v.y
+
+func value():
+	return cargo.x+2*cargo.y
+
+func state():
+	var entries = pending+ready_to_settle
+	for pos in piles: entries.append([pos,piles[pos]])
+	return {"cargo":cargo,"entries":entries}
+
+func valid(v):
+	return v is Vector2i and v.x>=0 and v.y>=0 and v.x<=100000 and v.y<=100000
+
+func restore(data):
+	if not data is Dictionary: return
+	var v = data.get("cargo")
+	if valid(v) and units(v)<=LIMIT: cargo = v
+	if not data.get("entries") is Array: return
+	for item in data.entries:
+		if item is Array and item.size()==2 and item[0] is Vector3 and item[0].is_finite() and valid(item[1]) and units(item[1])>0:
+			pending.append(item)
+
+func collect_cut(cells,hit):
+	if cells.is_empty(): return
+	var amount = Vector2i.ZERO
+	var origin = cells[0]
+	for cell in cells:
+		if Vector3(cell).distance_squared_to(hit)<Vector3(origin).distance_squared_to(hit): origin = cell
+		if cell.y>=-5 or game.terrain.bed(cell.y)!=game.terrain.ROCK: amount.x += 1
+		else: amount.y += 1
+	# Start inside the new cavity, with a slight bias toward the shovel's dumping side.
+	var offset = -game.player.basis.x*0.27 if game.equipped==0 else Vector3.ZERO
+	pending.append([Vector3(origin)+offset,amount])
+
+func band(height):
+	return floori(height/8.0)
+
+func nearby(bottom,top):
+	var positions = []
+	for i in range(band(bottom),band(top)+1):
+		if levels.has(i): positions.append_array(levels[i].keys())
+	return positions
+
+func remove_pile(pos):
+	levels[band(pos.y)].erase(pos)
+	piles.erase(pos)
+	if models.has(pos):
+		models[pos].queue_free()
+		models.erase(pos)
+	if target==pos: target = null
+
+func undercut(cells):
+	# Only piles whose support changed need another floor query.
+	if piles.is_empty(): return
+	var box = AABB(Vector3(cells[0]),Vector3.ZERO)
+	for cell in cells: box = box.expand(Vector3(cell))
+	box = box.grow(1.45)
+	for pos in nearby(box.position.y,box.end.y):
+		if box.has_point(pos):
+			pending.append([pos,piles[pos]])
+			remove_pile(pos)
+
+func add_pile(pos,v):
+	for near in nearby(pos.y-0.45,pos.y+0.45):
+		if absf(near.y-pos.y)<0.45 and near.distance_squared_to(pos)<0.85:
+			pos = near
+			break
+	var level = band(pos.y)
+	if not levels.has(level): levels[level] = {}
+	levels[level][pos] = true
+	piles[pos] = piles.get(pos,Vector2i.ZERO)+v
+	render_pile(pos)
+
+func settle():
+	# Terrain collision is rebuilt during excavation. Resolve on the following
+	# physics frame, including any unfinished transfers restored from a save.
+	var space = get_world_3d().direct_space_state
+	for item in ready_to_settle:
+		var from = item[0]+Vector3.UP*0.14
+		# A straight shaft may span many sections. Bound the ray to the first
+		# occupied sample, so a stale physics shape cannot skip to another cave.
+		var below = Vector3i(from.round())
+		while below.y> -game.terrain.LIMIT-1 and not game.terrain.solid(below):
+			below.y -= 1
+		var to = Vector3(from.x,below.y-1,from.z)
+		var ray = PhysicsRayQueryParameters3D.create(from,to,1)
+		var result = space.intersect_ray(ray)
+		var pos = result.position if result else Vector3(from.x,minf(item[0].y,below.y+0.5),from.z)
+		add_pile(pos,item[1])
+	ready_to_settle.clear()
+
+func _physics_process(_dt):
+	if not ready_to_settle.is_empty(): settle()
+	if not pending.is_empty():
+		ready_to_settle = pending
+		pending = []
+
+func size_for(v):
+	return minf(1.45,0.53+0.23*pow(float(units(v)),0.38))
+
+func render_pile(pos):
+	var v = piles[pos]
+	var model = models.get(pos)
+	if model==null:
+		model = MeshInstance3D.new()
+		add_child(model)
+		model.position = pos
+		model.visibility_range_end = 22
+		models[pos] = model
+	var mix = roundi(4.0*v.y/units(v))
+	if not meshes.has(mix): meshes[mix] = mound(mix)
+	model.mesh = meshes[mix]
+	model.scale = Vector3.ONE*size_for(v)
+	model.rotation.y = fmod(pos.x*7.7+pos.z*4.3,TAU)
+
+# Five shared low-poly meshes. A granular skirt joins the floor and angular
+# fragments break up the silhouette. These low heaps never seal a ladder shaft.
+func mound(mix):
+	var rng = RandomNumberGenerator.new()
+	rng.seed = 7154+mix
+	var st = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_smooth_group(-1)
+	var earth = Color("835338").lerp(Color("55535a"),mix/4.0)
+	var last = []
+	for ring in 5:
+		var rim = []
+		for i in 16:
+			var angle = TAU*i/16
+			var radius = [0.53,0.47,0.31,0.15,0.0][ring]*rng.randf_range(0.88,1.09)
+			var h = [-0.13,0.04,0.13,0.21,0.235][ring]
+			rim.append(Vector3(cos(angle)*radius,h+(rng.randf_range(-0.02,0.02) if ring<4 else 0.0),sin(angle)*radius))
+		if ring>0:
+			for i in 16:
+				var j = (i+1)%16
+				st.set_color(earth.lightened(rng.randf_range(0,0.095)))
+				for p in [last[i],last[j],rim[i]]: st.add_vertex(p)
+				if ring<4:
+					for p in [rim[i],last[j],rim[j]]: st.add_vertex(p)
+		last = rim
+	var shard = preload("res://mining_fx.gd").shard(1).surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	for i in 32:
+		var r = sqrt(rng.randf())*0.48
+		var center = Vector3(r,0.234-r*0.43,0).rotated(Vector3.UP,i*2.4)
+		var stone = i%4<mix
+		var color = Color("858794") if stone else Color("a16741")
+		var basis = Basis.from_euler(Vector3(rng.randf(),i,0.4))
+		var scale_factor = rng.randf_range(0.68,1.6) if stone else rng.randf_range(0.2,0.68)
+		st.set_color(color.darkened(rng.randf_range(0,0.38)))
+		for p in shard: st.add_vertex(center+basis*p*scale_factor)
+	st.generate_normals()
+	var mesh = st.commit()
+	var mat = StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	mat.vertex_color_is_srgb = true
+	mat.roughness = 0.96
+	mesh.surface_set_material(0,mat)
+	return mesh
+
+func at_buyer():
+	return game.player.position.y>=0 and game.nearby()==0
+
+func available():
+	return not game.lodge.inside and not game.blasting.armed and game.building.selecting<0 and game.recall<=0 and not game.release_to_dig and game.travel.trip==null
+
+func focus():
+	target = null
+	floor_hit = {}
+	if not available() or (piles.is_empty() and cargo==Vector2i.ZERO): return
+	var eye = game.camera.global_position
+	var direction = -game.camera.global_basis.z
+	var ray = PhysicsRayQueryParameters3D.create(eye,eye+direction*REACH,1)
+	var face = get_world_3d().direct_space_state.intersect_ray(ray)
+	var nearest = eye.distance_to(face.position)+0.04 if face else REACH
+	if face and face.collider==game.terrain and face.normal.y>0.58 and absf(face.position.x)<6.5 and absf(face.position.z)<6.5:
+		floor_hit = face
+	for pos in nearby(eye.y-REACH-1,eye.y+REACH+1):
+		var delta = pos-eye
+		if absf(delta.y)>REACH+1: continue
+		var s = size_for(piles[pos])
+		delta.y += 0.12*s
+		var depth = delta.dot(direction)
+		if depth<0 or depth>nearest: continue
+		var off = delta-direction*depth
+		off.y *= 1.8
+		if off.length_squared()>pow(0.49*s,2): continue
+		target = pos
+		nearest = depth
+
+func use():
+	if not available(): return
+	focus()
+	if at_buyer() and units(cargo)>0:
+		var gain = value()
+		game.cash += gain
+		cargo = Vector2i.ZERO
+		game.sound.play("sale")
+		game.message(Loc.t("토사 납품 완료   +%s")%game.hud.money(gain))
+	elif target!=null:
+		var v = piles[target]
+		var free = LIMIT-units(cargo)
+		if free<=0:
+			game.message(Loc.t("손수레 가득 참 · 빈 바닥에 내리거나 매입소에 납품하세요"))
+			return
+		var take = Vector2i(mini(v.x,free),0)
+		take.y = mini(v.y,free-take.x)
+		cargo += take
+		if v==take: remove_pile(target)
+		else:
+			piles[target] -= take
+			render_pile(target)
+	elif units(cargo)>0 and not floor_hit.is_empty():
+		add_pile(floor_hit.position,cargo)
+		cargo = Vector2i.ZERO
+	else:
+		game.message(Loc.t("더미를 겨냥해 싣고 광산의 평평한 바닥에 내리세요"))
+		return
+	game.hud.queue_redraw()
+
+func label(v):
+	return Loc.t("흙 %d  ·  암석 %d")%[v.x,v.y]
+
+func draw_cart(h,o):
+	var steel = Color("cfdbdf")
+	var wood = Color("bb8249")
+	var fill = Color("d79358").lerp(Color("9aaebf"),float(cargo.y)/units(cargo))
+	for x in [-11,11]:
+		h.draw_circle(o+Vector2(x,13),6,steel)
+		h.draw_circle(o+Vector2(x,13),3,Color("193143"))
+	h.draw_line(o+Vector2(-19,9),o+Vector2(19,9),steel,3,true)
+	var top = -4-units(cargo)
+	h.draw_colored_polygon(PackedVector2Array([o+Vector2(-17,-4),o+Vector2(-6,top),o+Vector2(6,top+1),o+Vector2(17,-4)]),fill)
+	h.draw_colored_polygon(PackedVector2Array([o+Vector2(-20,-5),o+Vector2(20,-5),o+Vector2(14,7),o+Vector2(-14,7)]),wood)
+	h.draw_line(o+Vector2(-21,-5),o+Vector2(21,-5),steel,3,true)
+	h.draw_line(o+Vector2(-16,1),o+Vector2(16,1),Color("633f26"),2,true)
+
+func draw_hud(h):
+	if not available(): return
+	var count = units(cargo)
+	if count==0 and target==null: return
+	var key = "["+game.keys.key(KEY_O)+"] "
+	var text = ""
+	if count>0:
+		var box = Rect2(884,508,371,81)
+		h.draw_style_box(h.panel,box)
+		draw_cart(h,Vector2(919,548))
+		h.fit_caption(951,534,282,Loc.t("손수레  %d/%d")%[count,LIMIT]+"    "+label(cargo),"ffda88",17)
+		h.draw_rect(Rect2(952,544,284,4),Color("445661"))
+		h.draw_rect(Rect2(952,544,284*count/float(LIMIT),4),Color("78dfc4"))
+		var offset = game.player.to_local(game.shops[0])
+		var arrow = ["↑","↗","→","↘","↓","↙","←","↖"][posmod(roundi(atan2(offset.x,-offset.z)*4/PI),8)]
+		var info = arrow+"  "+Loc.t("매입소  %.0fm")%offset.length()
+		h.fit_caption(951,574,285,info+"   ·   "+h.money(value()),"d1ebe8",16)
+		if at_buyer(): text = key+Loc.t("매입소 납품")
+		elif target==null and not floor_hit.is_empty(): text = key+Loc.t("여기에 내리기")
+	if text=="" and target!=null and piles.has(target):
+		text = key+Loc.t("손수레에 싣기")+"   ·   "+label(piles[target]) if count<LIMIT else Loc.t("손수레 가득 참 · 빈 바닥에 내리거나 매입소에 납품하세요")
+	if text=="" or game.pickup_target!=null: return
+	var w = minf(560,h.font.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,17).x+40)
+	h.draw_style_box(h.panel,Rect2(640-w/2,446,w,36))
+	h.fit_caption(658-w/2,470,w-36,text,"91efd1",17)

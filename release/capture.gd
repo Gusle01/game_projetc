@@ -8,7 +8,7 @@ const DT = 1.0/30
 func _initialize(): run.call_deferred()
 
 func snap(tag):
-	await RenderingServer.frame_post_draw
+	RenderingServer.force_draw(false,DT)
 	var im = root.get_texture().get_image()
 	print("CAPTURE ",tag," ",frame," ",im.get_size())
 	im.save_png("res://"+tag+".png")
@@ -19,6 +19,7 @@ func wait_frames(count):
 	for i in count:
 		frame += 1
 		await process_frame
+		RenderingServer.force_draw(false,DT)
 
 func update_view():
 	g.sound.ambience(DT,0.5-g.player.position.y,g.village.daylight)

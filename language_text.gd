@@ -2,6 +2,16 @@ extends RefCounted
 
 # Korean source text → English, Japanese
 const TEXT = {
+	"손수레 싣기 / 내리기": ["Load / unload cart","手押し車に積む・降ろす"],
+	"토사 납품 완료   +%s": ["Material delivery   +%s","土砂の納品完了   +%s"],
+	"손수레 가득 참 · 빈 바닥에 내리거나 매입소에 납품하세요": ["Cart full · Unload on clear ground or deliver to the buyer","満載です · 平らな地面に降ろすか買取所へ納品"],
+	"더미를 겨냥해 싣고 광산의 평평한 바닥에 내리세요": ["Aim at a pile to load or at level mine ground to unload","山を狙って積み、鉱山の平らな地面に降ろします"],
+	"흙 %d  ·  암석 %d": ["Soil %d  ·  Rock %d","土 %d  ·  岩石 %d"],
+	"손수레  %d/%d": ["Cart  %d/%d","手押し車  %d/%d"],
+	"매입소  %.0fm": ["Buyer  %.0fm","買取所  %.0fm"],
+	"매입소 납품": ["Deliver to buyer","買取所へ納品"],
+	"여기에 내리기": ["Unload here","ここに降ろす"],
+	"손수레에 싣기": ["Load cart","手押し車に積む"],
 	"주변 탐색": ["Search nearby", "周辺を探索"],
 	"매입액 %s   ·   구조비 %s\n실수령 %s   ·   판매 후 잔액 %s": ["Gross %s   ·   Rescue fee %s\nNet %s   ·   New balance %s", "買取額 %s   ·   救助費 %s\n手取り %s   ·   売却後の残高 %s"],
 	"전체 보기": ["Show all", "すべて表示"],

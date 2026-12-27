@@ -13,6 +13,7 @@ static func write(game):
 	game.career.sync(game)
 	var data = {
 		"career":game.career.state(),
+		"haul":game.haul.state(),
 		"layout": game.layout.data,
 		"quality": game.quality.state(),
 		"assay": game.assay.state(),
@@ -95,6 +96,7 @@ static func restore(game):
 		game.message(Loc.t("저장 파일을 읽지 못했습니다. 원본을 보호하려고 자동 저장을 껐어요."))
 		return false
 	for key in FIELDS: game.set(key,data[key])
+	game.haul.restore(data.get("haul",{}))
 	game.travel.restore(data.get("travel",{}))
 	game.atlas.restore(data.get("atlas",{}))
 	game.building.restore(data.get("building",{}))
