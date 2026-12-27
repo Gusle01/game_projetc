@@ -11,6 +11,10 @@ var pushing = false
 var parked = false
 var load_seen = Vector2i(-1,-1)
 var lines = []
+const RailPath = preload("res://rail_path.gd")
+var via = null
+var summary = ""
+var collisions = 0
 var start = null
 var preview
 var valid_end = false
@@ -19,6 +23,7 @@ var dirty = false
 var check_support = false
 var preview_time = 0.0
 var preview_end = null
+var pin = null
 var hull = BoxShape3D.new()
 var rail_hull = BoxShape3D.new()
 
@@ -36,14 +41,14 @@ func on_dig(cells):
 	for cell in cells: area = area.expand(Vector3(cell))
 	area = area.grow(1.3)
 	for line in lines:
-		if area.intersects_segment(line.a,line.b)!=null:
+		if line.path.touches(area):
 			line.pending = true
 	dirty = true
 
 func state():
 	var routes = []
 	for line in lines:
-		routes.append([line.a,line.b,line.t,line.direction,line.load])
+		routes.append([line.a,line.b,line.t,line.direction,line.load,line.via,line.speed,line.wait_time,line.path.supports])
 	return {"lines":routes,"park":barrow.body.transform if parked or pushing else null}
 
 func restore(data):
@@ -58,10 +63,19 @@ func restore(data):
 	if not data.get("lines") is Array: return
 	for row in data.lines:
 		if lines.size()>=MAX_LINES: break
-		if not row is Array or row.size()!=5 or not game.haul.valid(row[4]): continue
+		if not row is Array or row.size()<5 or not game.haul.valid(row[4]): continue
 		if not row[0] is Vector3 or not row[1] is Vector3 or not row[0].is_finite() or not row[1].is_finite(): continue
-		if not dimensions(row[0],row[1]) or row[3] not in [-1,0,1] or typeof(row[2]) not in [TYPE_FLOAT,TYPE_INT]: continue
-		var line = build_line(row[0],row[1])
+		if row[3] not in [-1,0,1] or typeof(row[2]) not in [TYPE_FLOAT,TYPE_INT]: continue
+		var bend = row[5] if row.size()>5 else null
+		if bend!=null and (not bend is Vector3 or not bend.is_finite()): continue
+		var path = RailPath.new()
+		path.plan(row[0],row[1],bend)
+		if not path.valid: continue
+		if row.size()>8 and row[8] is PackedFloat32Array and row[8].size()==path.points.size(): path.supports = row[8]
+		var line = build_line(row[0],row[1],bend,path)
+		if row.size()>7 and typeof(row[6]) in [TYPE_INT,TYPE_FLOAT] and typeof(row[7]) in [TYPE_INT,TYPE_FLOAT]:
+			line.speed = clampf(row[6],-6,6)
+			line.wait_time = clampf(row[7],0,4)
 		line.pending = true
 		line.t = clampf(row[2],0,1)
 		line.direction = row[3]
@@ -170,40 +184,50 @@ func advance(dt):
 	for w in barrow.wheels: w.rotate_x(-distance/0.27)
 	push_pose()
 
-func dimensions(a,b):
-	return a.distance_to(b)>=2.0 and a.distance_to(b)<=16 and absf(a.y-b.y)<=0.14*a.distance_to(b)
-
-func route_clear(a,b):
-	if not dimensions(a,b): return false
-	var n = ceili(a.distance_to(b)/0.31)
-	var yaw = atan2(a.x-b.x,a.z-b.z)
-	for i in range(n+1):
-		var p = a.lerp(b,float(i)/n)
-		var floor_hit = ray(p+Vector3.UP*0.22,p-Vector3.UP*0.21)
-		if not floor_hit or floor_hit.normal.y<0.7 or not clear_at(p,yaw,rail_hull): return false
+func supported(path,install=false):
+	if not path.valid: return false
+	var heights = PackedFloat32Array()
+	for i in path.points.size():
+		var p = path.points[i]
+		var hit = ray(p+Vector3.UP*0.22,p-Vector3.UP*1.13)
+		if not hit or hit.collider!=game.terrain or hit.normal.y<0.54: return false
+		var gap = p.y-hit.position.y
+		var allowance = 0.23 if path.supports.is_empty() else path.supports[i]+0.22
+		if gap< -0.15 or gap>(1.09 if install else allowance): return false
+		var tangent = path.tangent(path.distances[i])
+		if not clear_at(p,atan2(-tangent.x,-tangent.z),rail_hull): return false
+		heights.append(maxf(0,gap))
+	if install: path.supports = heights
 	return true
 
-func can_build(a,b):
-	if not dimensions(a,b) or stop_at(a) or stop_at(b): return false
+func permitted(path):
+	if not path.valid or stop_at(path.points[0]) or stop_at(path.points[-1]): return false
 	for line in lines:
-		var pts = Geometry3D.get_closest_points_between_segments(a,b,line.a,line.b)
-		if pts[0].distance_to(pts[1])<1.12: return false
-	return route_clear(a,b)
+		if not path.compatible(line.path): return false
+	return supported(path,true)
 
-func build_line(a,b):
+func can_build(a,b,bend=null):
+	var path = RailPath.new()
+	path.plan(a,b,bend)
+	return permitted(path)
+
+func build_line(a,b,bend=null,path=null):
+	if path==null:
+		path = RailPath.new()
+		path.plan(a,b,bend)
 	var track = Node3D.new()
 	add_child(track)
-	track.position = a
-	track.look_at(b)
-	art.track(track,a.distance_to(b))
+	art.track(track,path)
 	var car = art.vehicle(true)
 	track.add_child(car.body)
-	var line = {"track":track,"a":a,"b":b,"car":car,"load":Vector2i.ZERO,"direction":0,"t":0.0,"broken":false,"pending":false}
+	var line = {"track":track,"a":a,"b":b,"via":bend,"path":path,"car":car,"load":Vector2i.ZERO,
+		"direction":0,"t":0.0,"broken":false,"pending":false,"speed":0.0,"wait_time":0.0}
 	lines.append(line)
+	place_car(line)
 	return line
 
 func place_car(line):
-	line.car.body.position.z = -line.t*line.a.distance_to(line.b)
+	line.car.body.transform = line.path.frame(line.t*line.path.length)
 
 func stop_at(p):
 	for line in lines:
@@ -218,6 +242,10 @@ func aim():
 
 func cancel():
 	if preview: preview.queue_free()
+	if pin: pin.queue_free()
+	pin = null
+	via = null
+	summary = ""
 	preview = null
 	preview_end = null
 	start = null
@@ -236,33 +264,70 @@ func rail_key():
 		if start==null:
 			game.message(Loc.t("광산 바닥을 조준하세요"))
 			return
-		preview = art.box(self,start,Vector3(0.09,0.04,0.09),"689f93")
-		preview.material_override = preview.material_override.duplicate()
+		preview = MeshInstance3D.new()
+		preview.mesh = ImmediateMesh.new()
+		preview.material_override = StandardMaterial3D.new()
+		preview.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		preview.material_override.cull_mode = BaseMaterial3D.CULL_DISABLED
+		add_child(preview)
 		update_preview()
 		return
 	var end = aim()
-	if end==null or not can_build(start,end):
-		game.message(Loc.t("레일은 빈 평지에 2~16m로 설치하세요"))
+	var path = RailPath.new()
+	if end!=null: path.plan(start,end,via)
+	if end==null or not permitted(path):
+		game.message(Loc.t("경사와 장애물을 확인하세요 · 길이 2~16m"))
 		return
-	build_line(start,end)
+	build_line(start,end,via,path)
 	game.sound.play("thud")
 	cancel()
+
+func waypoint():
+	var point = aim()
+	if point==null:
+		game.message(Loc.t("광산 바닥을 조준하세요"))
+		return
+	via = point
+	if not pin:
+		pin = art.box(self,via,Vector3(0.12,0.44,0.12),"f1ad42")
+	pin.position = via+Vector3.UP*0.22
+	preview_end = null
+	update_preview()
 
 func update_preview():
 	var end = aim()
 	preview.visible = end!=null
-	if end==null: return
-	preview.position = (start+end)*0.5+Vector3.UP*0.09
-	preview.mesh.size.z = maxf(0.1,start.distance_to(end))
-	if Vector2(start.x-end.x,start.z-end.z).length()>0.05: preview.look_at(end+Vector3.UP*0.09)
-	if preview_time<=0 or preview_end==null or preview_end.distance_to(end)>0.36:
-		valid_end = can_build(start,end)
-		preview_time = 0.10
-		preview_end = end
+	if end==null:
+		summary = ""
+		return
+	if preview_time>0 and preview_end!=null and preview_end.distance_to(end)<0.12: return
+	var path = RailPath.new()
+	path.plan(start,end,via)
+	valid_end = permitted(path)
+	summary = "%.1fm  %.0f°"%[path.length,rad_to_deg(atan(path.grade))]
+	preview_time = 0.08
+	preview_end = end
 	preview.material_override.albedo_color = Color("60e3b3" if valid_end else "fc7559")
+	var mesh = preview.mesh
+	mesh.clear_surfaces()
+	if path.length<0.05: return
+	mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	for side in [-1,1]:
+		var last = []
+		for i in path.points.size():
+			var d = path.distances[i]
+			var dir = path.tangent(d)
+			var basis = Basis.looking_at(dir,Vector3.UP) if absf(dir.y)<0.999 and dir.length_squared()>0.5 else Basis.IDENTITY
+			var pos = path.points[i]+Vector3.UP*0.15+basis.x*side*0.32
+			var left = pos-basis.x*0.034
+			var right = pos+basis.x*0.034
+			if last:
+				for v in [last[0],last[1],left,left,last[1],right]: mesh.surface_add_vertex(v)
+			last = [left,right]
+	mesh.surface_end()
 
 func dispatch(line):
-	if line.broken or line.direction!=0: return
+	if line.broken or line.pending or line.direction!=0: return
 	var near_a = game.player.position.distance_to(line.a)<game.player.position.distance_to(line.b)
 	if (near_a and line.t>0.5) or (not near_a and line.t<0.5):
 		line.direction = -1 if near_a else 1
@@ -282,31 +347,106 @@ func dispatch(line):
 func remove():
 	if not game.haul.available(): return
 	if start!=null:
-		cancel()
+		waypoint()
 		return
 	var line = stop_at(game.player.position)
 	if not line: return
 	if line.load!=Vector2i.ZERO:
-		game.haul.pending.append([line.a.lerp(line.b,line.t),line.load])
+		game.haul.pending.append([line.path.position_at(line.path.length*line.t),line.load])
 	line.track.queue_free()
 	lines.erase(line)
 
-func run_line(line,dt):
-	var length = line.a.distance_to(line.b)
-	var prev = line.t
-	var speed = minf(4.0,sqrt(1.0+18.0*length*minf(line.t,1.0-line.t)))
-	line.t = clampf(line.t+line.direction*speed*dt/length,0,1)
-	place_car(line)
-	for wheel in line.car.wheels: wheel.rotate_x(-(line.t-prev)*length/0.18)
-	if line.t>0 and line.t<1: return
+# Speeds are signed metres/second along the track. Project gravity and
+# contact impulses onto each rail; lateral forces are taken by the flanges.
+const DIAMETER = 1.33
+const RESTITUTION = 0.32
+
+func mass(line):
+	return 75.0+game.haul.units(line.load)*9.0
+
+func drive(line,dt):
+	var path = line.path
+	var d = path.length*line.t
+	var remaining = path.length-d if line.direction>0 else d
+	if line.wait_time>0:
+		line.wait_time = maxf(0,line.wait_time-dt)
+		var reverse = -1.7*line.direction if line.wait_time>1.37 else 0.0
+		line.speed = move_toward(line.speed,reverse,dt*11)
+	else:
+		var slope = path.tangent(d).y*line.direction
+		var cruise = clampf(4.0-2.4*slope,2.3,5.2)
+		var desired = minf(cruise,sqrt(1.0+18.0*remaining))
+		var acceleration = 9.0-9.81*slope
+		line.speed = move_toward(line.speed,line.direction*desired,dt*acceleration)
+	line.t = clampf(line.t+line.speed*dt/path.length,0,1)
+
+func movable(line):
+	return not line.broken and not line.pending and line.direction!=0
+
+func contact(a,b):
+	var da = a.path.length*a.t
+	var db = b.path.length*b.t
+	var delta = a.path.position_at(da)-b.path.position_at(db)
+	if delta.length_squared()>=DIAMETER*DIAMETER: return
+	var n = delta.normalized()
+	var na = n.dot(a.path.tangent(da))
+	var nb = -n.dot(b.path.tangent(db))
+	var ia = 1.0/mass(a) if movable(a) else 0.0
+	var ib = 1.0/mass(b) if movable(b) else 0.0
+	var effective = na*na*ia+nb*nb*ib
+	if effective<0.000001: return
+	var correction = (DIAMETER-delta.length())/effective
+	a.t = clampf((da+na*correction*ia)/a.path.length,0,1)
+	b.t = clampf((db+nb*correction*ib)/b.path.length,0,1)
+	var approach = na*a.speed+nb*b.speed
+	if approach>=0: return
+	var impulse = -(1.0+RESTITUTION)*approach/effective
+	a.speed += impulse*ia*na
+	b.speed += impulse*ib*nb
+	if a.wait_time>0 or b.wait_time>0: return
+	# A car already leaving the crossing has priority. Otherwise the lighter
+	# vehicle backs off. Equal loads use stable route order to break ties.
+	var yield_a = ia>0 and (ib==0 or (na*a.direction<0 and (nb*b.direction>=0 or mass(a)<mass(b))))
+	if ia>0: a.wait_time = 2.05 if yield_a else 0.17
+	if ib>0: b.wait_time = 0.17 if yield_a else 2.05
+	collisions += 1
+	if game.player.position.distance_to(a.car.body.global_position)<13:
+		game.sound.play("thud")
+		game.message(Loc.t("광차 충돌 · 안전거리 확보 중"))
+
+func arrive(line):
+	if line.wait_time>0 or (line.t<1 if line.direction>0 else line.t>0): return
+	line.speed = 0.0
 	if line.load==Vector2i.ZERO:
 		line.direction = 0
 	else:
-		game.haul.add_pile(line.a.lerp(line.b,line.t),line.load)
+		game.haul.add_pile(line.path.position_at(line.path.length*line.t),line.load)
 		line.load = Vector2i.ZERO
 		art.fill(line.car,line.load,game.haul)
 		line.direction *= -1
 		game.message(Loc.t("광차 도착 · 반대편에 하역 완료"))
+
+func simulate(dt):
+	var moving = false
+	for line in lines:
+		line.prev = line.t
+		if movable(line): moving = true
+		else: line.speed = 0.0
+	if not moving: return
+	var steps = maxi(1,ceili(dt*60.0))
+	for step in steps:
+		for line in lines:
+			if movable(line): drive(line,dt/steps)
+		for i in lines.size():
+			for j in range(i+1,lines.size()):
+				if movable(lines[i]) or movable(lines[j]): contact(lines[i],lines[j])
+		for line in lines:
+			if movable(line): arrive(line)
+	for line in lines:
+		if line.prev==line.t: continue
+		place_car(line)
+		for wheel in line.car.wheels:
+			wheel.rotate_x(-(line.t-line.prev)*line.path.length/0.18)
 
 func _physics_process(dt):
 	if not game or game.menu.visible or game.closing: return
@@ -326,10 +466,9 @@ func _physics_process(dt):
 		art.fill(barrow,load_seen,game.haul)
 	for line in lines:
 		if check_support and line.pending:
-			line.broken = not route_clear(line.a,line.b)
+			line.broken = not supported(line.path)
 			line.pending = false
-		if line.pending: continue
-		if not line.broken and line.direction!=0: run_line(line,dt)
+	simulate(dt)
 	check_support = dirty
 	dirty = false
 
@@ -339,9 +478,10 @@ func draw_hud(h):
 	var text = ""
 	var line = stop_at(game.player.position)
 	if start!=null:
-		text = key+Loc.t("종점 지정 · 2~16m")+"   ["+game.keys.key(game.keys.CANCEL)+"] "+Loc.t("취소")
+		text = key+Loc.t("종점")+"   ["+game.keys.key(KEY_F4)+"] "+Loc.t("경유점")+"   "+summary+"   ["+game.keys.key(game.keys.CANCEL)+"] "+Loc.t("취소")
 	elif line:
 		if line.broken: text = Loc.t("레일 지반 손상")
+		elif line.wait_time>0: text = Loc.t("충돌 회복 중")
 		elif line.direction!=0: text = Loc.t("광차 운행 중") if line.load!=Vector2i.ZERO else Loc.t("빈 광차 이동 중")
 		else:
 			var here = (game.player.position.distance_to(line.a)<game.player.position.distance_to(line.b))==(line.t<0.5)
@@ -359,4 +499,6 @@ func draw_hud(h):
 	if text.is_empty(): return
 	var width = minf(480,h.font.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x+34)
 	h.draw_style_box(h.panel,Rect2(640-width/2,490,width,34))
-	h.fit_caption(656-width/2,513,width-32,text,"ffd98b",16)
+	var tint = "ffd98b"
+	if start!=null: tint = "86f2c4" if valid_end and preview.visible else "ff9585"
+	h.fit_caption(656-width/2,513,width-32,text,tint,16)

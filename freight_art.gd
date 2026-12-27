@@ -102,14 +102,32 @@ func fill(v,cargo,haul):
 	v.fill.mesh = haul.meshes[mix]
 	v.fill.scale = Vector3(0.66,0.62+0.65*count/haul.LIMIT,0.79)
 
-func track(parent,length):
-	for side in [-1,1]:
-		box(parent,Vector3(side*0.32,0.085,-length/2),Vector3(0.066,0.07,length+0.94),"87969f")
-		for z in [0.46,-length-0.46]:
-			box(parent,Vector3(side*0.32,0.17,z),Vector3(0.13,0.24,0.10),"e5a442")
-	var ties = ceili((length+0.8)/0.46)
-	for i in range(ties+1):
-		box(parent,Vector3(0,0.018,0.4-(length+0.8)*i/ties),Vector3(1.01,0.09,0.155),"wood")
+func track(parent,path):
+	var ties = ceili(path.length/0.43)
+	var previous = []
+	for i in range(-1,ties+2):
+		var d = clampf(path.length*i/ties,0,path.length)
+		var frame = path.frame(d)
+		if i<0: frame.origin += frame.basis.z*0.46
+		if i>ties: frame.origin -= frame.basis.z*0.46
+		var tie = box(parent,frame.origin+frame.basis.y*0.018,Vector3(1.01,0.09,0.155),"wood")
+		tie.basis = frame.basis
+		var pair = []
+		for side in [-1,1]:
+			var end = frame*Vector3(side*0.32,0.085,0)
+			if previous:
+				var start = previous[pair.size()]
+				var rail = box(parent,(start+end)*0.5,Vector3(0.066,0.07,start.distance_to(end)+0.013),"87969f")
+				rail.basis = Basis.looking_at(end-start,Vector3.UP)
+			pair.append(end)
+			if i<0 or i>ties:
+				box(parent,end+frame.basis.y*0.085,Vector3(0.13,0.24,0.10),"e5a442").basis = frame.basis
+		previous = pair
+		if i>=0 and i<=ties and not path.supports.is_empty():
+			var depth = path.supports[roundi(float(i)*(path.supports.size()-1)/ties)]
+			if depth>0.07:
+				for side in [-1,1]:
+					box(parent,frame.origin+frame.basis.x*side*0.32-Vector3.UP*depth*0.5,Vector3(0.13,depth+0.14,0.16),"wood")
 
 func arms(tool,body):
 	var rig = Node3D.new()

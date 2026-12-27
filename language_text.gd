@@ -2,6 +2,11 @@ extends RefCounted
 
 # Korean source text → English, Japanese
 const TEXT = {
+	"광차 충돌 · 안전거리 확보 중": ["Cart collision · Backing off","トロッコ衝突 · 安全距離を確保中"],
+	"충돌 회복 중": ["Clearing crossing","衝突から復旧中"],
+	"경사와 장애물을 확인하세요 · 길이 2~16m": ["Check grade and clearance · 2–16 m","傾斜と障害物を確認 · 2～16m"],
+	"종점": ["End","終点"],
+	"경유점": ["Via","経由点"],
 	"손수레 밀기 / 주차": ["Push / park cart", "手押し車を押す・止める"],
 	"레일 설치 / 광차": ["Lay track / minecart", "線路を敷く・トロッコ"],
 	"레일 회수": ["Remove track", "線路を撤去"],
