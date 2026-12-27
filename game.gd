@@ -103,6 +103,7 @@ var strike = preload("res://strike.gd").new()
 var swing = 0.0
 var stroke_time = 0.24
 var blasting = preload("res://blasting.gd").new()
+var rail = preload("res://railway.gd").new()
 var haul = preload("res://haulage.gd").new()
 var mining = preload("res://mining_fx.gd").new()
 var release_to_dig = false
@@ -240,6 +241,8 @@ func _ready():
 	add_child(terrain)
 	add_child(haul)
 	haul.setup(self)
+	add_child(rail)
+	rail.setup(self)
 	deposits.terrain = terrain
 	terrain.ores = deposits.ores
 	add_child(deposits)
@@ -424,6 +427,9 @@ func _input(event):
 			else: return
 			get_viewport().set_input_as_handled()
 		return
+	if rail.start!=null and code in [KEY_ESCAPE,keys.CANCEL]:
+		rail.cancel()
+		return
 	if building.selecting>=0 and code!=0:
 		if code in [KEY_ESCAPE,keys.CANCEL,KEY_G]:
 			building.cancel()
@@ -440,12 +446,16 @@ func _input(event):
 			block_mouse = true
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 		return
+	if rail.pushing and code in [KEY_E,KEY_G,KEY_Z,KEY_V,KEY_X,KEY_R,KEY_1,KEY_2,KEY_3,KEY_4]:
+		rail.park()
+	if rail.start!=null and code in [KEY_E,KEY_G,KEY_Z,KEY_V,KEY_X,KEY_R]: rail.cancel()
 	if blasting.armed and code in [keys.DIG,keys.CANCEL]:
 		if code==keys.CANCEL: blasting.cancel()
 		elif not block_mouse: blasting.pending = true
 		return
 	if event is InputEventMouseMotion:
-		player.rotate_y(-event.relative.x*0.0025*sensitivity)
+		var turn = -event.relative.x*0.0025*sensitivity
+		if rail.steer(player.rotation.y+turn): player.rotate_y(turn)
 		camera.rotation.x = clamp(camera.rotation.x-event.relative.y*0.0025*sensitivity,-1.56,1.45)
 	if code!=0:
 		match code:
@@ -490,6 +500,9 @@ func _input(event):
 			KEY_TAB: menu.show_page(-1)
 			KEY_L: atmosphere.toggle()
 			KEY_X: blasting.toggle()
+			KEY_F2: rail.toggle()
+			KEY_F3: rail.rail_key()
+			KEY_F4: rail.remove()
 			KEY_O: haul.use()
 			KEY_F: pickup()
 			KEY_B: eat()
@@ -858,15 +871,22 @@ func step_player(dt):
 		return
 	var dir = Vector3(int(keys.down(KEY_D))-int(keys.down(KEY_A)),0,int(keys.down(KEY_S))-int(keys.down(KEY_W)))
 	var vel = player.basis*dir.normalized()*5*(1+progress.levels[4]*0.08)
-	vel *= 1.0-0.01*haul.units(haul.cargo)
+	if rail.pushing:
+		vel *= 0.71-0.008*haul.units(haul.cargo)
+		var previous = Vector3(player.velocity.x,0,player.velocity.z)
+		vel = previous.move_toward(vel,dt*(14.0-0.38*haul.units(haul.cargo)))
+		rail.blocked = vel!=Vector3.ZERO and rail.footing(player.position+vel*dt,player.rotation.y)==null
+		if rail.blocked: vel = Vector3.ZERO
+	elif not rail.parked: vel *= 1.0-0.01*haul.units(haul.cargo)
 	player.velocity.x = vel.x
 	player.velocity.z = vel.z
-	if player.is_on_floor() and keys.down(KEY_SPACE): player.velocity.y = 6.5
+	if not rail.pushing and player.is_on_floor() and keys.down(KEY_SPACE): player.velocity.y = 6.5
 	player.velocity.y -= 18*dt
 	travel.move(dir,keys.down(KEY_SPACE))
-	travel.step_up(dt,keys.down(KEY_SPACE))
+	if not rail.pushing: travel.step_up(dt,keys.down(KEY_SPACE))
 	var falling = player.velocity.y
 	player.move_and_slide()
+	rail.advance(dt)
 	sound.walk(player,falling)
 	if lodge.inside:
 		strike.cancel(self)
@@ -891,7 +911,7 @@ func step_player(dt):
 	if not keys.down(keys.DIG):
 		release_to_dig = false
 		block_mouse = false
-	if building.selecting>=0 or blasting.armed or recall>0 or release_to_dig or block_mouse:
+	if rail.pushing or rail.start!=null or building.selecting>=0 or blasting.armed or recall>0 or release_to_dig or block_mouse:
 		strike.cancel(self)
 		if building.selecting>=0: building.update_preview()
 		elif blasting.armed: blasting.tick()

@@ -30,6 +30,7 @@ var draw_time = 0.0
 var stride_phase = 0.0
 var stride_weight = 0.0
 var windup = 0.0
+var brace = 0.0
 var dirt = 0.0
 var dust_color = Color.WHITE
 var embedded = false
@@ -472,7 +473,8 @@ func elbow_for(wrist,side=1):
 	var axis = (shoulder-wrist).normalized()
 	var distance = minf(shoulder.distance_to(wrist),UPPER_ARM+FOREARM-0.001)
 	var along = (FOREARM*FOREARM-UPPER_ARM*UPPER_ARM+distance*distance)/(2*distance)
-	var pole = Vector3(0.68*side,-1,0).slide(axis).normalized()
+	var spread = 0.68+brace*(0.29 if side>0 else -0.16)
+	var pole = Vector3(spread*side,-1,-0.18*brace).slide(axis).normalized()
 	return wrist+axis*along+pole*sqrt(maxf(0,FOREARM*FOREARM-along*along))
 
 func animate(dt, swing, speed):
@@ -510,6 +512,8 @@ func animate(dt, swing, speed):
 	# Distance drives the walking rhythm. Keep the grip steady on contact.
 	stride_phase = fmod(stride_phase+dt*speed*2.4,TAU)
 	stride_weight = lerpf(stride_weight,clampf(speed/4.0,0.0,1.0),1.0-exp(-dt*12.0))
+	# The rear elbow opens on the lift. The guide elbow folds toward the ribs.
+	brace = (load_back+0.53*hit-0.35*lift) if kind<2 and not reduced else 0.0
 	var gait = 0.0 if reduced else stride_weight*(1.0-hit)*(1.0-windup)
 	var sway = (0.0 if reduced else 0.004*sin(age*2))+gait*0.009*sin(stride_phase*2)
 	grip.position = Vector3(0.385,-0.439+sway,-0.69)
@@ -521,10 +525,15 @@ func animate(dt, swing, speed):
 			var contact = Basis.from_euler(PICK_CONTACT)
 			var end = Vector3(0,0,-1.32)-contact*POINT
 			grip.position = grip.position.lerp(end,hit)
-			grip.position += Vector3(0.054,0.06,-0.02)*sin(hit*PI)
+			# Drive from the rear grip, then pull free below the outward arc.
+			var arc = sin(hit*PI)
+			var forward = windup>0
+			var path = Vector3(0.079,0.118,0.012) if forward else Vector3(-0.018,-0.025,0.045)
+			grip.position += path*arc*strength
 			grip.position += Vector3(0.022,-0.022,0.066)*rebound
 			grip.position += Vector3(0.012,-0.036,0.060)*lift
-			grip.basis = Basis.from_euler(Vector3(-0.52,0.79,0.49)).slerp(contact,hit)
+			var angle = hit-0.062*arc*strength if forward else hit+0.05*arc*strength
+			grip.basis = Basis.from_euler(Vector3(-0.52,0.79,0.49)).slerp(contact,angle)
 			grip.rotation.x += 0.12*rebound+0.08*lift
 			if embedded and not reduced and windup==0:
 				var bite = smoothstep(0.0,0.09,t)*(1.0-smoothstep(0.17,0.31,t))
@@ -532,7 +541,7 @@ func animate(dt, swing, speed):
 				grip.rotation.z += 0.095*bite-0.13*rebound
 				grip.position.x += 0.039*rebound
 			grip.position += Vector3(0.067,0.136,0.096)*load_back
-			grip.rotation += Vector3(0.27,-0.12,0.15)*load_back
+			grip.rotation += Vector3(0.21,-0.10,0.12)*load_back
 			grip.position.x -= 0.046*lift
 		else:
 			scoop_soil(t,hit,load_back,strength)
@@ -555,12 +564,14 @@ func animate(dt, swing, speed):
 	# on impact, stays behind the shovel blade, or braces the side handle.
 	var slide = hit if not reduced else 0.0
 	if kind==1:
-		support.position = Vector3.UP*(0.262+0.044*load_back-0.086*slide)
+		var lead = smoothstep(0.14,0.99,slide) if windup>0 else smoothstep(0.0,0.86,slide)
+		support.position = Vector3.UP*(0.262+0.044*load_back-0.086*lead)
 	elif kind==0:
-		support.position = Vector3.UP*(0.202-0.021*slide+0.009*lift)
+		support.position = Vector3.UP*(0.195-0.014*slide+0.016*lift+0.006*load_back)
 	else:
 		support.position = SIDE_HANDLE
 	var roll = -0.94 if kind>=2 else -1.31-0.32*slide
+	if kind==0 and not reduced: roll += 0.23*lift
 	support.basis = Basis(Vector3.UP,roll)*Basis.FLIP_X
 	solve_arm(grip.transform,cuff,glove_material,sleeve,1)
 	solve_arm(grip.transform*support.transform,left_cuff,left_glove,left_sleeve,-1)
@@ -569,20 +580,22 @@ func scoop_soil(t,hit,load_back,strength):
 	# Brace the edge at the reticle. Lower the handle about that edge before
 	# pulling the loaded blade back and rolling the shaft to empty it.
 	var lever = smoothstep(0.0,0.26,t) if windup==0 else 0.0
-	var carry = smoothstep(0.26,0.58,t)*(1.0-smoothstep(0.75,1.0,t))
-	var roll = smoothstep(0.51,0.76,t)*(1.0-smoothstep(0.76,1.0,t))
+	var drag = 0.0 if reduced else clampf(resistance-0.46,0,1)*0.075
+	var carry = smoothstep(0.26,0.54+drag,t)*(1.0-smoothstep(0.71,1.0,t))
+	var roll = smoothstep(0.39,0.705,t)*(1.0-smoothstep(0.705,1.0,t))
 	var weight = 0.0 if reduced else resistance
 	var rest = grip.position + Vector3(0.012,-0.083,0.076)*load_back
-	var angle = Vector3(-1.30+0.32*lever,0.41,0.09)
+	var angle = Vector3(-1.30+0.32*lever,0.41+0.08*lever,0.09-0.055*lever)
 	var blade = Basis.from_euler(angle)
 	var fulcrum = Vector3(0,0,-1.43)
 	grip.position = rest.lerp(fulcrum-blade*SPADE_EDGE,hit)
 	var idle = Basis.from_euler(Vector3(-0.66,0.39,0.42))
 	grip.basis = idle.slerp(blade,hit)
-	var raised = Basis.from_euler(Vector3(-0.97,0.55,0.13-0.36*roll))
-	var edge = Vector3(-0.085-0.22*roll,0.045-0.103*weight-0.046*roll,-1.03-0.077*weight)
+	var raised = Basis.from_euler(Vector3(-0.97,0.55,0.13-0.29*roll))
+	var edge = Vector3(-0.075-0.16*roll,0.045-0.103*weight-0.046*roll,-1.03-0.077*weight)
+	edge += Vector3(0.052,0.052,-0.084)*sin(PI*carry)*strength
 	grip.position = grip.position.lerp(edge-raised*SPADE_EDGE,carry*strength)
-	grip.basis = grip.basis.slerp(raised,carry*strength)*Basis(Vector3.UP,-1.24*roll*strength)
+	grip.basis = grip.basis.slerp(raised,carry*strength)*Basis(Vector3.UP,-1.12*roll*strength)
 	if reduced or windup>0: loaded_soil = false
 	scoop.visible = not reduced and windup==0 and t>0.10 and t<0.71
 	if scoop.visible:
@@ -625,6 +638,9 @@ func solve_arm(hand,strap,material,arm,side):
 	# Solve in tool space, including the reflected left palm, so the fingers
 	# never drift away from the handle as the wrist and elbow turn.
 	var elbow = elbow_for(hand*WRIST,side)
+	bind_elbow(hand,strap,material,arm,elbow)
+
+func bind_elbow(hand,strap,material,arm,elbow):
 	var forearm = hand.affine_inverse()*elbow-WRIST
 	var bend = Basis(Quaternion(Vector3.BACK,forearm.normalized()))
 	strap.basis = bend * Basis(Vector3.RIGHT,PI/2)

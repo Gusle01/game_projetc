@@ -212,6 +212,10 @@ func focus():
 
 func use():
 	if not available(): return
+	if not game.rail.in_reach() and cargo==Vector2i.ZERO: game.rail.stow_empty()
+	if not game.rail.in_reach():
+		game.message(Loc.t("적재한 손수레로 돌아가세요"))
+		return
 	focus()
 	if at_buyer() and units(cargo)>0:
 		var gain = value()
@@ -260,7 +264,7 @@ func draw_cart(h,o):
 func draw_hud(h):
 	if not available(): return
 	var count = units(cargo)
-	if count==0 and target==null: return
+	if (not game.rail.in_reach() and count>0) or (count==0 and target==null): return
 	var key = "["+game.keys.key(KEY_O)+"] "
 	var text = ""
 	if count>0:

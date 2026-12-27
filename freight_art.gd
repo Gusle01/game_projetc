@@ -1,0 +1,131 @@
+extends RefCounted
+
+# Local +Z is the handle end. Both vehicles share the hopper and rim hardware.
+const WOOD = preload("res://nature/weathered_brown_planks.res")
+const PAINT = preload("res://workshop/rusty_painted_metal.res")
+var materials = {}
+
+func material(tint):
+	if materials.has(tint): return materials[tint]
+	var m = StandardMaterial3D.new()
+	m.albedo_color = Color.WHITE if tint=="wood" else Color(tint)
+	m.metallic = 0.42
+	m.roughness = 0.58
+	if tint=="wood": m = WOOD
+	elif tint in ["246561","bc6929"]:
+		m.normal_enabled = true
+		m.normal_texture = PAINT.normal_texture
+		m.roughness_texture = PAINT.roughness_texture
+		m.albedo_color = Color(tint).lightened(0.19)
+		m.uv1_triplanar = true
+		m.uv1_scale = Vector3.ONE*2.3
+	materials[tint] = m
+	return m
+
+func piece(parent,p,mesh,tint):
+	var obj = MeshInstance3D.new()
+	obj.mesh = mesh
+	obj.material_override = material(tint)
+	parent.add_child(obj)
+	obj.position = p
+	return obj
+
+func box(parent,p,d,tint):
+	var mesh = BoxMesh.new()
+	mesh.size = d
+	return piece(parent,p,mesh,tint)
+
+func rod(parent,a,b,r,tint):
+	var mesh = CylinderMesh.new()
+	mesh.radial_segments = 16
+	mesh.rings = 1
+	mesh.height = a.distance_to(b)
+	mesh.top_radius = r
+	mesh.bottom_radius = r
+	var obj = piece(parent,(a+b)*0.5,mesh,tint)
+	obj.basis = Basis(Quaternion(Vector3.UP,(a-b).normalized()))
+	return obj
+
+func wheel(parent,at,r):
+	var w = Node3D.new()
+	parent.add_child(w)
+	w.position = at
+	var tire = TorusMesh.new()
+	tire.inner_radius = r*0.72
+	tire.outer_radius = r
+	tire.rings = 28
+	tire.ring_segments = 8
+	piece(w,Vector3.ZERO,tire,"25272a").rotation.z = PI/2
+	rod(w,Vector3.LEFT*0.042,Vector3.RIGHT*0.042,r*0.78,"495662")
+	rod(w,Vector3.LEFT*0.066,Vector3.RIGHT*0.066,r*0.32,"d49a49")
+	for i in 4:
+		box(w,Vector3.ZERO,Vector3(0.095,0.023,r*1.46),"74818a").rotation.x = i*PI/4
+	return w
+
+func vehicle(mine):
+	var body = Node3D.new()
+	var tint = "bc6929" if mine else "246561"
+	var wheels = []
+	var base = 0.48 if mine else 0.54
+	var h = 0.51 if mine else 0.38
+	box(body,Vector3(0,base,0),Vector3(0.72,0.066,0.88),"36434b")
+	for side in [-1,1]:
+		var x = 0.386*side
+		box(body,Vector3(x,base+h/2,0),Vector3(0.032,h,0.99),tint).rotation.z = -0.18*side
+		box(body,Vector3(0,base+h/2,side*0.46),Vector3(0.78,h,0.032),tint).rotation.x = 0.13*side
+		box(body,Vector3(0.42*side,base+h,0),Vector3(0.055,0.047,1.05),"76858c")
+		box(body,Vector3(0,base+h,side*0.497),Vector3(0.87,0.048,0.053),"d6a14b")
+		box(body,Vector3(0.31*side,base-0.062,0),Vector3(0.064,0.088,1.09),"36434b")
+		for end in [-1,1]:
+			box(body,Vector3(side*0.397,base+h/2,end*0.39),Vector3(0.048,h,0.053),"48545b").rotation.z = -0.18*side
+			for y in [0.08,h-0.07]:
+				rod(body,Vector3(side*0.32,base+y,end*0.44),Vector3(side*0.32,base+y,end*0.515),0.017,"bbbfbb")
+			if mine: wheels.append(wheel(body,Vector3(side*0.32,0.30,end*0.32),0.18))
+		if not mine:
+			wheels.append(wheel(body,Vector3(side*0.43,0.27,-0.12),0.27))
+			rod(body,Vector3(x,base,0.23),Vector3(side*0.319,1.03,0.61),0.028,"657988")
+			rod(body,Vector3(side*0.319,1.03,0.59),Vector3(side*0.319,1.03,0.94),0.029,"27302f")
+			for z in [0.612,0.89]:
+				rod(body,Vector3(side*0.319,1.03,z),Vector3(side*0.319,1.03,z+0.023),0.034,"c89146")
+	var load_mesh = MeshInstance3D.new()
+	body.add_child(load_mesh)
+	load_mesh.position.y = base+h-0.14
+	load_mesh.hide()
+	return {"body":body,"wheels":wheels,"fill":load_mesh}
+
+func fill(v,cargo,haul):
+	v.fill.visible = cargo!=Vector2i.ZERO
+	if not v.fill.visible: return
+	var count = haul.units(cargo)
+	var mix = roundi(4.0*cargo.y/count)
+	if not haul.meshes.has(mix): haul.meshes[mix] = haul.mound(mix)
+	v.fill.mesh = haul.meshes[mix]
+	v.fill.scale = Vector3(0.66,0.62+0.65*count/haul.LIMIT,0.79)
+
+func track(parent,length):
+	for side in [-1,1]:
+		box(parent,Vector3(side*0.32,0.085,-length/2),Vector3(0.066,0.07,length+0.94),"87969f")
+		for z in [0.46,-length-0.46]:
+			box(parent,Vector3(side*0.32,0.17,z),Vector3(0.13,0.24,0.10),"e5a442")
+	var ties = ceili((length+0.8)/0.46)
+	for i in range(ties+1):
+		box(parent,Vector3(0,0.018,0.4-(length+0.8)*i/ties),Vector3(1.01,0.09,0.155),"wood")
+
+func arms(tool,body):
+	var rig = Node3D.new()
+	body.add_child(rig)
+	var hands = []
+	for side in [-1,1]:
+		var palm = Node3D.new()
+		rig.add_child(palm)
+		palm.position = Vector3(side*0.319,1.03,0.754)
+		palm.basis = Basis(Vector3.RIGHT,-PI/2)*Basis(Vector3.UP,side*1.17)
+		if side<0: palm.basis *= Basis.FLIP_X
+		palm.scale *= 0.82
+		var mat = tool.workwear(true)
+		var cuff = tool.make_hand(palm,mat)
+		var arm = Node3D.new()
+		rig.add_child(arm)
+		tool.tube(arm,Vector3.ZERO,1,0.06,0.09,"34463e").material_override = tool.workwear(false)
+		hands.append([palm,cuff,mat,arm,side])
+	return {"rig":rig,"hands":hands}

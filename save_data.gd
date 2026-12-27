@@ -13,7 +13,7 @@ static func write(game):
 	game.career.sync(game)
 	var data = {
 		"career":game.career.state(),
-		"haul":game.haul.state(),
+		"haul":game.haul.state(),"rail":game.rail.state(),
 		"layout": game.layout.data,
 		"quality": game.quality.state(),
 		"assay": game.assay.state(),
@@ -150,6 +150,7 @@ static func restore(game):
 	game.solved = data.get("solved",false)
 	game.rewarded = data.get("rewarded",false)
 	game.Preferences.apply(game,data)
+	game.rail.restore(data.get("rail",{}))
 	game.equip(data.get("equipped",2 if game.drill else 0))
 	game.message(Loc.t("이전 탐험을 이어갑니다"))
 	return true

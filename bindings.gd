@@ -7,8 +7,8 @@ const DIG = -MOUSE_BUTTON_LEFT
 const CANCEL = -MOUSE_BUTTON_RIGHT
 const _GROUPS = [
 	{KEY_W:"앞으로 / 오르기",KEY_S:"뒤로 / 내리기",KEY_A:"왼쪽",KEY_D:"오른쪽",KEY_SPACE:"점프",DIG:"채굴 / 발파",CANCEL:"발파 취소",KEY_X:"폭약",KEY_F:"줍기",KEY_E:"상호작용",KEY_B:"빵 먹기",KEY_L:"랜턴",KEY_O:"손수레 싣기 / 내리기"},
-	{KEY_Z:"사다리",KEY_V:"탐험 준비 / 구조",KEY_R:"귀환석 / 집 나가기",KEY_T:"탐지기",KEY_C:"루미",KEY_G:"건설 / 전시 교체",KEY_1:"장비 1",KEY_2:"장비 2",KEY_3:"장비 3",KEY_4:"장비 4",KEY_H:"목표 표시",KEY_F6:"소리"},
-	{KEY_TAB:"가방",KEY_J:"발견 도감",KEY_K:"장비 도감",KEY_I:"탐험 수첩",KEY_Y:"정산",KEY_Q:"의뢰",KEY_U:"공방",KEY_P:"마을",KEY_N:"주민",KEY_F1:"도움말",KEY_F5:"저장",KEY_M:"지하 지도"}
+	{KEY_Z:"사다리",KEY_V:"탐험 준비 / 구조",KEY_R:"귀환석 / 집 나가기",KEY_T:"탐지기",KEY_C:"루미",KEY_G:"건설 / 전시 교체",KEY_1:"장비 1",KEY_2:"장비 2",KEY_3:"장비 3",KEY_4:"장비 4",KEY_H:"목표 표시",KEY_F6:"소리",KEY_F2:"손수레 밀기 / 주차"},
+	{KEY_TAB:"가방",KEY_J:"발견 도감",KEY_K:"장비 도감",KEY_I:"탐험 수첩",KEY_Y:"정산",KEY_Q:"의뢰",KEY_U:"공방",KEY_P:"마을",KEY_N:"주민",KEY_F1:"도움말",KEY_F5:"저장",KEY_M:"지하 지도",KEY_F3:"레일 설치 / 광차",KEY_F4:"레일 회수"}
 ]
 static var GROUPS:
 	get: return Loc.group("bindings.GROUPS", _GROUPS)
@@ -49,11 +49,12 @@ func restore(data,legacy=false):
 			while spare in data.values(): spare += 1
 			data[KEY_M] = spare
 	# Preserve an older action assigned to O before the handcart existed.
-	if KEY_O in data.values() and not data.has(KEY_O):
-		data = data.duplicate()
+	data = data.duplicate()
+	for added in [KEY_O,KEY_F2,KEY_F3,KEY_F4]:
+		if added not in data.values() or data.has(added): continue
 		var spare = KEY_F7
 		while spare in data.values() or actions.has(spare): spare += 1
-		data[KEY_O] = spare
+		data[added] = spare
 	var used = {}
 	for id in actions:
 		var code = data.get(id,id)
@@ -170,7 +171,7 @@ func draw(m):
 	m.options.add_child(grid)
 	for id in GROUPS[page]:
 		var b = m.choice(Loc.t(actions[id]),select.bind(id),grid)
-		b.custom_minimum_size = Vector2(345,41 if page==0 else 49)
+		b.custom_minimum_size = Vector2(345,41)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.disabled = waiting!=0
