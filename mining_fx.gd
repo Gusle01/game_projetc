@@ -57,6 +57,10 @@ func burst(hit,normal,layer,tint,tool,ore,reduced,partial=false,incoming=Vector3
 	var tangent = incoming.slide(normal)
 	var eject = (normal+tangent*0.9).normalized()
 	var drift = (normal*0.67+tangent*1.1+Vector3.UP*0.32).normalized()
+	if tool==0:
+		# Only loosen a little dust here. The soil leaves the blade on release.
+		if not reduced: plume(origin,drift,tint,true,true)
+		return
 	if partial:
 		spray(origin,eject,layer,tint.lightened(0.12),2 if reduced else 6,SPEED[layer]*0.69,fast,false,true)
 		if not reduced: plume(origin,drift,tint,false,true)
@@ -138,7 +142,11 @@ var chips = []
 var cursor = 0
 var last_revision = -1
 
-func scatter(origin,normal,layer,tint):
+func dump_soil(origin,velocity,tint):
+	# Reuse the capped physics pool. This material cannot be picked up.
+	scatter(to_local(origin),Vector3.UP,0,tint,velocity)
+
+func scatter(origin,normal,layer,tint,throw_velocity=Vector3.ZERO):
 	for i in 4:
 		if cursor==chips.size():
 			var node = MeshInstance3D.new()
@@ -151,10 +159,13 @@ func scatter(origin,normal,layer,tint):
 		chip.node.mesh = shard(layer)
 		chip.node.material_override.albedo_color = tint.lightened(randf_range(0.03,0.24))
 		chip.node.position = origin
-		chip.size = randf_range(0.74,1.42)
+		chip.size = randf_range(0.16,0.32) if throw_velocity!=Vector3.ZERO else randf_range(0.74,1.42)
 		chip.node.scale = Vector3.ONE*chip.size
 		chip.node.show()
-		chip.velocity = (normal+Vector3(randf_range(-0.8,0.8),randf_range(-0.6,1.0),randf_range(-0.8,0.8))).normalized()*randf_range(1.5,3.4)
+		if throw_velocity!=Vector3.ZERO:
+			chip.velocity = throw_velocity+Vector3(randf_range(-0.44,0.44),randf_range(-0.28,0.28),randf_range(-0.4,0.4))
+		else:
+			chip.velocity = (normal+Vector3(randf_range(-0.8,0.8),randf_range(-0.6,1.0),randf_range(-0.8,0.8))).normalized()*randf_range(1.5,3.4)
 		chip.spin = randf_range(-14,14)
 		chip.axis = Vector3(randf_range(-1,1),1,randf_range(-1,1)).normalized()
 		chip.resting = false

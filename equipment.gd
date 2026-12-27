@@ -6,6 +6,10 @@ var edge_part = 0
 const EDGE = ["000000","abd197","899fd9","c08a50","5de5ff"]
 var head_tier = 0
 var blades = []
+signal soil_released(origin,velocity,tint)
+const SPADE_EDGE = Vector3(0,0.595,0.035)
+var loaded_soil = false
+var soil_color = Color.WHITE
 var scoop: Node3D
 var grip = Node3D.new()
 var support: Node3D
@@ -132,8 +136,10 @@ func contact(color):
 	dust_color = color if dirt==0.0 else dust_color.lerp(color,0.38)
 	dirt = minf(1.0,dirt+0.16)
 	if scoop:
+		loaded_soil = not reduced
+		soil_color = color
 		for lump in scoop.get_children():
-			lump.material_override.albedo_color = dust_color.darkened(0.22)
+			lump.material_override.albedo_color = color.darkened(0.15)
 	apply_dust()
 
 func apply_dust():
@@ -155,6 +161,7 @@ func equip(index,level=0,attachment=0,quality=0,head_level=0,fitting=0):
 	module = attachment
 	lights.clear()
 	blades.clear()
+	loaded_soil = false
 	scoop = null
 	rotor = null
 	bit = null
@@ -483,7 +490,7 @@ func animate(dt, swing, speed):
 	# Compress the grip on contact, then release without rotating the camera
 	# or delaying the next input. Hard ore holds the edge a little longer.
 	var compression = 0.0
-	if not reduced:
+	if not reduced and kind!=0:
 		var hold = 0.16 + resistance*0.10
 		compression = resistance*smoothstep(0.0,reach,t)*(1.0-smoothstep(hold,hold+0.13,t))
 		if t>reach and t<0.40:
@@ -491,6 +498,8 @@ func animate(dt, swing, speed):
 	var drive = smoothstep(0.18,1.0,windup) if windup>0 else 1.0
 	var hit = drive*(1.0-smoothstep(0.22,0.63 if kind<2 else 0.76,t))
 	if windup>0: hit = drive
+	if kind==0:
+		hit = smoothstep(0.08,1.0,windup) if windup>0 else 1.0-smoothstep(0.26,0.65,t)
 	if kind==1 and windup==0: hit = 1.0-smoothstep(0.08,0.87,t)
 	var rebound = sin(PI*smoothstep(0.22,0.58,t))*resistance
 	var lift = sin(PI*smoothstep(0.42,1,t))
@@ -526,7 +535,7 @@ func animate(dt, swing, speed):
 			grip.rotation += Vector3(0.27,-0.12,0.15)*load_back
 			grip.position.x -= 0.046*lift
 		else:
-			scoop_soil(t,hit,load_back,rebound,strength)
+			scoop_soil(t,hit,load_back,strength)
 		grip.position.z += compression*0.042
 		grip.rotation.x += compression*0.082
 	else:
@@ -538,9 +547,9 @@ func animate(dt, swing, speed):
 	grip.rotation += Vector3(0.45,-0.12,0.28)*draw
 	grip.position.x += 0.015*gait*sin(stride_phase)
 	grip.rotation.z += 0.028*gait*cos(stride_phase)
-	if not reduced and windup==0 and kind<2:
+	if not reduced and windup==0 and kind==1:
 		var recovery = sin(PI*smoothstep(0.58,1.0,t))
-		grip.rotation.y += recovery*(0.13 if kind==0 else -0.10)
+		grip.rotation.y += recovery*(-0.10)
 		grip.position.y -= recovery*0.029*resistance
 	# The rear hand drives the tool. The forward hand slides down the pick
 	# on impact, stays behind the shovel blade, or braces the side handle.
@@ -556,22 +565,34 @@ func animate(dt, swing, speed):
 	solve_arm(grip.transform,cuff,glove_material,sleeve,1)
 	solve_arm(grip.transform*support.transform,left_cuff,left_glove,left_sleeve,-1)
 
-func scoop_soil(t,hit,load_back,rebound,strength):
-	# Pull low before cutting, then lever the loaded blade up and roll it out.
-	var carry = smoothstep(0.23,0.56,t)*(1.0-smoothstep(0.74,1.0,t))*strength
-	var dump = sin(PI*smoothstep(0.51,0.95,t))*strength
-	grip.position += Vector3(0.015,-0.065,0.085)*load_back
-	grip.position += Vector3(-0.154,0.288,-0.24)*hit
-	grip.position += Vector3(-0.103,0.157,-0.025)*carry
-	grip.position += Vector3(-0.074,-0.046,0.018)*dump
-	grip.position.z += 0.074*rebound
-	grip.rotation = Vector3(-0.66-0.63*hit-0.23*carry,0.39+0.04*hit+0.26*dump,0.42-0.27*hit)
-	grip.rotation.z += 0.14*load_back-0.93*dump
-	scoop.visible = not reduced and windup==0 and t>0.16 and t<0.87
+func scoop_soil(t,hit,load_back,strength):
+	# Brace the edge at the reticle. Lower the handle about that edge before
+	# pulling the loaded blade back and rolling the shaft to empty it.
+	var lever = smoothstep(0.0,0.26,t) if windup==0 else 0.0
+	var carry = smoothstep(0.26,0.58,t)*(1.0-smoothstep(0.75,1.0,t))
+	var roll = smoothstep(0.51,0.76,t)*(1.0-smoothstep(0.76,1.0,t))
+	var weight = 0.0 if reduced else resistance
+	var rest = grip.position + Vector3(0.012,-0.083,0.076)*load_back
+	var angle = Vector3(-1.30+0.32*lever,0.41,0.09)
+	var blade = Basis.from_euler(angle)
+	var fulcrum = Vector3(0,0,-1.43)
+	grip.position = rest.lerp(fulcrum-blade*SPADE_EDGE,hit)
+	var idle = Basis.from_euler(Vector3(-0.66,0.39,0.42))
+	grip.basis = idle.slerp(blade,hit)
+	var raised = Basis.from_euler(Vector3(-0.97,0.55,0.13-0.36*roll))
+	var edge = Vector3(-0.085-0.22*roll,0.045-0.103*weight-0.046*roll,-1.03-0.077*weight)
+	grip.position = grip.position.lerp(edge-raised*SPADE_EDGE,carry*strength)
+	grip.basis = grip.basis.slerp(raised,carry*strength)*Basis(Vector3.UP,-1.24*roll*strength)
+	if reduced or windup>0: loaded_soil = false
+	scoop.visible = not reduced and windup==0 and t>0.10 and t<0.71
 	if scoop.visible:
-		var tip = smoothstep(0.59,0.87,t)
-		scoop.position = Vector3(-0.24*tip,0.45*tip-0.22*tip*tip,0.09*tip)
-		scoop.scale = Vector3.ONE*maxf(0.01,1.0-tip)
+		var tip = smoothstep(0.58,0.76,t)
+		scoop.position = Vector3(-0.105*tip,0,0.028*tip)
+		scoop.scale = Vector3.ONE
+	if loaded_soil and t>=0.71:
+		loaded_soil = false
+		var release = grip.global_transform*Vector3(-0.09,0.46,0.065)
+		soil_released.emit(release,global_basis.orthonormalized()*Vector3(-1.36,0.19,-1.04),soil_color)
 
 func bore(dt,swing,hit,strength):
 	# Keep pressure between cuts. The motor coasts down independently of the hands.

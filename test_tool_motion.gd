@@ -25,7 +25,7 @@ func run():
 		tool.windup = 0.0
 		if kind==0:
 			tool.animate(dt,0.30,0)
-			assert(tool.scoop.visible and tool.grip.rotation.z<0)
+			assert(tool.scoop.visible and tool.grip.basis.z.x< -0.6)
 			tool.animate(dt,0.0,0)
 			assert(not tool.scoop.visible)
 	for kind in [2,3]:

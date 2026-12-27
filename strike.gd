@@ -7,6 +7,7 @@ var point = Vector3.ZERO
 var normal = Vector3.UP
 var recoil = 0.0
 var force = 0.0
+var scooping = false
 var prompt = ""
 var progress = 0.0
 
@@ -83,7 +84,7 @@ func advance(g,dt,pressed):
 		elapsed = 0.0
 		var portion = 0.43 if g.equipped==1 else 0.29
 		duration = minf([0.133,0.155,0.05,0.034][g.equipped],g.dig_interval(-point.y)*portion)
-		if g.equipped<2: g.sound.sweep(g.equipped)
+		if g.equipped==1: g.sound.sweep(g.equipped)
 	else:
 		elapsed += dt
 	var phase = minf(1.0,elapsed/duration)
@@ -112,6 +113,7 @@ func advance(g,dt,pressed):
 
 func kick(tool,partial=false,ore=false):
 	if tool.reduced: return
+	scooping = tool.kind==0
 	recoil = 0.16
 	force = tool.resistance*[1.0,1.12,0.57,0.48][tool.kind]
 	force *= 0.58 if partial else (1.18 if ore else 1.0)
@@ -122,5 +124,9 @@ func settle(camera,dt,quiet):
 	var t = 1.0-recoil/0.16
 	var pulse = force*sin(t*TAU*1.26)*(1.0-t)*(1.0-t)
 	# Optical offset only. Physics rays and mouse look retain their aim.
+	if scooping:
+		camera.v_offset = 0.005*sin(PI*t)*sin(PI*t) if recoil>0 else 0.0
+		camera.h_offset = 0.0
+		return
 	camera.v_offset = 0.019*pulse
 	camera.h_offset = -0.006*pulse

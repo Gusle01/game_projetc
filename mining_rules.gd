@@ -38,10 +38,13 @@ static func description(slot):
 	return [Loc.t("흙 · 모래 · 자갈"),Loc.t("암석   /   +2 현무암   /   +5 흑요석"),
 		Loc.t("현무암   /   +2 흑요석"),Loc.t("모든 암석과 광물")][slot]
 
-static func advice(g,level):
+static func advice(g,level,limit=1):
+	var choices = PackedStringArray()
 	for i in [1,2,3]:
 		if g.forge.owned(i) and power(i,g.forge.ranks[i],g.forge.pick.tier,g.forge.service.parts[i])>=level:
-			return "[%s] %s" % [g.keys.key(KEY_1+i),g.forge.label(i)]
+			choices.append("[%s] %s" % [g.keys.key(KEY_1+i),g.forge.label(i)])
+			if choices.size()>=limit: break
+	if not choices.is_empty(): return "  /  ".join(choices)
 	match level:
 		STONE: return Loc.t("철물점 · 강철 곡괭이 %s") % g.hud.money(g.guide.steel_price())
 		HARD: return Loc.t("합금 / 곡괭이 +2 / 전동 드릴")
@@ -58,4 +61,4 @@ static func hint(g,cell):
 		if visible and level>=HARD: return g.LOOT[t.ores[cell]]+"  ·  "+Loc.t("채굴 가능")
 		return ""
 	var label = g.LOOT[t.ores[cell]] if visible else Loc.t("단단한 암석" if level>=HARD else "암석")
-	return label+"   ·   "+advice(g,level)
+	return label+"   ·   "+advice(g,level,2 if g.equipped==0 else 1)

@@ -358,7 +358,7 @@ func draw_reticle():
 		draw_arc(center,15,-PI/2,TAU*sweep-PI/2,40,hue,2,true)
 	draw_circle(center,4+impact*2,ink,true,-1,true)
 	draw_circle(center,2.4+impact*2,gold if active else Color.WHITE.lerp(gold,impact),true,-1,true)
-	if impact>0:
+	if impact>0 and (game.equipped!=0 or game.guide.hit_ore):
 		var tint = gold if game.guide.hit_ore else Color.WHITE
 		if game.guide.hit_ore and game.guide.hit_tier>0: tint = Color(game.Catalog.TINTS[game.guide.hit_tier])
 		tint.a = impact

@@ -273,6 +273,7 @@ func _ready():
 	lamp.omni_range = 6
 	lamp.light_energy = 0.0
 	camera.add_child(tool)
+	tool.soil_released.connect(mining.dump_soil)
 	equip(0)
 	add_child(hud)
 	menu.exit_shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -717,6 +718,7 @@ func strike_feedback(hit,normal,required,ore,removed,burst,partial):
 	guide.strike(ore,cooldown)
 	if not partial: master_strike(hit,normal)
 	var layer = mining.surface(hit.y) if bed==terrain.ROCK else (0 if bed==terrain.SAND else 3)
+	if required==Rules.SOFT: layer = 3 if bed==terrain.GRAVEL else 0
 	if required>=Rules.HARD: layer = 5 if required==Rules.HARD else 2
 	tool.resistance = mining.hardness(layer,ore>=0)+0.12*maxi(0,required-1)
 	sound.impact(equipped,hit.y,ore>=0,layer,guide.hit_tier,partial)
