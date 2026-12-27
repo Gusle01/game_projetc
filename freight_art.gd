@@ -102,10 +102,10 @@ func fill(v,cargo,haul):
 	v.fill.mesh = haul.meshes[mix]
 	v.fill.scale = Vector3(0.66,0.62+0.65*count/haul.LIMIT,0.79)
 
-func track(parent,path):
+func track(parent,path,extension=false):
 	var ties = ceili(path.length/0.43)
 	var previous = []
-	for i in range(-1,ties+2):
+	for i in range(0 if extension else -1,ties+2):
 		var d = clampf(path.length*i/ties,0,path.length)
 		var frame = path.frame(d)
 		if i<0: frame.origin += frame.basis.z*0.46
@@ -147,3 +147,39 @@ func arms(tool,body):
 		tool.tube(arm,Vector3.ZERO,1,0.06,0.09,"34463e").material_override = tool.workwear(false)
 		hands.append([palm,cuff,mat,arm,side])
 	return {"rig":rig,"hands":hands}
+
+func turnout(parent,main,branch,cut):
+	var fork = Node3D.new()
+	parent.add_child(fork)
+	fork.transform = main.frame(main.distances[cut])
+	var right = fork.basis.x.dot(branch.points[-1]-main.points[-1])>0
+	var side = -1 if right else 1
+	var p = Vector3(0.78*side,0.16,0)
+	box(fork,p-Vector3.UP*0.07,Vector3(0.40,0.19,0.46),"3f484f")
+	rod(fork,p,p+Vector3.UP*0.77,0.046,"d69a40")
+	for y in [0.14,0.36,0.58]:
+		rod(fork,p+Vector3.UP*y,p+Vector3.UP*(y+0.09),0.05,"292c32")
+	var states = []
+	for i in 2:
+		var path = main if i==0 else branch
+		var group = Node3D.new()
+		parent.add_child(group)
+		var color = "53e4c4" if i==0 else "ffc255"
+		var lamp = material(color)
+		lamp.emission_enabled = true
+		lamp.emission = Color(color)
+		lamp.emission_energy_multiplier = 1.25
+		var dir = path.tangent(path.distances[cut]+1.35)
+		var anchor = fork.transform*(p+Vector3.UP*0.85)
+		var arrow = box(group,anchor,Vector3(0.13,0.105,0.44),color)
+		arrow.basis = Basis.looking_at(dir)
+		for sign_x in [-1,1]:
+			rod(group,anchor+dir*0.34,anchor+dir*0.095+arrow.basis.x*0.19*sign_x,0.048,color)
+		var lever = fork.transform*(p+Vector3.UP*0.1)
+		rod(group,lever,lever+Vector3.UP*0.35+fork.basis.z*(0.33 if i else -0.33),0.035,color)
+		for j in 6:
+			var d = path.distances[cut]+j*0.23
+			var blade = box(group,path.position_at(d)+Vector3.UP*0.13,Vector3(0.073,0.021,0.218),color)
+			blade.basis = path.frame(d).basis
+		states.append(group)
+	return states

@@ -12,6 +12,8 @@ var parked = false
 var load_seen = Vector2i(-1,-1)
 var lines = []
 const RailPath = preload("res://rail_path.gd")
+const Incident = preload("res://rail_incident.gd")
+var branching = null
 var via = null
 var summary = ""
 var collisions = 0
@@ -48,7 +50,7 @@ func on_dig(cells):
 func state():
 	var routes = []
 	for line in lines:
-		routes.append([line.a,line.b,line.t,line.direction,line.load,line.via,line.speed,line.wait_time,line.path.supports])
+		routes.append([line.a,line.main.points[-1],line.t,line.direction,line.load,line.via,line.speed,line.wait_time,line.main.supports,Incident.snapshot(line)])
 	return {"lines":routes,"park":barrow.body.transform if parked or pushing else null}
 
 func restore(data):
@@ -73,6 +75,16 @@ func restore(data):
 		if not path.valid: continue
 		if row.size()>8 and row[8] is PackedFloat32Array and row[8].size()==path.points.size(): path.supports = row[8]
 		var line = build_line(row[0],row[1],bend,path)
+		var extra = row[9] if row.size()>9 and row[9] is Dictionary else {}
+		if extra.get("end") is Vector3 and extra.end.is_finite():
+			var branch = RailPath.new()
+			var cut = branch.diverge(path,extra.end)
+			if branch.valid:
+				if extra.get("supports") is PackedFloat32Array and extra.supports.size()==branch.points.size():
+					branch.supports = extra.supports
+				add_branch(line,branch,cut)
+				select_branch(line,extra.get("selected",false))
+		line.safe = extra.get("safe",false)
 		if row.size()>7 and typeof(row[6]) in [TYPE_INT,TYPE_FLOAT] and typeof(row[7]) in [TYPE_INT,TYPE_FLOAT]:
 			line.speed = clampf(row[6],-6,6)
 			line.wait_time = clampf(row[7],0,4)
@@ -82,6 +94,9 @@ func restore(data):
 		line.load = row[4]
 		art.fill(line.car,line.load,game.haul)
 		place_car(line)
+		var wreck = extra.get("wreck")
+		if wreck is Dictionary and wreck.get("pose") is Transform3D and wreck.pose.is_finite() and wreck.get("velocity") is Vector3 and wreck.get("spin") is Vector3:
+			Incident.release(self,line,1,wreck)
 
 func ray(a,b):
 	return get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(a,b,1|16,[game.player.get_rid()]))
@@ -201,9 +216,14 @@ func supported(path,install=false):
 	return true
 
 func permitted(path):
-	if not path.valid or stop_at(path.points[0]) or stop_at(path.points[-1]): return false
+	if not path.valid or (branching==null and stop_at(path.points[0])) or stop_at(path.points[-1]): return false
 	for line in lines:
-		if not path.compatible(line.path): return false
+		if line==branching: continue
+		for route in [line.main,line.branch]:
+			if not route: continue
+			if not path.compatible(route): return false
+			for p in [path.points[0],path.points[-1]]:
+				if p.distance_to(route.points[-1])<1.64: return false
 	return supported(path,true)
 
 func can_build(a,b,bend=null):
@@ -220,13 +240,65 @@ func build_line(a,b,bend=null,path=null):
 	art.track(track,path)
 	var car = art.vehicle(true)
 	track.add_child(car.body)
-	var line = {"track":track,"a":a,"b":b,"via":bend,"path":path,"car":car,"load":Vector2i.ZERO,
+	var line = {"main":path,"branch":null,"lamps":[],"wreck":null,"safe":false,"junction":null,
+		"track":track,"a":a,"b":b,"via":bend,"path":path,"car":car,"load":Vector2i.ZERO,
 		"direction":0,"t":0.0,"broken":false,"pending":false,"speed":0.0,"wait_time":0.0}
 	lines.append(line)
 	place_car(line)
 	return line
 
+func add_branch(line,path,cut):
+	line.branch = path
+	line.junction = path.points[cut]
+	var tail = RailPath.new()
+	tail.points = path.points.slice(cut)
+	tail.measure()
+	tail.supports = path.supports.slice(cut)
+	art.track(line.track,tail,true)
+	line.lamps = art.turnout(line.track,line.main,path,cut)
+
+func select_branch(line,selected):
+	line.path = line.branch if selected else line.main
+	line.b = line.path.points[-1]
+	line.lamps[0].visible = not selected
+	line.lamps[1].visible = selected
+	place_car(line)
+
+func nearby():
+	var p = game.player.position
+	var station = stop_at(p)
+	for line in lines:
+		if line.wreck and p.distance_to(line.wreck.global_position)<2.5 and not ray(game.camera.global_position,line.wreck.global_position):
+			return line
+	if station: return station
+	for line in lines:
+		if line.branch:
+			for target in [line.junction,line.main.points[-1],line.branch.points[-1]]:
+				if p.distance_to(target)<1.64 and not ray(game.camera.global_position,target+Vector3.UP*0.65): return line
+	return null
+
+func switch_key():
+	if start!=null or not game.haul.available(): return
+	var line = nearby()
+	if not line: return
+	if line.wreck:
+		Incident.recover(self,line)
+		return
+	if line.direction!=0 or line.t>0:
+		game.message(Loc.t("출발역으로 광차를 먼저 호출하세요"))
+		return
+	if not line.branch:
+		branching = line
+		start = line.a
+		begin_preview()
+		return
+	select_branch(line,line.path==line.main)
+	line.broken = not supported(line.path)
+	game.sound.play("thud")
+	game.message(Loc.t("본선" if line.path==line.main else "분기선"))
+
 func place_car(line):
+	if line.wreck: return
 	line.car.body.transform = line.path.frame(line.t*line.path.length)
 
 func stop_at(p):
@@ -241,6 +313,7 @@ func aim():
 	return h.position if h and h.normal.y>=0.78 and h.collider==game.terrain else null
 
 func cancel():
+	branching = null
 	if preview: preview.queue_free()
 	if pin: pin.queue_free()
 	pin = null
@@ -249,6 +322,20 @@ func cancel():
 	preview = null
 	preview_end = null
 	start = null
+
+func begin_preview():
+	preview = MeshInstance3D.new()
+	preview.mesh = ImmediateMesh.new()
+	preview.material_override = StandardMaterial3D.new()
+	preview.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	preview.material_override.cull_mode = BaseMaterial3D.CULL_DISABLED
+	add_child(preview)
+	update_preview()
+
+func plan_target(path,end):
+	if branching: return path.diverge(branching.main,end)
+	path.plan(start,end,via)
+	return -1
 
 func rail_key():
 	if not game.haul.available(): return
@@ -264,21 +351,19 @@ func rail_key():
 		if start==null:
 			game.message(Loc.t("광산 바닥을 조준하세요"))
 			return
-		preview = MeshInstance3D.new()
-		preview.mesh = ImmediateMesh.new()
-		preview.material_override = StandardMaterial3D.new()
-		preview.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		preview.material_override.cull_mode = BaseMaterial3D.CULL_DISABLED
-		add_child(preview)
-		update_preview()
+		begin_preview()
 		return
 	var end = aim()
 	var path = RailPath.new()
-	if end!=null: path.plan(start,end,via)
+	var cut = plan_target(path,end) if end!=null else -1
 	if end==null or not permitted(path):
 		game.message(Loc.t("경사와 장애물을 확인하세요 · 길이 2~16m"))
 		return
-	build_line(start,end,via,path)
+	if branching:
+		add_branch(branching,path,cut)
+		select_branch(branching,true)
+		branching.broken = false
+	else: build_line(start,end,via,path)
 	game.sound.play("thud")
 	cancel()
 
@@ -302,7 +387,7 @@ func update_preview():
 		return
 	if preview_time>0 and preview_end!=null and preview_end.distance_to(end)<0.12: return
 	var path = RailPath.new()
-	path.plan(start,end,via)
+	plan_target(path,end)
 	valid_end = permitted(path)
 	summary = "%.1fm  %.0f°"%[path.length,rad_to_deg(atan(path.grade))]
 	preview_time = 0.08
@@ -327,6 +412,7 @@ func update_preview():
 	mesh.surface_end()
 
 func dispatch(line):
+	if line.wreck: return
 	if line.broken or line.pending or line.direction!=0: return
 	var near_a = game.player.position.distance_to(line.a)<game.player.position.distance_to(line.b)
 	if (near_a and line.t>0.5) or (not near_a and line.t<0.5):
@@ -347,7 +433,7 @@ func dispatch(line):
 func remove():
 	if not game.haul.available(): return
 	if start!=null:
-		waypoint()
+		if not branching: waypoint()
 		return
 	var line = stop_at(game.player.position)
 	if not line: return
@@ -375,15 +461,19 @@ func drive(line,dt):
 	else:
 		var slope = path.tangent(d).y*line.direction
 		var cruise = clampf(4.0-2.4*slope,2.3,5.2)
+		if line.safe: cruise = minf(cruise,1.8)
 		var desired = minf(cruise,sqrt(1.0+18.0*remaining))
 		var acceleration = 9.0-9.81*slope
 		line.speed = move_toward(line.speed,line.direction*desired,dt*acceleration)
 	line.t = clampf(line.t+line.speed*dt/path.length,0,1)
 
+	Incident.check_curve(self,line,line.t*path.length)
+
 func movable(line):
-	return not line.broken and not line.pending and line.direction!=0
+	return not line.wreck and not line.broken and not line.pending and line.direction!=0
 
 func contact(a,b):
+	if a.wreck or b.wreck: return
 	var da = a.path.length*a.t
 	var db = b.path.length*b.t
 	var delta = a.path.position_at(da)-b.path.position_at(db)
@@ -404,6 +494,17 @@ func contact(a,b):
 	a.speed += impulse*ia*na
 	b.speed += impulse*ib*nb
 	if a.wait_time>0 or b.wait_time>0: return
+	var energy = 0.5*approach*approach/(1.0/mass(a)+1.0/mass(b))
+	if energy>1200.0 and ia>0 and ib>0 and not (a.safe and b.safe):
+		var eject_a = b.safe or (not a.safe and mass(a)<mass(b))
+		var hit = a if eject_a else b
+		var other = b if eject_a else a
+		var normal = n if eject_a else -n
+		var side = hit.path.frame(hit.t*hit.path.length).basis.x.dot(normal)
+		Incident.release(self,hit,1 if side>=0 else -1)
+		other.wait_time = 0.25
+		collisions += 1
+		return
 	# A car already leaving the crossing has priority. Otherwise the lighter
 	# vehicle backs off. Equal loads use stable route order to break ties.
 	var yield_a = ia>0 and (ib==0 or (na*a.direction<0 and (nb*b.direction>=0 or mass(a)<mass(b))))
@@ -419,6 +520,7 @@ func arrive(line):
 	line.speed = 0.0
 	if line.load==Vector2i.ZERO:
 		line.direction = 0
+		line.safe = false
 	else:
 		game.haul.add_pile(line.path.position_at(line.path.length*line.t),line.load)
 		line.load = Vector2i.ZERO
@@ -443,7 +545,7 @@ func simulate(dt):
 		for line in lines:
 			if movable(line): arrive(line)
 	for line in lines:
-		if line.prev==line.t: continue
+		if line.wreck or line.prev==line.t: continue
 		place_car(line)
 		for wheel in line.car.wheels:
 			wheel.rotate_x(-(line.t-line.prev)*line.path.length/0.18)
@@ -476,9 +578,16 @@ func draw_hud(h):
 	if not game.haul.available(): return
 	var key = "["+game.keys.key(KEY_F3)+"] "
 	var text = ""
-	var line = stop_at(game.player.position)
-	if start!=null:
+	var line = nearby()
+	var switch = "["+game.keys.key(KEY_F7)+"] "
+	if branching:
+		text = key+Loc.t("분기 종점")+"   "+summary+"   ["+game.keys.key(game.keys.CANCEL)+"] "+Loc.t("취소")
+	elif start!=null:
 		text = key+Loc.t("종점")+"   ["+game.keys.key(KEY_F4)+"] "+Loc.t("경유점")+"   "+summary+"   ["+game.keys.key(game.keys.CANCEL)+"] "+Loc.t("취소")
+	elif line and line.wreck and not line.broken:
+		text = switch+Loc.t("탈선 광차 복구")
+	elif line and stop_at(game.player.position)!=line:
+		text = switch+Loc.t("방향 전환") if line.direction==0 and line.t==0 else Loc.t("출발역으로 광차를 먼저 호출하세요")
 	elif line:
 		if line.broken: text = Loc.t("레일 지반 손상")
 		elif line.wait_time>0: text = Loc.t("충돌 회복 중")
@@ -486,6 +595,9 @@ func draw_hud(h):
 		else:
 			var here = (game.player.position.distance_to(line.a)<game.player.position.distance_to(line.b))==(line.t<0.5)
 			text = key+Loc.t("광차 발송" if here else "광차 호출")
+		if line.branch: text += "   "+Loc.t("본선" if line.path==line.main else "분기선")
+		if line.direction==0 and line.t==0:
+			text += "   "+switch+Loc.t("방향 전환" if line.branch else "분기 설치")
 		text += "   ["+game.keys.key(KEY_F4)+"] "+Loc.t("레일 회수")
 	elif pushing:
 		text = "["+game.keys.key(KEY_F2)+"] "+Loc.t("손수레 주차")+"   "+key+Loc.t("레일 설치")
@@ -497,7 +609,7 @@ func draw_hud(h):
 			text = arrow+"  "+Loc.t("손수레 %.0fm")%offset.length()
 		else: text = "["+game.keys.key(KEY_F2)+"] "+Loc.t("손수레 밀기")+"   "+key+Loc.t("레일 설치")
 	if text.is_empty(): return
-	var width = minf(480,h.font.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x+34)
+	var width = minf(660,h.font.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x+34)
 	h.draw_style_box(h.panel,Rect2(640-width/2,490,width,34))
 	var tint = "ffd98b"
 	if start!=null: tint = "86f2c4" if valid_end and preview.visible else "ff9585"

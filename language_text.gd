@@ -2,6 +2,17 @@ extends RefCounted
 
 # Korean source text → English, Japanese
 const TEXT = {
+	"선로 전환 / 복구": ["Switch / rerail","分岐切替 / 復旧"],
+	"광차 탈선 · 차량 또는 역에서 복구하세요": ["Derailment · Recover at the cart or station","脱線 · 車両か駅で復旧してください"],
+	"다른 광차가 지나간 뒤 복구하세요": ["Wait for the other cart to pass","他の車両が通過するまでお待ちください"],
+	"복구 완료 · 저속 운행 재개": ["Rerailed · Resuming at low speed","復旧完了 · 低速で運転再開"],
+	"출발역으로 광차를 먼저 호출하세요": ["Recall cart to the starting station first","始発駅にトロッコを呼び戻してください"],
+	"분기 설치": ["Add branch","分岐設置"],
+	"분기 종점": ["Branch exit","分岐終点"],
+	"탈선 광차 복구": ["Rerail cart","脱線した車両を復旧"],
+	"본선": ["Main line","本線"],
+	"분기선": ["Branch","支線"],
+	"방향 전환": ["Switch route","分岐切替"],
 	"광차 충돌 · 안전거리 확보 중": ["Cart collision · Backing off","トロッコ衝突 · 安全距離を確保中"],
 	"충돌 회복 중": ["Clearing crossing","衝突から復旧中"],
 	"경사와 장애물을 확인하세요 · 길이 2~16m": ["Check grade and clearance · 2–16 m","傾斜と障害物を確認 · 2～16m"],

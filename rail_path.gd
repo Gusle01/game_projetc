@@ -85,3 +85,38 @@ func compatible(other):
 		for end in [points[0],points[-1],other.points[0],other.points[-1]]:
 			if end.distance_to(crossing)<1.75: return false
 	return true
+
+# Share the exact first part of the main track. Only the rail after the
+# turnout is built again, with its initial tangent matching the main line.
+func diverge(main,end):
+	var cut = roundi((main.points.size()-1)*0.36)
+	var p = main.points[cut]
+	var forward = main.tangent(main.distances[cut])
+	var delta = end-p
+	var ahead = forward.dot(delta)
+	var lateral = absf(main.frame(main.length).basis.x.dot(end-main.points[-1]))
+	if ahead<1.7 or lateral<1.35 or end.distance_to(main.points[-1])<2.0:
+		valid = false
+		return cut
+	var control = p+forward*minf(ahead*0.63,delta.length()*0.54)
+	var n = clampi(ceili((p.distance_to(control)+control.distance_to(end))/STEP),4,100)
+	points = main.points.slice(0,cut+1)
+	var prev = forward
+	for i in range(1,n+1):
+		var t = float(i)/n
+		var next = p.lerp(control,t).lerp(control.lerp(end,t),t)
+		var step = next-points[-1]
+		if step.length()<0.02 or prev.angle_to(step)>step.length()/1.20: valid = false
+		points.append(next)
+		prev = step
+	measure()
+	# The two exits must split once and may not rejoin farther on.
+	var clear = false
+	for i in range(cut+1,points.size()):
+		var gap = INF
+		for j in range(1,main.points.size()):
+			gap = minf(gap,points[i].distance_to(Geometry3D.get_closest_point_to_segment(points[i],main.points[j-1],main.points[j])))
+		if clear and gap<1.32: valid = false
+		if gap>1.35: clear = true
+	if not clear: valid = false
+	return cut

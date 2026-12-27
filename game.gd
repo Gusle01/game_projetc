@@ -503,6 +503,7 @@ func _input(event):
 			KEY_F2: rail.toggle()
 			KEY_F3: rail.rail_key()
 			KEY_F4: rail.remove()
+			KEY_F7: rail.switch_key()
 			KEY_O: haul.use()
 			KEY_F: pickup()
 			KEY_B: eat()
