@@ -12,6 +12,16 @@ func material(tint):
 	m.metallic = 0.42
 	m.roughness = 0.58
 	if tint=="wood": m = WOOD
+	elif tint in ["87969f","48443d","736050"]:
+		m.normal_enabled = true
+		m.normal_texture = PAINT.normal_texture
+		m.normal_scale = 0.24 if tint=="87969f" else 0.6
+		m.roughness_texture = PAINT.roughness_texture
+		m.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GREEN
+		m.metallic = 0.81
+		m.roughness = 0.48 if tint=="87969f" else 0.91
+		m.uv1_triplanar = true
+		m.uv1_scale = Vector3.ONE*2.0
 	elif tint in ["246561","bc6929"]:
 		m.normal_enabled = true
 		m.normal_texture = PAINT.normal_texture
@@ -102,32 +112,53 @@ func fill(v,cargo,haul):
 	v.fill.mesh = haul.meshes[mix]
 	v.fill.scale = Vector3(0.66,0.62+0.65*count/haul.LIMIT,0.79)
 
+# Static track hardware shares a draw per finish. A branch has its own
+# bounds so it can be culled independently. Never batch the moving points.
 func track(parent,path,extension=false):
 	var ties = ceili(path.length/0.43)
+	var groups = {"wood":[],"87969f":[],"48443d":[],"736050":[],"e5a442":[]}
 	var previous = []
 	for i in range(0 if extension else -1,ties+2):
 		var d = clampf(path.length*i/ties,0,path.length)
 		var frame = path.frame(d)
 		if i<0: frame.origin += frame.basis.z*0.46
 		if i>ties: frame.origin -= frame.basis.z*0.46
-		var tie = box(parent,frame.origin+frame.basis.y*0.018,Vector3(1.01,0.09,0.155),"wood")
-		tie.basis = frame.basis
+		groups.wood.append(frame.translated_local(Vector3.UP*0.018).scaled_local(Vector3(1.01,0.09,0.155)))
 		var pair = []
 		for side in [-1,1]:
 			var end = frame*Vector3(side*0.32,0.085,0)
 			if previous:
 				var start = previous[pair.size()]
-				var rail = box(parent,(start+end)*0.5,Vector3(0.066,0.07,start.distance_to(end)+0.013),"87969f")
-				rail.basis = Basis.looking_at(end-start,Vector3.UP)
+				var segment = Transform3D(Basis.looking_at(end-start,frame.basis.y),(start+end)*0.5)
+				var span = start.distance_to(end)+0.013
+				groups["48443d"].append(segment.scaled_local(Vector3(0.043,0.052,span)))
+				groups["87969f"].append(segment.translated_local(Vector3.UP*0.026).scaled_local(Vector3(0.066,0.019,span)))
 			pair.append(end)
+			var seat = frame.translated_local(Vector3(side*0.32,0.066,0))
+			groups["736050"].append(seat.scaled_local(Vector3(0.165,0.013,0.114)))
+			for offset in [-0.061,0.061]:
+				groups["48443d"].append(seat.translated_local(Vector3(offset,0.014,0)).scaled_local(Vector3(0.023,0.021,0.029)))
 			if i<0 or i>ties:
-				box(parent,end+frame.basis.y*0.085,Vector3(0.13,0.24,0.10),"e5a442").basis = frame.basis
+				groups.e5a442.append(frame.translated_local(Vector3(side*0.32,0.17,0)).scaled_local(Vector3(0.13,0.24,0.10)))
 		previous = pair
 		if i>=0 and i<=ties and not path.supports.is_empty():
 			var depth = path.supports[roundi(float(i)*(path.supports.size()-1)/ties)]
 			if depth>0.07:
 				for side in [-1,1]:
-					box(parent,frame.origin+frame.basis.x*side*0.32-Vector3.UP*depth*0.5,Vector3(0.13,depth+0.14,0.16),"wood")
+					var post = frame.origin+frame.basis.x*side*0.32-Vector3.UP*depth*0.5
+					groups.wood.append(Transform3D(Basis.IDENTITY,post).scaled_local(Vector3(0.13,depth+0.14,0.16)))
+	var unit = BoxMesh.new()
+	for finish in groups:
+		var frames = groups[finish]
+		var batch = MultiMesh.new()
+		batch.transform_format = MultiMesh.TRANSFORM_3D
+		batch.mesh = unit
+		batch.instance_count = frames.size()
+		for i in frames.size(): batch.set_instance_transform(i,frames[i])
+		var group = MultiMeshInstance3D.new()
+		group.multimesh = batch
+		group.material_override = material(finish)
+		parent.add_child(group)
 
 func arms(tool,body):
 	var rig = Node3D.new()
@@ -144,7 +175,9 @@ func arms(tool,body):
 		var cuff = tool.make_hand(palm,mat)
 		var arm = Node3D.new()
 		rig.add_child(arm)
-		tool.tube(arm,Vector3.ZERO,1,0.06,0.09,"34463e").material_override = tool.workwear(false)
+		var canvas = tool.part(arm,Vector3.ZERO,tool.canvas_shape(),"34463e")
+		canvas.scale = Vector3(0.86,1,0.86)
+		canvas.material_override = tool.workwear(false)
 		hands.append([palm,cuff,mat,arm,side])
 	return {"rig":rig,"hands":hands}
 

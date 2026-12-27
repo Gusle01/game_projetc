@@ -61,7 +61,11 @@ void fragment() {
 	vec3 p = world;
 	p.y += 0.09*sin(world.x*1.9+world.z)+0.14*sin(world.z*0.83);
 	vec4 coarse = sample_rock(p*vec3(0.29,0.54,0.29),w);
-	vec4 chips = sample_rock(world*1.38+0.27,w);
+	// Only resolve the second triplanar octave within headlamp range.
+	vec4 chips = coarse;
+	if (dist<13.0) {
+		chips = mix(coarse,sample_rock(world*1.38+0.27,w),close);
+	}
 	float dirt = coarse.g*0.51+chips.g*0.49;
 	float stone = coarse.r*0.74+chips.r*0.26;
 	float grit = chips.b-0.5;
@@ -116,14 +120,29 @@ void fragment() {
 		base = mix(base,skin*(vec3(0.2)+base*5.4),rock_mix*(0.37+0.43*rock));
 		rough = mix(rough,wall.a,rock_mix);
 		cavity = mix(cavity,wall.b,rock_mix);
+		// Fine scree settles on shelves and tunnel floors, leaving vertical
+		// fractures exposed. Blend the packed normal and roughness too.
+		float shelf = smoothstep(0.55,0.93,n.y)*rock_mix*close;
+		if (shelf>0.0) {
+			vec2 sand_uv = world.xz*0.67;
+			vec3 rubble = texture(gravel,sand_uv).rgb;
+			vec4 relief_map = texture(gravel_surface,sand_uv);
+			float deposit = shelf*smoothstep(0.18,0.68,dirt+0.23*(1.0-cavity));
+			base = mix(base,rubble*(vec3(0.18,0.15,0.115)+base*1.47),deposit*0.75);
+			detail = mix(detail,vec3(relief_map.x-0.5,0.0,0.5-relief_map.y)*1.8,deposit);
+			rough = mix(rough,relief_map.a,deposit);
+			cavity = mix(cavity,relief_map.b,deposit);
+		}
 	}
 	AO = clamp(cavity,0.18,1.0);
 	AO_LIGHT_AFFECT = 0.28;
 	// Follow the bed through corners, including freshly excavated faces.
 	float depth_mix = rock*smoothstep(3.0,7.0,-world.y);
-	float bedding = world.y+0.17*world.x-0.09*world.z+0.11*sin(world.z*1.4)+0.22*coarse.r+0.043*chips.g;
+	float bedding = p.y+0.17*world.x-0.09*world.z+0.11*sin(world.z*1.4)+0.22*coarse.r+0.043*chips.g;
+	float fracture_mask = smoothstep(0.21,0.61,coarse.r+0.17*grit);
+	base *= mix(vec3(1.0),vec3(0.72,0.86,0.99),depth_mix*fracture_mask*(1.0-damp)*0.79);
 	float split = abs(sin(bedding*4.7));
-	float crack = depth_mix*(1.0-smoothstep(0.018,0.12,split))*close;
+	float crack = fracture_mask*depth_mix*(1.0-smoothstep(0.018,0.12,split))*close;
 	float calcite = depth_mix*(1.0-smoothstep(0.012,0.09,abs(split-0.17)))*smoothstep(0.39,0.63,coarse.g)*close;
 	float seep = depth_mix*(1.0-abs(n.y))*smoothstep(0.62,0.86,noise2(vec2((world.x+world.z)*4.8,world.y*0.32))+grit*0.16);
 	wet = min(1.0,wet+0.58*seep);

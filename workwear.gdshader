@@ -30,7 +30,8 @@ void fragment(){
 		vec3 leather = texture(hide,p.yz).rgb*w.x + texture(hide,p.xz).rgb*w.y + texture(hide,p.xy).rgb*w.z;
 		float seam = local.x + 0.34*local.y - 0.22*local.z;
 		float pad = smoothstep(-0.029,-0.026,seam);
-		float stitch = (1.0-smoothstep(0.00045,0.0014,abs(seam+0.022))) * step(0.31,fract(110.0*(local.y+local.z)));
+		float stitch = (1.0-smoothstep(0.00045,0.0014,abs(seam+0.022))) * smoothstep(0.22,0.36,fract(110.0*(local.y+local.z)));
+		stitch *= 1.0-smoothstep(0.001,0.004,fwidth(seam));
 		float pores = texture(grain_map,plane*43.0).b;
 		float grain_height = dot(leather,vec3(0.28,0.57,0.15))+pores*0.24+stitch*0.16;
 		NORMAL = normalize(NORMAL+clamp(vec3(-dFdx(grain_height),dFdy(grain_height),0.0),vec3(-0.14),vec3(0.14)));
@@ -38,14 +39,24 @@ void fragment(){
 		vec3 tan_hide = leather*vec3(2.1,2.35,2.05);
 		ALBEDO = mix(vec3(0.026,0.022,0.019)+leather*0.16,tan_hide,pad)*(0.72+0.42*fleck)*(0.55+0.45*crease);
 		ALBEDO = mix(ALBEDO,vec3(0.57,0.38,0.17),stitch*0.85);
-		ROUGHNESS = 0.59+0.17*fleck+0.12*pores;
+		float scuff = smoothstep(0.49,0.72,pores+0.21*fleck)*pad;
+		ALBEDO = mix(ALBEDO,vec3(0.46,0.256,0.115),scuff*0.28);
+		ROUGHNESS = 0.58+0.17*fleck+0.12*pores-0.14*scuff;
 	} else {
 		float fold = sin(plane.y*96.0+3.7*texture(grain_map,plane*2.0).r+1.8*plane.x);
 		float yarn = sin(plane.x*640.0)*sin(plane.y*580.0);
 		float thread = yarn*(1.0-smoothstep(0.001,0.005,length(fwidth(plane))));
 		float weave = texture(grain_map,plane*vec2(20.0,7.0)).g;
 		ALBEDO = vec3(0.062,0.086,0.078)*(0.42+0.42*fleck+0.46*weave+0.16*fold+0.08*thread);
-		ROUGHNESS = 0.89;
+		float welt = abs(local.x+0.041+0.018*local.y);
+		float hem = abs(local.y-0.412);
+		float seam = 1.0-smoothstep(0.0018,0.006,min(welt,hem*0.42));
+		float stitch = (1.0-smoothstep(0.0003,0.0016,abs(welt-0.004)))*smoothstep(0.25,0.48,fract(local.y*43.0));
+		ALBEDO *= (1.0-0.46*seam);
+		ALBEDO += vec3(0.088,0.075,0.048)*stitch;
+		ROUGHNESS = 0.81+0.15*weave;
+		float fabric = weave*0.32+thread*0.08-0.25*seam;
+		NORMAL = normalize(NORMAL+clamp(vec3(-dFdx(fabric),dFdy(fabric),0.0),vec3(-0.12),vec3(0.12)));
 	}
 	float deposit = buildup*smoothstep(0.34,0.74,fleck+0.29*(texture(grain_map,plane*38.0).r-0.5));
 	deposit *= glove ? 0.88 : 0.43*smoothstep(0.0,0.43,abs(local.y));

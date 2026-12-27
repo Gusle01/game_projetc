@@ -87,6 +87,22 @@ func part(parent, pos, mesh, tint):
 		mat.uv1_scale = Vector3.ONE*3.4
 		mat.roughness_texture = PAINT.roughness_texture
 		mat.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GREEN
+	if tint in ["57718b","5e6464","444b50","96968b","484a46","454745","393b3a","86745b"]:
+		mat.albedo_texture = PAINT.albedo_texture
+		mat.albedo_color = Color(tint).lightened(0.39)
+		mat.normal_enabled = true
+		mat.normal_texture = PAINT.normal_texture
+		mat.normal_scale = 0.46
+		mat.uv1_scale = Vector3(0.65,0.38,1)
+		mat.metallic = 0.64
+		mat.roughness = 0.52
+		mat.emission_enabled = false
+	elif tint in ["282b29","3e403f","302925","493630"]:
+		mat.normal_enabled = true
+		mat.normal_texture = LEATHER.normal_texture
+		mat.normal_scale = 0.55
+		mat.roughness = 0.84
+		mat.emission_enabled = false
 	node.material_override = mat
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(node)
@@ -107,17 +123,47 @@ func tube(parent,pos,length,r1,r2,tint):
 	mesh.bottom_radius = r2
 	return part(parent,pos,mesh,tint)
 
+# One shared, tapered canvas mesh. Gathered fabric at the wrist and
+# diagonal folds on the inside of the elbow break up the sleeve silhouette.
+static var canvas_mesh: ArrayMesh
+static func canvas_shape():
+	if canvas_mesh: return canvas_mesh
+	var st = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var previous = []
+	for row in 41:
+		var u = row/40.0
+		var ring = []
+		for j in 20:
+			var a = j*TAU/20.0
+			var tuck = 0.5+0.5*cos(2.0*a+u*4.0)
+			var crease = cos(u*46+sin(a*2+u*8)*1.85+2.6*cos(a))
+			var radius = 0.074+0.029*u+0.012*sin(u*PI)
+			radius += smoothstep(0,0.12,u)*(0.008*crease*(0.35+tuck)+0.003*sin(5*a+8*u))
+			radius -= 0.008*exp(-pow((u-0.09)/0.034,2))
+			ring.append(Vector3(sin(a)*radius,0.5-u,cos(a)*radius*0.96))
+		if row>0:
+			for j in 20:
+				var k = (j+1)%20
+				for point in [previous[j],previous[k],ring[k],previous[j],ring[k],ring[j]]:
+					st.add_vertex(point)
+		previous = ring
+	st.generate_normals()
+	st.index()
+	canvas_mesh = st.commit()
+	return canvas_mesh
+
 func _ready():
 	# Keep the entire first-person rig within the body collision radius.
 	scale = Vector3.ONE if display_only else Vector3.ONE*0.23
 	add_child(grip)
 	add_child(sleeve)
 	if display_only: return
-	var canvas = tube(sleeve,Vector3.ZERO,1,0.069,0.105,"34463e")
+	var canvas = part(sleeve,Vector3.ZERO,canvas_shape(),"34463e")
 	canvas.material_override = workwear(false)
 	left_sleeve = Node3D.new()
 	add_child(left_sleeve)
-	tube(left_sleeve,Vector3.ZERO,1,0.069,0.105,"34463e").material_override = canvas.material_override
+	part(left_sleeve,Vector3.ZERO,canvas_shape(),"34463e").material_override = canvas.material_override
 
 func workwear(is_glove):
 	var mat = ShaderMaterial.new()
@@ -228,6 +274,9 @@ func blade_material(steel):
 	mat.set_shader_parameter("arm",preload("res://workshop/spade_arm.res"))
 	mat.set_shader_parameter("relief",preload("res://workshop/spade_nor_gl.res"))
 	mat.set_shader_parameter("steel",steel)
+	var oak = preload("res://nature/weathered_brown_planks.res")
+	mat.set_shader_parameter("timber",oak.albedo_texture)
+	mat.set_shader_parameter("fibres",oak.normal_texture)
 	blades.append(mat)
 	return mat
 
@@ -262,10 +311,17 @@ func pickaxe():
 			pin.rotation.x = PI/2
 			pin.mesh.radial_segments = 6
 	var handle = tube(grip,Vector3.UP*0.16,0.83,0.032,0.027,"925733")
+	handle.mesh.radial_segments = 24
+	handle.scale.z = 1.11
 	handle.material_override = blade_material(false)
 	handle.material_override.set_shader_parameter("shaft",true)
-	for h in [-0.227,-0.19,0.126,0.42,0.56]:
-		collar(grip,h,0.017,0.036,"57718b")
+	# Oval ferrule below the eye, wood end grain and a driven steel wedge.
+	for h in [-0.227,-0.19,0.126,0.434]:
+		var ferrule = collar(grip,h,0.018,0.037,"5e6464")
+		ferrule.scale.z = 1.12
+		ferrule.mesh.radial_segments = 24
+	block(grip,Vector3(0,0.575,0),Vector3(0.008,0.005,0.059),"96968b")
+	tube(grip,Vector3.UP*0.548,0.023,0.035,0.038,"454745").scale.z = 1.15
 	tube(grip,Vector3.UP*0.36,0.1,0.039,0.034,"352c28").material_override = LEATHER
 	for i in 5: collar(grip,0.322+0.019*i,0.004,0.039,"493630")
 	if rank==0: return
@@ -351,7 +407,14 @@ func drill(solar):
 	bit = Node3D.new()
 	motor.add_child(bit)
 	var chuck = tube(bit,Vector3.UP*0.215,0.058,0.092,0.119,"5e6464")
-	chuck.mesh.radial_segments = 24
+	chuck.mesh.radial_segments = 32
+	for j in 3:
+		var a = j*TAU/3
+		var jaw = block(bit,Vector3(sin(a)*0.069,0.248,cos(a)*0.069),Vector3(0.039,0.04,0.029),"96968b")
+		jaw.rotation = Vector3(-0.22,a,0)
+	for h in [0.199,0.217]:
+		var band = collar(bit,h,0.006,0.118 if h<0.21 else 0.109,"444b50")
+		band.mesh.radial_segments = 32
 	tube(bit,Vector3.UP*0.38,0.31,0.005,0.066,"444b50")
 	part(bit,Vector3.ZERO,auger(),EDGE[edge_part] if edge_part else ("b78d49" if solar else "bed0d8"))
 	for side in [-1,1]:
@@ -486,7 +549,9 @@ func animate(dt, swing, speed):
 	if display_only: return
 	# swing counts down from 1 to 0 within one strike, even with speed upgrades.
 	var t = 1.0-swing
-	var load_back = sin(PI*smoothstep(0.0,0.65,windup)) if not reduced else 0.0
+	# Lead with the elbows, then transfer the weight into the tool.
+	var gather = 0.72 if kind==1 else 0.62
+	var load_back = sin(PI*smoothstep(0.0,gather,windup)) if not reduced else 0.0
 	# The input windup reaches the face before the terrain breaks.
 	var reach = [0.115,0.105,0.14,0.12][kind]
 	# Compress the grip on contact, then release without rotating the camera
@@ -498,6 +563,10 @@ func animate(dt, swing, speed):
 		if t>reach and t<0.40:
 			t = reach+(0.40-reach)*maxf(0.0,t-hold)/(0.40-hold)
 	var drive = smoothstep(0.18,1.0,windup) if windup>0 else 1.0
+	if kind==1 and windup>0:
+		# A loaded pick accelerates towards the rock, then stops at contact.
+		var u = smoothstep(0.12,1.0,windup)
+		drive = u*(0.63+0.37*u)
 	var hit = drive*(1.0-smoothstep(0.22,0.63 if kind<2 else 0.76,t))
 	if windup>0: hit = drive
 	if kind==0:
@@ -515,7 +584,8 @@ func animate(dt, swing, speed):
 	# The rear elbow opens on the lift. The guide elbow folds toward the ribs.
 	brace = (load_back+0.53*hit-0.35*lift) if kind<2 and not reduced else 0.0
 	var gait = 0.0 if reduced else stride_weight*(1.0-hit)*(1.0-windup)
-	var sway = (0.0 if reduced else 0.004*sin(age*2))+gait*0.009*sin(stride_phase*2)
+	var breath = 0.0 if reduced else (1.0-hit)*(1.0-windup)*(1.0-feed)
+	var sway = breath*0.005*sin(age*1.72)+gait*0.009*sin(stride_phase*2)
 	grip.position = Vector3(0.385,-0.439+sway,-0.69)
 	if kind<2:
 		var steel = kind==1
@@ -528,7 +598,7 @@ func animate(dt, swing, speed):
 			# Drive from the rear grip, then pull free below the outward arc.
 			var arc = sin(hit*PI)
 			var forward = windup>0
-			var path = Vector3(0.079,0.118,0.012) if forward else Vector3(-0.018,-0.025,0.045)
+			var path = Vector3(0.067,0.135,0.026) if forward else Vector3(-0.025,-0.045,0.063)
 			grip.position += path*arc*strength
 			grip.position += Vector3(0.022,-0.022,0.066)*rebound
 			grip.position += Vector3(0.012,-0.036,0.060)*lift
@@ -541,7 +611,7 @@ func animate(dt, swing, speed):
 				grip.rotation.z += 0.095*bite-0.13*rebound
 				grip.position.x += 0.039*rebound
 			grip.position += Vector3(0.067,0.136,0.096)*load_back
-			grip.rotation += Vector3(0.21,-0.10,0.12)*load_back
+			grip.rotation += Vector3(0.19,-0.08,0.09)*load_back
 			grip.position.x -= 0.046*lift
 		else:
 			scoop_soil(t,hit,load_back,strength)
@@ -554,7 +624,8 @@ func animate(dt, swing, speed):
 	var draw = smoothstep(0.0,0.54,draw_time)
 	grip.position += Vector3(0.08,-0.38,0.15)*draw
 	grip.rotation += Vector3(0.45,-0.12,0.28)*draw
-	grip.position.x += 0.015*gait*sin(stride_phase)
+	grip.position.x += 0.015*gait*sin(stride_phase)+0.004*breath*sin(age*1.72-0.83)
+	grip.rotation.x += 0.016*gait*sin(stride_phase*2-0.58)
 	grip.rotation.z += 0.028*gait*cos(stride_phase)
 	if not reduced and windup==0 and kind==1:
 		var recovery = sin(PI*smoothstep(0.58,1.0,t))
@@ -564,14 +635,20 @@ func animate(dt, swing, speed):
 	# on impact, stays behind the shovel blade, or braces the side handle.
 	var slide = hit if not reduced else 0.0
 	if kind==1:
-		var lead = smoothstep(0.14,0.99,slide) if windup>0 else smoothstep(0.0,0.86,slide)
+		var lead = smoothstep(0.04,0.91,slide) if windup>0 else smoothstep(0.13,0.91,slide)
 		support.position = Vector3.UP*(0.262+0.044*load_back-0.086*lead)
 	elif kind==0:
 		support.position = Vector3.UP*(0.195-0.014*slide+0.016*lift+0.006*load_back)
 	else:
 		support.position = SIDE_HANDLE
 	var roll = -0.94 if kind>=2 else -1.31-0.32*slide
-	if kind==0 and not reduced: roll += 0.23*lift
+	if kind==0 and not reduced:
+		# The palm turns under the shaft once the blade is bearing weight.
+		roll += 0.23*lift-0.17*sin(PI*smoothstep(0.0,0.48,t))*resistance
+	elif kind==1 and not reduced:
+		roll += 0.13*load_back-0.09*rebound
+	elif kind>=2 and not reduced:
+		roll += 0.08*spin*feed
 	support.basis = Basis(Vector3.UP,roll)*Basis.FLIP_X
 	solve_arm(grip.transform,cuff,glove_material,sleeve,1)
 	solve_arm(grip.transform*support.transform,left_cuff,left_glove,left_sleeve,-1)
@@ -584,7 +661,9 @@ func scoop_soil(t,hit,load_back,strength):
 	var carry = smoothstep(0.26,0.54+drag,t)*(1.0-smoothstep(0.71,1.0,t))
 	var roll = smoothstep(0.39,0.705,t)*(1.0-smoothstep(0.705,1.0,t))
 	var weight = 0.0 if reduced else resistance
-	var rest = grip.position + Vector3(0.012,-0.083,0.076)*load_back
+	var rest = grip.position + Vector3(0.015,-0.087,0.095)*load_back
+	# Reach forward on insertion and draw a low arc toward the hip on return.
+	rest += Vector3(-0.042,-0.048,0.038)*sin(PI*carry)*strength
 	var angle = Vector3(-1.30+0.32*lever,0.41+0.08*lever,0.09-0.055*lever)
 	var blade = Basis.from_euler(angle)
 	var fulcrum = Vector3(0,0,-1.43)
@@ -630,9 +709,13 @@ func bore(dt,swing,hit,strength):
 		# Short axial hammer strokes against the stone.
 		var hammer = sin(phase*TAU*3)*kick
 		grip.position += Vector3(-0.041,0.23,-0.123)*push
-		grip.position.z += 0.067*kick+0.026*hammer
+		# Percussion travels down the drill axis instead of sideways across the face.
+		grip.position += Basis.from_euler(Vector3(-0.042,0.717,-0.07)).z*(0.046*kick+0.014*hammer)
 		grip.rotation += Vector3(0.128*push+0.028*kick,0.087*push,-0.07*push+0.043*hammer)
-	if not reduced: bit.rotate_y(dt*spin*(58 if solar else 32))
+	if not reduced:
+		var torque = spin*(1.0-feed)*0.075
+		grip.rotation.z += torque if solar else -torque
+		bit.rotate_y(dt*spin*(58 if solar else 32))
 
 func solve_arm(hand,strap,material,arm,side):
 	# Solve in tool space, including the reflected left palm, so the fingers

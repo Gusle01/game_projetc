@@ -14,7 +14,7 @@ var mineral_sums = {}
 var holes := {}
 var fractures := {}
 const LIMIT = 500
-const HEIGHT = 8
+const HEIGHT = 4
 var sections = {}
 var revision = 0
 # Edges are keyed by twice their midpoint, so each transition has one integer key.
@@ -23,6 +23,7 @@ var sums = {}
 var gradients = {}
 var attributes = {}
 var points = {}
+var changed = {}
 var protected_cells = {}
 var mat = ShaderMaterial.new()
 const TRIS = [0,1,2,0,2,3]
@@ -79,8 +80,10 @@ func excavate(hit: Vector3, radius: float, fallen=null, power=Rules.EXTREME,focu
 	for p in removed:
 		fractures.erase(p)
 		update_edges(p)
-		for y in range(p.y-2,p.y+3):
+		# A changed cell corner can be shared only by samples one layer away.
+		for y in range(p.y-1,p.y+2):
 			dirty[section(y)] = true
+	flush_points()
 	for index in dirty: rebuild_section(index)
 	if not removed.is_empty():
 		revision += 1
@@ -109,6 +112,7 @@ func rebuild():
 	for p in holes: update_edges(p)
 	var dirty = sections.duplicate()
 	dirty.merge(boundaries)
+	flush_points()
 	for index in dirty: rebuild_section(index)
 
 	surface_changed.emit()
@@ -163,16 +167,26 @@ func update_points(key: Vector3i,quad,delta: int):
 		else:
 			gradients[cell] = gradients.get(cell,Vector3.ZERO)+direction
 			sums[cell] = sum
-			var point = Vector3(sum.x,sum.y,sum.z)/sum.w
-			# Offset shared corners, never individual triangles. Keep walkable
-			# floors, entrances and unstable sand/gravel beds undisturbed.
-			if point.y < -6.0 and bed(cell.y)==ROCK:
-				var normal = gradients[cell].normalized()
-				var face = 1.0-smoothstep(0.36,0.78,normal.y)
-				var ledge = sin(point.y*2.61+point.x*0.47-point.z*0.38)
-				var chip = float(hash(cell)&1023)/1023.0-0.5
-				point += normal*face*(0.074*ledge+0.165*chip)
-			points[cell] = point
+			changed[cell] = true
+
+# Accumulate all edits before displacing a shared corner. A single cut may
+# remove and recreate all of its edges, but only the final normal matters.
+func flush_points():
+	for cell in changed:
+		if not sums.has(cell): continue
+		var sum: Vector4 = sums[cell]
+		var point = Vector3(sum.x,sum.y,sum.z)/sum.w
+		# Offset shared corners, never individual triangles. Keep walkable
+		# floors, entrances and unstable sand/gravel beds undisturbed.
+		if point.y < -6.0 and bed(cell.y)==ROCK:
+			var normal = gradients[cell].normalized()
+			var face = 1.0-smoothstep(0.36,0.78,normal.y)
+			var ledge = sin(point.y*2.61+point.x*0.47-point.z*0.38)
+			var chip = float(hash(cell)&1023)/1023.0-0.5
+			point += normal*face*(0.074*ledge+0.165*chip)
+		points[cell] = point
+
+	changed.clear()
 
 func rebuild_section(index):
 	var faces = boundaries.get(index,{}).values()
@@ -194,17 +208,20 @@ func rebuild_section(index):
 	var normals = PackedVector3Array()
 	var colors = PackedColorArray()
 	var seams = PackedInt32Array()
-	var count = faces.size()*6
-	vertices.resize(count)
-	normals.resize(count)
-	colors.resize(count)
-	if not mineral_sums.is_empty(): seams.resize(count)
-	var idx = 0
-	# Adjacent triangles and sections share the same material and shading.
-	# A dig invalidates only those corners touched by a changed edge.
+	var indices = PackedInt32Array()
+	var collision = PackedVector3Array()
+	var ids = {}
+	var has_ore = not mineral_sums.is_empty()
+	# Physics consumes triangle soup. Only send distinct vertices to the GPU.
+	# Saddles need a separate normal per face even when positions coincide.
+	var quad = PackedInt32Array([0,0,0,0])
 	for face in faces:
-		for corner in TRIS:
+		for corner in 4:
 			var key: Vector3i = face[corner]
+			var cached = ids.get(key,-1)
+			if cached>=0:
+				quad[corner] = cached
+				continue
 			var vertex = attributes.get(key)
 			if vertex==null:
 				var point: Vector3 = points[key]
@@ -219,14 +236,21 @@ func rebuild_section(index):
 					tint = (tint/tint.a).srgb_to_linear()*strength
 				vertex = [point,normal,strata(point.y,normal.y),tint.to_abgr32()]
 				if gradients[key]!=Vector3.ZERO: attributes[key] = vertex
-			vertices[idx] = vertex[0]
-			normals[idx] = vertex[1]
-			colors[idx] = vertex[2]
-			if not seams.is_empty(): seams[idx] = vertex[3]
-			idx += 1
+			var id = vertices.size()
+			if attributes.has(key): ids[key] = id
+			quad[corner] = id
+			vertices.append(vertex[0])
+			normals.append(vertex[1])
+			colors.append(vertex[2])
+			if has_ore: seams.append(vertex[3])
+		for corner in TRIS:
+			var id = quad[corner]
+			indices.append(id)
+			collision.append(vertices[id])
 	var arrays = []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_INDEX] = indices
 	arrays[Mesh.ARRAY_NORMAL] = normals
 	arrays[Mesh.ARRAY_COLOR] = colors
 	var mesh = ArrayMesh.new()
@@ -235,8 +259,8 @@ func rebuild_section(index):
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
 	surface.mesh = mesh
 	var shape = ConcavePolygonShape3D.new()
-	shape.set_faces(vertices)
 	shape.backface_collision = true
+	shape.set_faces(collision)
 	collider.shape = shape
 
 func strata(y: float,ny: float) -> Color:

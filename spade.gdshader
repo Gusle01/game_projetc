@@ -4,6 +4,8 @@ render_mode cull_disabled;
 uniform sampler2D color_map : source_color, filter_linear_mipmap_anisotropic;
 uniform sampler2D relief : hint_normal, filter_linear_mipmap_anisotropic;
 uniform sampler2D arm : filter_linear_mipmap_anisotropic;
+uniform sampler2D timber : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D fibres : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform bool steel;
 uniform vec3 insert_tint : source_color = vec3(0.0);
 uniform int head_tier = 0;
@@ -22,9 +24,15 @@ void fragment() {
 	float grain = dot(base,vec3(0.3,0.6,0.1));
 	float metal = smoothstep(0.13,0.23,local.y);
 	float edge = smoothstep(0.53,0.59,local.y+0.92*local.x*local.x+grain*0.045);
+	vec2 oak_uv = vec2(0.23+UV.x*0.085,0.12+UV.y*0.72);
 	if (shaft) {
 		edge = 0.0;
-		base = vec3(0.29,0.136,0.051)*(0.79+0.18*sin(UV.x*136.0+grain*3.4)+grain*0.38);
+		vec3 oak = texture(timber,oak_uv).rgb;
+		float polish = 1.0-smoothstep(0.05,0.17,abs(local.y-0.06));
+		base = vec3(0.35,0.157,0.054)*(0.32+4.2*dot(oak,vec3(0.33,0.54,0.13)));
+		base *= (1.0-0.24*polish);
+		packed_map = vec3(0.98,0.74-polish*0.31,0.0);
+		metal = 0.0;
 	} else if (steel) {
 		edge = smoothstep(0.224,0.287,abs(local.x));
 		metal = 1.0;
@@ -52,13 +60,21 @@ void fragment() {
 		base = mix(base,vec3(0.63,0.65,0.66),score);
 		packed_map.g = mix(packed_map.g,0.31,score);
 	}
-	vec3 worn = mix(base,vec3(0.34,0.37,0.39),edge*0.58);
+	// A rubbed cutting edge remains brighter than the oxidised cheeks.
+	float scratch = smoothstep(0.55,0.78,packed_map.g+0.23*grain);
+	float abrasion = edge*(0.36+0.45*scratch);
+	vec3 worn = mix(base,vec3(0.41,0.438,0.45),abrasion);
+	if (steel) {
+		float scale = smoothstep(0.34,0.73,packed_map.g)*(1.0-edge);
+		worn *= mix(vec3(1.0),vec3(0.61,0.54,0.50),scale*0.78);
+	}
+	dirt *= (1.0-0.65*abrasion);
 	ALBEDO = mix(worn,residue*0.52,dirt*0.86);
 	AO = packed_map.r;
 	METALLIC = (1.0-dirt)*max(edge*0.68,steel ? metal*0.72 : (shaft ? 0.0 : packed_map.b*0.59));
 	ROUGHNESS = clamp(packed_map.g*0.83+0.13+dirt*0.3-edge*0.08-(steel ? metal*0.11 : 0.0),0.46,0.96);
-	NORMAL_MAP = texture(relief,UV).rgb;
-	NORMAL_MAP_DEPTH = steel ? 0.55 : 0.92;
+	NORMAL_MAP = shaft ? texture(fibres,oak_uv).rgb : texture(relief,UV).rgb;
+	NORMAL_MAP_DEPTH = shaft ? 0.38 : (steel ? 0.64 : 0.92);
 	float sheen = pow(max(0.0,dot(reflect(-VIEW,NORMAL),normalize(vec3(0.35,0.81,0.47)))),5.0);
 	EMISSION = ALBEDO*(0.07+metal*0.05+sheen*0.08)*(1.0-0.6*dirt);
 }
