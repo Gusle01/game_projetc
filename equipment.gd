@@ -8,6 +8,11 @@ var head_tier = 0
 var blades = []
 var scoop: Node3D
 var grip = Node3D.new()
+var support: Node3D
+var left_sleeve: Node3D
+var left_cuff: Node3D
+var left_glove: ShaderMaterial
+const SIDE_HANDLE = Vector3(-0.225,0.047,-0.235)
 var sleeve = Node3D.new()
 var cuff: Node3D
 var glove_material: ShaderMaterial
@@ -101,6 +106,9 @@ func _ready():
 	if display_only: return
 	var canvas = tube(sleeve,Vector3.ZERO,1,0.069,0.105,"34463e")
 	canvas.material_override = workwear(false)
+	left_sleeve = Node3D.new()
+	add_child(left_sleeve)
+	tube(left_sleeve,Vector3.ZERO,1,0.069,0.105,"34463e").material_override = canvas.material_override
 
 func workwear(is_glove):
 	var mat = ShaderMaterial.new()
@@ -126,7 +134,7 @@ func contact(color):
 
 func apply_dust():
 	if display_only: return
-	for mat in blades+[glove_material,sleeve.get_child(0).material_override]:
+	for mat in blades+[glove_material,left_glove,sleeve.get_child(0).material_override]:
 		mat.set_shader_parameter("residue",dust_color)
 		mat.set_shader_parameter("buildup",dirt)
 
@@ -164,28 +172,38 @@ func equip(index,level=0,attachment=0,quality=0,head_level=0,fitting=0):
 	animate(0,0,0)
 
 func hands():
-	var glove = part(grip,Vector3.ZERO,GRIPS[int(kind>=2)],"70442e")
 	glove_material = workwear(true)
-	glove_material.set_shader_parameter("wrist",WRIST)
-	glove.material_override = glove_material
-	cuff = Node3D.new()
-	grip.add_child(cuff)
-	cuff.position = WRIST
-	cuff.rotation.x = PI/2
+	cuff = make_hand(grip,glove_material)
+	support = Node3D.new()
+	support.name = "SupportGrip"
+	grip.add_child(support)
+	left_glove = workwear(true)
+	left_cuff = make_hand(support,left_glove)
+
+func make_hand(parent,material):
+	var glove = part(parent,Vector3.ZERO,GRIPS[int(kind>=2)],"70442e")
+	material.set_shader_parameter("wrist",WRIST)
+	glove.material_override = material
+	var strap = Node3D.new()
+	parent.add_child(strap)
+	strap.position = WRIST
+	strap.rotation.x = PI/2
 	# A rounded leather gusset bridges the glove and rigid strap during wrist flexion.
 	var gusset = SphereMesh.new()
 	gusset.radius = 0.069
 	gusset.height = 0.138
 	gusset.radial_segments = 18
 	gusset.rings = 8
-	part(cuff,Vector3.DOWN*0.007,gusset,"573c28").material_override = LEATHER
-	tube(cuff,Vector3.UP*0.027,0.102,0.079,0.067,"573c28").material_override = LEATHER
+	part(strap,Vector3.DOWN*0.007,gusset,"573c28").material_override = LEATHER
+	tube(strap,Vector3.UP*0.027,0.102,0.079,0.067,"573c28").material_override = LEATHER
 	for y in [-0.017,0.066]:
 		var radius = 0.069 if y<0 else 0.079
-		tube(cuff,Vector3.UP*y,0.005,radius,radius,"c19759")
-	tube(cuff,Vector3.UP*0.03,0.038,0.079,0.078,"302925")
-	block(cuff,Vector3(-0.071,0.031,0),Vector3(0.018,0.047,0.064),"86745b")
-	block(cuff,Vector3(-0.081,0.031,0),Vector3(0.004,0.026,0.044),"392c23")
+		tube(strap,Vector3.UP*y,0.005,radius,radius,"c19759")
+	tube(strap,Vector3.UP*0.03,0.038,0.079,0.078,"302925")
+	block(strap,Vector3(-0.071,0.031,0),Vector3(0.018,0.047,0.064),"86745b")
+	block(strap,Vector3(-0.081,0.031,0),Vector3(0.004,0.026,0.044),"392c23")
+
+	return strap
 
 func blade_material(steel):
 	var mat = ShaderMaterial.new()
@@ -259,6 +277,13 @@ func drill(solar):
 	for j in 4:
 		collar(grip,-0.081-j*0.012,0.006,0.043,"3e403f")
 	collar(grip,-0.132,0.021,0.049,"69645b")
+	# A second handle is bolted to the forward housing, clear of the rotating chuck.
+	var brace = block(grip,Vector3(SIDE_HANDLE.x*0.5,0.18,SIDE_HANDLE.z),Vector3(0.266,0.055,0.064),"57718b")
+	brace.name = "SideBracket"
+	tube(grip,SIDE_HANDLE,0.254,0.038,0.041,"282b29")
+	for side in [-1,1]:
+		var ring = collar(grip,0,0.019,0.048,"748da4")
+		ring.position = SIDE_HANDLE+Vector3.UP*side*0.123
 	var motor = Node3D.new()
 	grip.add_child(motor)
 	motor.position = Vector3(0,0.18,-0.08)
@@ -425,12 +450,12 @@ const UPPER_ARM = 0.79
 const POINT = Vector3(0.325,0.347,0)
 const PICK_CONTACT = Vector3(-0.96,1.34,0.11)
 
-func elbow_for(wrist):
-	var shoulder = Vector3(0.69,-0.48,0.31)
+func elbow_for(wrist,side=1):
+	var shoulder = Vector3(0.69,-0.48,0.31) if side==1 else Vector3(-0.59,-0.48,0.18)
 	var axis = (shoulder-wrist).normalized()
 	var distance = minf(shoulder.distance_to(wrist),UPPER_ARM+FOREARM-0.001)
 	var along = (FOREARM*FOREARM-UPPER_ARM*UPPER_ARM+distance*distance)/(2*distance)
-	var pole = Vector3(0.68,-1,0).slide(axis).normalized()
+	var pole = Vector3(0.68*side,-1,0).slide(axis).normalized()
 	return wrist+axis*along+pole*sqrt(maxf(0,FOREARM*FOREARM-along*along))
 
 func animate(dt, swing, speed):
@@ -468,9 +493,10 @@ func animate(dt, swing, speed):
 	stride_weight = lerpf(stride_weight,clampf(speed/4.0,0.0,1.0),1.0-exp(-dt*12.0))
 	var gait = 0.0 if reduced else stride_weight*(1.0-hit)*(1.0-windup)
 	var sway = (0.0 if reduced else 0.004*sin(age*2))+gait*0.009*sin(stride_phase*2)
-	grip.position = Vector3(0.48,-0.324+sway,-0.65)
+	grip.position = Vector3(0.385,-0.439+sway,-0.69)
 	if kind<2:
 		var steel = kind==1
+		grip.position += Vector3(0.085, -0.025, 0) if steel else Vector3(0.045,-0.055,0)*(1.0-hit)
 		if steel:
 			# The point, not the centre of the head, lands on the reticle.
 			var contact = Basis.from_euler(PICK_CONTACT)
@@ -479,7 +505,7 @@ func animate(dt, swing, speed):
 			grip.position += Vector3(0.054,0.06,-0.02)*sin(hit*PI)
 			grip.position += Vector3(0.022,-0.022,0.066)*rebound
 			grip.position += Vector3(0.012,-0.036,0.060)*lift
-			grip.basis = Basis.from_euler(Vector3(-0.43,0.60,0.27)).slerp(contact,hit)
+			grip.basis = Basis.from_euler(Vector3(-0.52,0.79,0.49)).slerp(contact,hit)
 			grip.rotation.x += 0.12*rebound+0.08*lift
 			if embedded and not reduced and windup==0:
 				var bite = smoothstep(0.0,0.09,t)*(1.0-smoothstep(0.17,0.31,t))
@@ -487,10 +513,10 @@ func animate(dt, swing, speed):
 				grip.rotation.z += 0.095*bite-0.13*rebound
 				grip.position.x += 0.039*rebound
 		else:
-			grip.position += Vector3(-0.263,0.275,-0.22)*hit
+			grip.position += Vector3(-0.154,0.288,-0.24)*hit
 			grip.position += Vector3(0.026,-0.026,0.074)*rebound
 			grip.position += Vector3(0.018,0.055,0.071)*lift
-			grip.rotation = Vector3(-0.68-0.93*hit+0.18*lift+0.12*rebound,0.06+0.12*hit,0.27-0.25*hit)
+			grip.rotation = Vector3(-0.66-0.63*hit+0.18*lift+0.12*rebound,0.39+0.04*hit,0.42-0.27*hit)
 			var tip = smoothstep(0.53,0.76,t)
 			var toss = tip*(1.0-smoothstep(0.76,1.0,t))
 			grip.rotation.z -= 0.18*lift+0.54*toss*strength
@@ -503,9 +529,9 @@ func animate(dt, swing, speed):
 	else:
 		var solar = kind==3
 		var pulse = 0.0 if reduced else sin(t*TAU*(2 if solar else 3))*hit*resistance
-		grip.position += Vector3(0.05,-0.012,-0.066)+Vector3(-0.166,0.148,-0.15)*hit
+		grip.position += Vector3(0.04,0.055,-0.066)+Vector3(-0.166,0.205,-0.15)*hit
 		grip.position.z += 0.033*lift+0.023*pulse+0.074*rebound
-		grip.rotation = Vector3(-0.17+0.045*lift+0.065*rebound,0.68-0.11*hit,0.075*hit if solar else 0.035*pulse)
+		grip.rotation = Vector3(-0.17+0.045*lift+0.065*rebound,0.63-0.18*hit,0.075*hit if solar else 0.035*pulse)
 		if swing>0 and not reduced: bit.rotate_y(dt*(16+hit*(46 if solar else 27)))
 	if kind<2:
 		grip.position += Vector3(0.042,0.082,0.11)*load_back
@@ -526,13 +552,29 @@ func animate(dt, swing, speed):
 		var recovery = sin(PI*smoothstep(0.58,1.0,t))
 		grip.rotation.y += recovery*(0.13 if kind==0 else -0.10)
 		grip.position.y -= recovery*0.029*resistance
-	# Bend the leather and strap about the same wrist, leaving the fingers on the grip.
-	var elbow = elbow_for(grip.transform*WRIST)
-	var forearm = grip.transform.affine_inverse()*elbow-WRIST
+	# The rear hand drives the tool. The forward hand slides down the pick
+	# on impact, stays behind the shovel blade, or braces the side handle.
+	var slide = hit if not reduced else 0.0
+	if kind==1:
+		support.position = Vector3.UP*(0.262+0.044*load_back-0.086*slide)
+	elif kind==0:
+		support.position = Vector3.UP*(0.202-0.021*slide+0.009*lift)
+	else:
+		support.position = SIDE_HANDLE
+	var roll = -0.94 if kind>=2 else -1.31-0.32*slide
+	support.basis = Basis(Vector3.UP,roll)*Basis.FLIP_X
+	solve_arm(grip.transform,cuff,glove_material,sleeve,1)
+	solve_arm(grip.transform*support.transform,left_cuff,left_glove,left_sleeve,-1)
+
+func solve_arm(hand,strap,material,arm,side):
+	# Solve in tool space, including the reflected left palm, so the fingers
+	# never drift away from the handle as the wrist and elbow turn.
+	var elbow = elbow_for(hand*WRIST,side)
+	var forearm = hand.affine_inverse()*elbow-WRIST
 	var bend = Basis(Quaternion(Vector3.BACK,forearm.normalized()))
-	cuff.basis = bend * Basis(Vector3.RIGHT,PI/2)
-	glove_material.set_shader_parameter("bend",bend)
-	var wrist = grip.transform * (cuff.transform * (Vector3.UP*0.067))
-	sleeve.position = (wrist+elbow)*0.5
-	sleeve.basis = Basis(Quaternion(Vector3.UP,(wrist-elbow).normalized()))
-	sleeve.scale.y = wrist.distance_to(elbow)
+	strap.basis = bend * Basis(Vector3.RIGHT,PI/2)
+	material.set_shader_parameter("bend",bend)
+	var wrist = hand * (strap.transform * (Vector3.UP*0.067))
+	arm.position = (wrist+elbow)*0.5
+	arm.basis = Basis(Quaternion(Vector3.UP,(wrist-elbow).normalized()))
+	arm.scale.y = wrist.distance_to(elbow)
