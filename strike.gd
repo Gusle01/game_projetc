@@ -51,6 +51,7 @@ func chip(g,cell,level,hit,face):
 	return true
 
 func cancel(g):
+	g.tool.drilling = false
 	progress = 0.0
 	prompt = ""
 	duration = 0.0
@@ -62,6 +63,7 @@ func cancel(g):
 	g.camera.v_offset = 0.0
 
 func advance(g,dt,pressed):
+	g.tool.drilling = pressed and g.equipped>=2 and (duration>0 or (g.tool.drilling and g.cooldown>0))
 	if duration<=0:
 		prompt = ""
 		if g.cooldown>0: return
@@ -75,6 +77,7 @@ func advance(g,dt,pressed):
 		prompt = g.Rules.hint(g,cell)
 		if not pressed or (g.terrain.solid(cell) and g.Rules.required(g.terrain,cell)>g.Rules.equipped(g)): return
 		prompt = ""
+		g.tool.drilling = g.equipped>=2
 		point = target.position
 		normal = target.normal
 		elapsed = 0.0

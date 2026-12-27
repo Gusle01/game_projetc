@@ -17,6 +17,10 @@ var sleeve = Node3D.new()
 var cuff: Node3D
 var glove_material: ShaderMaterial
 var bit: Node3D
+var fins: Node3D
+var drilling = false
+var feed = 0.0
+var spin = 0.0
 var age = 0.0
 var draw_time = 0.0
 var stride_phase = 0.0
@@ -139,6 +143,10 @@ func apply_dust():
 		mat.set_shader_parameter("buildup",dirt)
 
 func equip(index,level=0,attachment=0,quality=0,head_level=0,fitting=0):
+	drilling = false
+	feed = 0.0
+	spin = 0.0
+	fins = null
 	embedded = false
 	edge_part = fitting
 	head_tier = head_level if index==1 else 0
@@ -322,9 +330,11 @@ func drill(solar):
 	collar(motor,-0.257,0.012,0.031,"454745")
 	collar(motor,-0.264,0.006,0.018,accent)
 	if solar:
+		fins = Node3D.new()
+		motor.add_child(fins)
 		for i in 8:
 			var angle = TAU*i/8
-			var fin = block(motor,Vector3(sin(angle)*0.138,0.018,cos(angle)*0.138),Vector3(0.022,0.19,0.057),accent)
+			var fin = block(fins,Vector3(sin(angle)*0.138,0.018,cos(angle)*0.138),Vector3(0.022,0.19,0.057),accent)
 			fin.rotation.y = angle
 			fin.material_override.emission = Color("ff9524")*0.22
 	else:
@@ -512,35 +522,15 @@ func animate(dt, swing, speed):
 				grip.position.z -= 0.043*bite
 				grip.rotation.z += 0.095*bite-0.13*rebound
 				grip.position.x += 0.039*rebound
+			grip.position += Vector3(0.067,0.136,0.096)*load_back
+			grip.rotation += Vector3(0.27,-0.12,0.15)*load_back
+			grip.position.x -= 0.046*lift
 		else:
-			grip.position += Vector3(-0.154,0.288,-0.24)*hit
-			grip.position += Vector3(0.026,-0.026,0.074)*rebound
-			grip.position += Vector3(0.018,0.055,0.071)*lift
-			grip.rotation = Vector3(-0.66-0.63*hit+0.18*lift+0.12*rebound,0.39+0.04*hit,0.42-0.27*hit)
-			var tip = smoothstep(0.53,0.76,t)
-			var toss = tip*(1.0-smoothstep(0.76,1.0,t))
-			grip.rotation.z -= 0.18*lift+0.54*toss*strength
-			grip.rotation.x += 0.23*lift
-			scoop.visible = not reduced and t>0.16 and t<0.79 and windup==0
-			if scoop.visible:
-				scoop.position = Vector3(-0.17*tip,-0.14*tip*tip,0.07*tip)
-				scoop.scale = Vector3.ONE*maxf(0.01,1.0-tip)
-		grip.position.x -= 0.046*lift if steel else 0.0
+			scoop_soil(t,hit,load_back,rebound,strength)
+		grip.position.z += compression*0.042
+		grip.rotation.x += compression*0.082
 	else:
-		var solar = kind==3
-		var pulse = 0.0 if reduced else sin(t*TAU*(2 if solar else 3))*hit*resistance
-		grip.position += Vector3(0.04,0.055,-0.066)+Vector3(-0.166,0.205,-0.15)*hit
-		grip.position.z += 0.033*lift+0.023*pulse+0.074*rebound
-		grip.rotation = Vector3(-0.17+0.045*lift+0.065*rebound,0.63-0.18*hit,0.075*hit if solar else 0.035*pulse)
-		if swing>0 and not reduced: bit.rotate_y(dt*(16+hit*(46 if solar else 27)))
-	if kind<2:
-		grip.position += Vector3(0.042,0.082,0.11)*load_back
-		grip.rotation += Vector3(0.22,-0.06,0.09)*load_back
-	else:
-		grip.position.z += 0.035*load_back
-		if windup>0 and not reduced: bit.rotate_y(dt*24)
-	grip.position.z += compression*(0.042 if kind<2 else 0.028)
-	grip.rotation.x += compression*(0.082 if kind<2 else 0.032)
+		bore(dt,swing,hit,strength)
 	# Starting an action immediately takes priority over drawing the tool.
 	draw_time = 0.0 if reduced or windup>0 or swing>0 else maxf(0,draw_time-dt)
 	var draw = smoothstep(0.0,0.54,draw_time)
@@ -565,6 +555,50 @@ func animate(dt, swing, speed):
 	support.basis = Basis(Vector3.UP,roll)*Basis.FLIP_X
 	solve_arm(grip.transform,cuff,glove_material,sleeve,1)
 	solve_arm(grip.transform*support.transform,left_cuff,left_glove,left_sleeve,-1)
+
+func scoop_soil(t,hit,load_back,rebound,strength):
+	# Pull low before cutting, then lever the loaded blade up and roll it out.
+	var carry = smoothstep(0.23,0.56,t)*(1.0-smoothstep(0.74,1.0,t))*strength
+	var dump = sin(PI*smoothstep(0.51,0.95,t))*strength
+	grip.position += Vector3(0.015,-0.065,0.085)*load_back
+	grip.position += Vector3(-0.154,0.288,-0.24)*hit
+	grip.position += Vector3(-0.103,0.157,-0.025)*carry
+	grip.position += Vector3(-0.074,-0.046,0.018)*dump
+	grip.position.z += 0.074*rebound
+	grip.rotation = Vector3(-0.66-0.63*hit-0.23*carry,0.39+0.04*hit+0.26*dump,0.42-0.27*hit)
+	grip.rotation.z += 0.14*load_back-0.93*dump
+	scoop.visible = not reduced and windup==0 and t>0.16 and t<0.87
+	if scoop.visible:
+		var tip = smoothstep(0.59,0.87,t)
+		scoop.position = Vector3(-0.24*tip,0.45*tip-0.22*tip*tip,0.09*tip)
+		scoop.scale = Vector3.ONE*maxf(0.01,1.0-tip)
+
+func bore(dt,swing,hit,strength):
+	# Keep pressure between cuts. The motor coasts down independently of the hands.
+	var solar = kind==3
+	var active = drilling or windup>0 or swing>0
+	if dt>0:
+		var target = 1.0 if drilling else hit/strength
+		feed = move_toward(feed,target,dt*(15.0 if target>feed else 6.0))
+		spin = move_toward(spin,1.0 if active and not reduced else 0.0,dt*(10.0 if active else 4.0))
+	var push = feed*strength if dt>0 else hit
+	var phase = 1.0-swing
+	var kick = 0.0 if reduced else sin(PI*smoothstep(0.0,0.81,phase))*resistance
+	grip.position += Vector3(0.04,0.055,-0.066)
+	grip.rotation = Vector3(-0.17,0.63,0)
+	if solar:
+		# Longer, smooth thrust with a torque roll and counter-rotating heat fins.
+		grip.position += Vector3(-0.031,0.217,-0.185)*push
+		grip.position.z += 0.051*kick
+		grip.rotation += Vector3(0.12,0.003,0.23)*push
+		if not reduced: fins.rotate_y(-dt*spin*3.6)
+	else:
+		# Short axial hammer strokes against the stone.
+		var hammer = sin(phase*TAU*3)*kick
+		grip.position += Vector3(-0.041,0.23,-0.123)*push
+		grip.position.z += 0.067*kick+0.026*hammer
+		grip.rotation += Vector3(0.128*push+0.028*kick,0.087*push,-0.07*push+0.043*hammer)
+	if not reduced: bit.rotate_y(dt*spin*(58 if solar else 32))
 
 func solve_arm(hand,strap,material,arm,side):
 	# Solve in tool space, including the reflected left palm, so the fingers
