@@ -17,7 +17,7 @@ func run():
 	for fps in [30,60,120]:
 		var dt = 1.0/fps
 		strike.advance(g,dt,true)
-		assert(strike.duration>0 and strike.duration<=0.25)
+		assert(is_equal_approx(strike.duration,g.dig_interval(0)*0.5))
 		var planted = false
 		var high = 0.0
 		while strike.elapsed+dt<strike.duration:

@@ -98,6 +98,7 @@ func refresh():
 	if index<4:
 		var lv = sample if inspecting else f.level(index)
 		view.present(index,lv,f.level(index) if f.owned(index) else -1,g.workshop.selected[index] if lv>0 else 0,inspecting,g.tool.reduced,g.engraving.tiers[index],f.pick.tier,f.service.parts[index])
+		view.rig.set_wear(f.service.wear[index]/float(f.service.MAX_WEAR))
 		if not inspecting:
 			button(Vector2(22,201),Vector2(255,40),Loc.t("외형 비교   ·   +0 ~ +5"),inspect.bind(true),"25566a")
 	else: view.hide()
@@ -252,10 +253,15 @@ func _draw():
 	draw_string(font,Vector2(330,101),tag,HORIZONTAL_ALIGNMENT_CENTER,139,20,MINT)
 	var effect = Loc.t("모든 장비 강화 성공률 +10%p   ·   영구 적용")
 	if index<4:
-		effect = g.workshop.SKILLS[index] if lv==0 else Loc.t("채굴 간격 −4%p    ·    반경 +0.05m")
-		if done: effect = Loc.t("채굴 간격 −16%    ·    반경 +0.20m")
+		var base = g.DELAYS[index]
+		var seconds = base*g.workshop.rank_interval(index,lv)
+		if done:
+			effect = Loc.t("강화 기준 %.2f초   ·   반경 +0.20m")%seconds
+		else:
+			effect = Loc.t("강화 기준 %.2f → %.2f초")%[seconds,base*g.workshop.rank_interval(index,lv+1)]
+			effect += "   ·   "+(g.workshop.SKILLS[index] if lv==0 else Loc.t("반경 +0.05m"))
 	elif index<7: effect = g.progress.EFFECTS[index-4]
-	words(488,101,effect,PAPER,19)
+	words(488,101,effect,PAPER,16 if index<4 else 19)
 	if index<4:
 		var stats = Loc.t("기본 %.2f초   반경 %.2fm   체력 %d") % [g.DELAYS[index],g.RADII[index],g.COSTS[index]]
 		if index==1 and f.pick.tier>0:

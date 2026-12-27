@@ -13,6 +13,27 @@ var mineral_edges = {}
 var mineral_sums = {}
 var holes := {}
 var fractures := {}
+var recent_cuts = []
+
+# Keep a bounded set of scars visible while looking away. All damage is
+# still stored by cell, including cuts outside this small shader cache.
+func remember_cut(cell):
+	recent_cuts.erase(cell)
+	if fractures.has(cell): recent_cuts.push_front(cell)
+	if recent_cuts.size()>3: recent_cuts.pop_back()
+	var marks = PackedVector4Array()
+	var normals = PackedVector3Array()
+	marks.resize(3)
+	normals.resize(3)
+	for i in recent_cuts.size():
+		var cut = fractures[recent_cuts[i]]
+		var p = cut.point
+		marks[i] = Vector4(p.x,p.y,p.z,0.35+0.96*cut.get("fraction",0.4))
+		normals[i] = cut.normal
+	mat.set_shader_parameter("scars",marks)
+	mat.set_shader_parameter("scar_normals",normals)
+	mat.set_shader_parameter("scar_count",recent_cuts.size())
+
 const LIMIT = 500
 const HEIGHT = 4
 var sections = {}
@@ -51,11 +72,11 @@ static func bed(y:int) -> int:
 		10,11: return GRAVEL
 	return ROCK
 
-func excavate(hit: Vector3, radius: float, fallen=null, power=Rules.EXTREME,focused=false) -> Array[Vector3i]:
+func excavate(hit: Vector3, radius: float, fallen=null, power=Rules.EXTREME,focused=false,shape=null,target=null) -> Array[Vector3i]:
 	if boundaries.is_empty(): rebuild()
 	var center = Vector3i(hit.round())
 	var removed: Array[Vector3i] = []
-	var span = floori(radius+0.5)
+	var span = floori(radius*(1.22 if shape!=null else 1.0)+0.5)
 	for x in range(-span,span+1):
 		for y in range(-span,span+1):
 			for z in range(-span,span+1):
@@ -63,8 +84,10 @@ func excavate(hit: Vector3, radius: float, fallen=null, power=Rules.EXTREME,focu
 				if abs(p.x)>6 or abs(p.z)>6 or p.y < -LIMIT or protected_cells.has(p) or not solid(p):
 					continue
 				# Leave embedded ore and unfinished cuts for a direct strike.
-				if focused and p!=center and (fractures.has(p) or (p.y< -5 and ores.has(p))): continue
-				if Vector3(p).distance_to(hit) <= radius and (power>=Rules.EXTREME or Rules.required(self,p)<=power):
+				if focused and p!=(target if target!=null else center) and (fractures.has(p) or (p.y< -5 and ores.has(p))): continue
+				var offset = Vector3(p)-hit
+				if shape!=null: offset = shape*offset
+				if (p==target or offset.length_squared()<=radius*radius) and (power>=Rules.EXTREME or Rules.required(self,p)<=power):
 					holes[p] = true
 					removed.append(p)
 	# Expand upward before remeshing. All released ores retain their original IDs.
@@ -79,6 +102,7 @@ func excavate(hit: Vector3, radius: float, fallen=null, power=Rules.EXTREME,focu
 	var dirty = {}
 	for p in removed:
 		fractures.erase(p)
+		if p in recent_cuts: remember_cut(p)
 		update_edges(p)
 		# A changed cell corner can be shared only by samples one layer away.
 		for y in range(p.y-1,p.y+2):
@@ -98,6 +122,9 @@ func section(y):
 	return maxi(0,floori(-y / float(HEIGHT)))
 
 func rebuild():
+	recent_cuts.clear()
+	mat.set_shader_parameter("scar_count",0)
+	for cell in fractures.keys().slice(-3): remember_cut(cell)
 	revision += 1
 	boundaries.clear()
 	mineral_edges.clear()

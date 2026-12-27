@@ -1,6 +1,7 @@
 extends RefCounted
 
 # Only player input winds up. Scripted digs and blasting still resolve directly.
+var cycle = 0.0
 var elapsed = 0.0
 var duration = 0.0
 var point = Vector3.ZERO
@@ -54,7 +55,10 @@ func chip(g,cell,level,hit,face):
 	var cuts = g.terrain.fractures
 	var damage = cuts.get(cell,{}).get("damage",0)+strength(g)
 	if damage>=1+level: return false
-	cuts[cell] = {"damage":damage,"point":hit+face*0.35,"normal":face}
+	var first = cuts.get(cell)
+	cuts[cell] = {"damage":damage,"point":first.point if first else hit+face*0.35,
+		"normal":first.normal if first else face,"fraction":damage/float(1+level)}
+	g.terrain.remember_cut(cell)
 	show_cut(g,cell)
 	return true
 
@@ -90,10 +94,12 @@ func advance(g,dt,pressed):
 		point = target.position
 		normal = target.normal
 		elapsed = 0.0
-		var portion = [0.50,0.43,0.29,0.29][g.equipped]
-		duration = minf([0.245,0.155,0.05,0.034][g.equipped],g.dig_interval(-point.y)*portion)
-		if g.equipped==1: g.sound.sweep(g.equipped)
+		cycle = g.cut_interval(cell,g.Rules.required(g.terrain,cell))
+		duration = cycle*[0.50,0.43,0.30,0.28][g.equipped]
+		g.tool.cycle_scale = clampf(g.DELAYS[g.equipped]/cycle,0.65,2.0)
 	else:
+		if g.equipped==1 and elapsed<duration*0.56 and elapsed+dt>=duration*0.56:
+			g.sound.sweep(g.equipped)
 		elapsed += dt
 	var phase = minf(1.0,elapsed/duration)
 	g.tool.windup = phase
@@ -130,8 +136,11 @@ func advance(g,dt,pressed):
 	if not check or check.collider!=g.terrain or check.position.distance_to(point)>0.05: return
 	g.dig(point-normal*0.35,normal,false,true)
 	if g.cooldown>0:
-		g.cooldown = maxf(0.0,g.cooldown-elapsed)
-		g.stroke_time = clampf(g.stroke_time,0.025,g.cooldown)
+		# Spend the remaining part of this same cycle extracting and returning.
+		# The impact may have changed durability or stamina for the next stroke.
+		g.cooldown = maxf(0.025,cycle-elapsed)
+		g.stroke_time = g.cooldown
+		g.guide.strike_interval = g.cooldown
 
 func kick(tool,partial=false,ore=false):
 	if tool.reduced: return

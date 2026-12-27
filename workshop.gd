@@ -160,11 +160,16 @@ func scan():
 	game.sound.play("signal2")
 	game.message(Loc.t("루미   ·   희귀 광맥 발견!   %.1fm   /   C로 안내 종료") % sqrt(best))
 
+static func rank_interval(i,rank):
+	# The electric drill already has a 15% cooling bonus at +1.
+	if i==2 and rank>0: return 0.85-0.07*(rank-1)
+	return 1.0-0.08*rank
+
 func delay_factor():
 	var i = game.equipped
 	var pick = game.forge.pick
 	var interval = pick.INTERVAL[pick.tier] if i==1 else 1.0
-	return game.forge.service.factor(i)*interval*(0.94 if game.engraving.active(2) else 1.0)*(1.0-0.04*maxi(0,game.forge.ranks[i]-1))*(0.85 if i==2 and upgrades[i] else 1.0)*(0.88 if selected[i]==1 else 1.0)
+	return game.forge.service.factor(i)*interval*(0.94 if game.engraving.active(2) else 1.0)*rank_interval(i,game.forge.ranks[i])*(0.88 if selected[i]==1 else 1.0)
 
 func radius_bonus():
 	var i = game.equipped

@@ -2,6 +2,12 @@ extends RefCounted
 
 # Korean source text → English, Japanese
 const TEXT = {
+	"강화 기준 %.2f → %.2f초": ["Rank %.2f → %.2f s","強化時 %.2f → %.2f秒"],
+	"강화 기준 %.2f초   ·   반경 +0.20m": ["Rank %.2f s · Radius +0.20m","強化時 %.2f秒 · 半径 +0.20m"],
+	"반경 +0.05m": ["Radius +0.05m","半径 +0.05m"],
+	"젖은 흙 · 저항 증가": ["Wet ground · More resistance","湿った土 · 抵抗増加"],
+	"모래 · 빠른 굴착": ["Sand · Faster digging","砂 · 掘削が速い"],
+	"다져진 지층 · 저항 증가": ["Packed ground · More resistance","固い地層 · 抵抗増加"],
 	"광차 탑승 / 하차": ["Board / exit cart","トロッコ乗降"],
 	"광차 탑승": ["Board","乗車"],
 	"제동 후 하차하세요": ["Brake to a stop before exiting","停止してから降りてください"],

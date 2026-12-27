@@ -11,6 +11,7 @@ uniform float buried = 0.0;
 uniform vec3 insert_tint : source_color = vec3(0.0);
 uniform int head_tier = 0;
 uniform bool shaft = false;
+uniform float wear_level = 0.0;
 uniform float buildup = 0.0;
 uniform vec3 residue : source_color = vec3(0.32,0.19,0.12);
 varying vec3 local;
@@ -74,11 +75,18 @@ void fragment() {
 		worn *= mix(vec3(1.0),vec3(0.61,0.54,0.50),scale*0.78);
 	}
 	dirt *= (1.0-0.65*abrasion);
+	// Scored metal and a polished handle survive washing until repair.
+	float rubbed = shaft ? 1.0-smoothstep(0.04,0.21,abs(local.y-0.01)) : 0.25+edge*0.75;
+	float cuts = smoothstep(0.67,0.88,texture(arm,UV*vec2(11.0,2.0)).g);
+	float patina = wear_level*rubbed;
+	worn *= 1.0-patina*(shaft ? 0.48 : 0.30);
+	worn = mix(worn,shaft ? vec3(0.34,0.18,0.09) : vec3(0.59,0.58,0.53),patina*cuts);
 	float contact = buried*smoothstep(soil_line-0.055,soil_line,local.y);
 	ALBEDO = mix(worn,residue*0.52,dirt*0.86)*(1.0-0.68*contact);
 	AO = packed_map.r;
 	METALLIC = (1.0-dirt)*max(edge*0.68,steel ? metal*0.72 : (shaft ? 0.0 : packed_map.b*0.59));
 	ROUGHNESS = clamp(packed_map.g*0.83+0.13+dirt*0.3-edge*0.08-(steel ? metal*0.11 : 0.0),0.46,0.96);
+	ROUGHNESS = clamp(ROUGHNESS+patina*(shaft ? -0.17 : 0.16-0.25*cuts),0.25,0.99);
 	NORMAL_MAP = shaft ? texture(fibres,oak_uv).rgb : texture(relief,UV).rgb;
 	NORMAL_MAP_DEPTH = shaft ? 0.38 : (steel ? 0.64 : 0.92);
 	float sheen = pow(max(0.0,dot(reflect(-VIEW,NORMAL),normalize(vec3(0.35,0.81,0.47)))),5.0);

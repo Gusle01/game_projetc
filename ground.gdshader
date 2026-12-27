@@ -18,6 +18,9 @@ uniform vec3 aim;
 uniform float blast_radius = 0.0;
 uniform vec3 face_normal = vec3(0,1,0);
 uniform float fracture = 0.0;
+uniform int scar_count = 0;
+uniform vec4 scars[3];
+uniform vec3 scar_normals[3];
 uniform vec4 spade_cut = vec4(0.0);
 uniform vec3 spade_normal;
 uniform vec3 spade_axis;
@@ -208,22 +211,32 @@ void fragment() {
 		base *= 1.0-0.88*slit*pressure;
 		NORMAL = normalize(NORMAL+mat3(VIEW_MATRIX)*along*sign(y)*bank*pressure*0.8);
 	}
-	if (fracture > 0.0 && distance(world,aim)<1.3) {
-		vec3 offset = world-aim;
+	for (int j=-1; j<scar_count; j++) {
+		vec3 site = aim;
+		vec3 axis_n = face_normal;
+		float amount = fracture;
+		if (j>=0) {
+			site = scars[j].xyz;
+			if (fracture>0.0 && distance(aim,site)<0.01) continue;
+			axis_n = scar_normals[j];
+			amount = scars[j].w;
+		}
+		if (amount<=0.0 || distance(world,site)>amount*1.12) continue;
+		vec3 offset = world-site;
 		float d = length(offset);
-		vec3 ref = abs(face_normal.y)>0.9 ? vec3(1,0,0) : vec3(0,1,0);
-		vec3 tangent = normalize(cross(face_normal,ref));
-		vec2 uv = vec2(dot(offset,tangent),dot(offset,cross(tangent,face_normal)));
+		vec3 ref = abs(axis_n.y)>0.9 ? vec3(1,0,0) : vec3(0,1,0);
+		vec3 tangent = normalize(cross(axis_n,ref));
+		vec2 uv = vec2(dot(offset,tangent),dot(offset,cross(tangent,axis_n)));
 		float angle = atan(uv.y,uv.x+0.00001);
-		float seam = 3.0*angle+noise2(aim.xy+uv*14.0)*1.6+noise2(uv*41.0)*0.52;
+		float seam = 3.0*angle+noise2(site.xy+uv*14.0)*1.6+noise2(uv*41.0)*0.52;
 		float split_line = abs(sin(seam));
 		float fork = abs(sin(seam+max(d-0.13,0.0)*(3.3+2.7*noise2(uv*8.0))));
 		fork += 1.0-smoothstep(0.12,0.28,d);
 		float fissure = min(split_line,fork+0.036)*d;
-		float extent = fracture*(0.65+0.39*noise2(uv*4.0));
+		float extent = amount*(0.65+0.39*noise2(uv*4.0));
 		float lip = smoothstep(0.006,0.023,fissure)*(1.0-smoothstep(0.023,0.061,fissure));
 		NORMAL = normalize(NORMAL+mat3(VIEW_MATRIX)*offset*lip*max(0.0,extent-d)*1.8);
-		float mask = (1.0-smoothstep(extent*0.6,extent,d))*smoothstep(0.1,0.7,dot(n,face_normal));
+		float mask = (1.0-smoothstep(extent*0.6,extent,d))*smoothstep(0.1,0.7,dot(n,axis_n));
 		float core = 1.0-smoothstep(0.013,0.038,fissure);
 		float fresh = (1.0-smoothstep(0.034,0.055,fissure))*(1.0-core);
 		base = mix(base,base*0.06,mask*core);

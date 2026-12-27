@@ -31,6 +31,7 @@ var draw_time = 0.0
 var stride_phase = 0.0
 var stride_weight = 0.0
 var windup = 0.0
+var cycle_scale = 1.0
 var brace = 0.0
 var dirt = 0.0
 var dust_color = Color.WHITE
@@ -190,6 +191,10 @@ func contact(color):
 			lump.material_override.albedo_color = color.lightened(0.21)
 	apply_dust()
 
+func set_wear(fraction):
+	for material in blades:
+		material.set_shader_parameter("wear_level",clampf(fraction,0,1))
+
 func apply_dust():
 	if display_only: return
 	for mat in blades+[glove_material,left_glove,sleeve.get_child(0).material_override]:
@@ -198,6 +203,7 @@ func apply_dust():
 
 func equip(index,level=0,attachment=0,quality=0,head_level=0,fitting=0):
 	drilling = false
+	cycle_scale = 1.0
 	feed = 0.0
 	spin = 0.0
 	fins = null
@@ -716,7 +722,7 @@ func bore(dt,swing,hit,strength):
 	var active = drilling or windup>0 or swing>0
 	if dt>0:
 		var target = 1.0 if drilling else hit/strength
-		feed = move_toward(feed,target,dt*(15.0 if target>feed else 6.0))
+		feed = move_toward(feed,target,dt*cycle_scale*(8.0 if target>feed else 5.5))
 		spin = move_toward(spin,1.0 if active and not reduced else 0.0,dt*(10.0 if active else 4.0))
 	var push = feed*strength if dt>0 else hit
 	var phase = 1.0-swing
@@ -739,7 +745,7 @@ func bore(dt,swing,hit,strength):
 	if not reduced:
 		var torque = spin*(1.0-feed)*0.075
 		grip.rotation.z += torque if solar else -torque
-		bit.rotate_y(dt*spin*(58 if solar else 32))
+		bit.rotate_y(dt*spin*sqrt(cycle_scale)*(58 if solar else 32))
 
 func solve_arm(hand,strap,material,arm,side):
 	# Solve in tool space, including the reflected left palm, so the fingers

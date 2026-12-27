@@ -24,7 +24,10 @@ func run():
 	game.set_physics_process(false)
 	game.cooldown = 0
 	game.strike.advance(game,0.016,true)
-	for i in 18: game.strike.advance(game,0.016,false)
+	if game.strike.duration<0.4 or game.strike.duration>0.55:
+		quit(8)
+		return
+	for i in ceili(game.strike.duration/0.016)+1: game.strike.advance(game,0.016,false)
 	if game.terrain.solid(Vector3i(0,0,4)):
 		quit(3)
 		return

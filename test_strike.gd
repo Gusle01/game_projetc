@@ -38,6 +38,8 @@ func run():
 	assert(s.recoil==0)
 	g.tool.reduced = false
 	var gem = Vector3i(0,-2,4)
+	# The shallow scoop leaves the second layer in place.
+	if not g.deposits.visible_ores.has(gem): g.dig(Vector3(0,-1,4),Vector3.UP,false,true)
 	var start = g.deposits.visible_ores[gem].position
 	g.dig(Vector3(gem))
 	var body = g.deposits.loose[gem]
@@ -55,7 +57,7 @@ func run():
 	g.cooldown = 0
 	for i in 3: await physics_frame
 	s.advance(g,dt,true)
-	for i in 6: s.advance(g,dt,false)
+	for i in ceili(s.duration*0.63/dt): s.advance(g,dt,false)
 	assert(g.blasting.cracking and g.terrain.mat.get_shader_parameter("fracture")>0)
 	assert(g.terrain.mat.get_shader_parameter("aim")==s.point)
 	g.menu.show_page(-4)
@@ -77,7 +79,7 @@ func run():
 		Input.parse_input_event(key)
 		var contacts = []
 		# Include the initial planting phase before measuring three complete cycles.
-		for i in 96:
+		for i in 210:
 			await physics_frame
 			if g.swing==1.0: contacts.append(i)
 		key.pressed = false

@@ -7,6 +7,8 @@ const REACH = 3.6
 var cargo = Vector2i.ZERO
 var piles = {}
 var pending = []
+var carried = []
+var dump_left = 0.0
 var ready_to_settle = []
 # Index by depth so aiming and merging never scan the entire 500 m shaft.
 var levels = {}
@@ -19,6 +21,7 @@ var game
 func setup(owner_game):
 	game = owner_game
 	game.terrain.dug.connect(undercut)
+	game.tool.soil_released.connect(release_load)
 
 func units(v):
 	return v.x+v.y
@@ -28,6 +31,7 @@ func value():
 
 func state():
 	var entries = pending+ready_to_settle
+	for load in carried: entries.append([load[0],load[1]])
 	for pos in piles: entries.append([pos,piles[pos]])
 	return {"cargo":cargo,"entries":entries}
 
@@ -43,7 +47,22 @@ func restore(data):
 		if item is Array and item.size()==2 and item[0] is Vector3 and item[0].is_finite() and valid(item[1]) and units(item[1])>0:
 			pending.append(item)
 
-func collect_cut(cells,hit):
+func release_load(_origin=Vector3.ZERO,_velocity=Vector3.ZERO,_color=Color.WHITE):
+	# Query after the excavated section has re-entered the physics world.
+	var space = get_world_3d().direct_space_state
+	for load in carried:
+		var point = load[0]
+		var to = load[3]
+		var check = PhysicsRayQueryParameters3D.create(load[2],to,1|16)
+		var down = PhysicsRayQueryParameters3D.create(to,to+Vector3.DOWN*2.4,1)
+		if not space.intersect_ray(check):
+			var floor_hit = space.intersect_ray(down)
+			if floor_hit and floor_hit.collider==game.terrain and floor_hit.normal.y>0.58:
+				point = floor_hit.position
+		pending.append([point,load[1]])
+	carried.clear()
+
+func collect_cut(cells,hit,by_hand=false):
 	if cells.is_empty(): return
 	var amount = Vector2i.ZERO
 	var origin = cells[0]
@@ -51,8 +70,15 @@ func collect_cut(cells,hit):
 		if Vector3(cell).distance_squared_to(hit)<Vector3(origin).distance_squared_to(hit): origin = cell
 		if cell.y>=-5 or game.terrain.bed(cell.y)!=game.terrain.ROCK: amount.x += 1
 		else: amount.y += 1
-	# Start inside the new cavity, with a slight bias toward the shovel's dumping side.
+	# Keep a fallback inside the cut when the left side is blocked.
 	var offset = -game.player.basis.x*0.27 if game.equipped==0 else Vector3.ZERO
+	if by_hand:
+		# Prefer a pile to the left of the cut, but never throw through a wall.
+		var from = game.camera.global_position
+		var to = hit-game.player.basis.x*1.04+Vector3.UP*0.82
+		carried.append([Vector3(origin)+offset,amount,from,to])
+		dump_left = 0.0 if game.tool.reduced else game.stroke_time*0.45
+		return
 	pending.append([Vector3(origin)+offset,amount])
 
 func band(height):
@@ -91,8 +117,16 @@ func add_pile(pos,v):
 	var level = band(pos.y)
 	if not levels.has(level): levels[level] = {}
 	levels[level][pos] = true
+	var previous = models[pos].scale if models.has(pos) else Vector3(0.42,0.04,0.42)
 	piles[pos] = piles.get(pos,Vector2i.ZERO)+v
 	render_pile(pos)
+	if not game.tool.reduced and game.player.position.distance_squared_to(pos)<64:
+		var pile = models[pos]
+		var target_size = pile.scale
+		pile.scale = previous
+		var rise = pile.create_tween()
+		pile.set_meta("rise",rise)
+		rise.tween_property(pile,"scale",target_size,0.17).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
 func settle():
 	# Terrain collision is rebuilt during excavation. Resolve on the following
@@ -112,7 +146,11 @@ func settle():
 		add_pile(pos,item[1])
 	ready_to_settle.clear()
 
-func _physics_process(_dt):
+func _physics_process(dt):
+	# Switching tools or skipping an animation must not lose the soil.
+	if not carried.is_empty() and not game.menu.visible:
+		dump_left -= dt
+		if game.equipped!=0 or game.tool.reduced or dump_left<=0: release_load()
 	if not ready_to_settle.is_empty(): settle()
 	if not pending.is_empty():
 		ready_to_settle = pending
@@ -130,10 +168,15 @@ func render_pile(pos):
 		model.position = pos
 		model.visibility_range_end = 22
 		models[pos] = model
+	if model.has_meta("rise"):
+		model.get_meta("rise").kill()
+		model.remove_meta("rise")
 	var mix = roundi(4.0*v.y/units(v))
 	if not meshes.has(mix): meshes[mix] = mound(mix)
 	model.mesh = meshes[mix]
-	model.scale = Vector3.ONE*size_for(v)
+	var size = size_for(v)
+	# Let repeated dumps build a higher crown while keeping shafts clear.
+	model.scale = Vector3(size,size*(1.0+0.39*smoothstep(2,24,units(v))),size)
 	model.rotation.y = fmod(pos.x*7.7+pos.z*4.3,TAU)
 
 # Five shared low-poly meshes. A granular skirt joins the floor and angular
@@ -177,6 +220,10 @@ func mound(mix):
 	mat.vertex_color_use_as_albedo = true
 	mat.vertex_color_is_srgb = true
 	mat.roughness = 0.96
+	mat.albedo_texture = preload("res://nature/gravelly_sand.res") if mix<3 else preload("res://nature/rock_face.res")
+	mat.albedo_color = Color(1.28,1.36,1.45)
+	mat.uv1_triplanar = true
+	mat.uv1_scale = Vector3.ONE*1.65
 	mesh.surface_set_material(0,mat)
 	return mesh
 

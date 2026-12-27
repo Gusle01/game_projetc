@@ -34,6 +34,28 @@ static func required(t,cell):
 	if (depth>=251 and depth<=300) or depth>=370: return HARD
 	return STONE
 
+static func moisture(g,cell):
+	var depth = maxf(0,-cell.y)
+	var rain = g.village.weather.rain*maxf(0.0,1.0-depth/4.0)
+	# Groundwater makes deep pockets damp even on clear days.
+	var seep = smoothstep(3.0,10.0,depth)*(0.5+0.36*sin(cell.x*0.85+cell.z*0.62+depth*0.39))
+	return maxf(rain,seep)
+
+static func ground_drag(g,cell):
+	var t = g.terrain
+	var base = [1.0+0.18*smoothstep(1.0,4.0,-cell.y),0.79,1.12][t.bed(cell.y)]
+	return base*(1.0+0.26*moisture(g,cell))
+
+static func cut_frame(slot,normal,right):
+	# Transform offsets into blade width, travel and penetration coordinates.
+	var n = normal.normalized()
+	if n==Vector3.ZERO: n = Vector3.UP
+	var x = right.slide(n).normalized()
+	if x.length_squared()<0.5: x = n.cross(Vector3.UP if absf(n.y)<0.9 else Vector3.RIGHT).normalized()
+	var scale = [Vector3(0.69,1.11,0.70),Vector3(0.97,0.82,0.89),
+		Vector3(0.72,0.72,1.18),Vector3(0.82,0.82,1.22)][slot]
+	return Basis(x*scale.x,n.cross(x)*scale.y,n*scale.z).inverse()
+
 static func description(slot):
 	return [Loc.t("흙 · 모래 · 자갈"),Loc.t("암석   /   +2 현무암   /   +5 흑요석"),
 		Loc.t("현무암   /   +2 흑요석"),Loc.t("모든 암석과 광물")][slot]
@@ -56,6 +78,10 @@ static func hint(g,cell):
 	var level = required(t,cell)
 	var visible = g.deposits.visible_ores.has(cell)
 	if equipped(g)>=level:
+		if level==SOFT and g.equipped==0:
+			if moisture(g,cell)>0.5: return Loc.t("젖은 흙 · 저항 증가")
+			if t.bed(cell.y)==t.SAND: return Loc.t("모래 · 빠른 굴착")
+			if ground_drag(g,cell)>1.1: return Loc.t("다져진 지층 · 저항 증가")
 		if level==SOFT and g.equipped!=0:
 			return Loc.t("무른 지층 · [%s] 삽이 더 빨라요") % g.keys.key(KEY_1)
 		if visible and level>=HARD: return g.LOOT[t.ores[cell]]+"  ·  "+Loc.t("채굴 가능")

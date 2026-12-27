@@ -30,10 +30,11 @@ func run():
 	for j in ceili(g.strike.duration/0.016)+1: g.strike.advance(g,0.016,false)
 	var dug = total(h)
 	assert(dug.x>0 and dug.y==0)
-	for i in 4: await physics_frame
+	assert(h.piles.is_empty() and h.carried.size()==1)
+	for i in ceili(h.dump_left*60)+4: await physics_frame
 	assert(h.piles.size()==1)
 	var p = h.piles.keys()[0]
-	assert(p.y> -2 and p.y<0.5)
+	assert(p.y> -2 and p.y<=0.51 and p.x< -0.85)
 	g.camera.look_at(p+Vector3.UP*0.12)
 	press(g,KEY_O)
 	assert(h.cargo==dug and h.piles.is_empty() and g.bag.is_empty())

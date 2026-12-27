@@ -1,4 +1,5 @@
 shader_type spatial;
+uniform float wear_level = 0.0;
 uniform float buildup = 0.0;
 uniform vec3 residue : source_color = vec3(0.0);
 uniform sampler2D paint : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
@@ -16,6 +17,7 @@ void fragment() {
 	vec3 packed_map = texture(arm,uv).rgb;
 	float value = dot(chips,vec3(0.3,0.56,0.14));
 	float wear = smoothstep(0.1,0.22,packed_map.b + 1.7*abs(value-0.08)+0.58*(1.0-packed_map.r));
+	wear = mix(wear*0.57,1.0,wear_level*smoothstep(0.26,0.72,packed_map.g+0.2*wear));
 	float brightness = clamp(0.66+4.8*(value-0.08),0.18,1.05);
 	vec3 enamel = mix(tint*brightness,vec3(0.085)+chips*0.42,wear);
 	// A worn diagonal safety stripe wraps the gearbox.

@@ -27,6 +27,7 @@ func strike(g,level):
 	var i = g.equipped
 	var before = wear[i]
 	wear[i] = mini(MAX_WEAR,before+maxi(1,level)*(1 if parts[i]==1 else 2))
+	g.tool.set_wear(wear[i]/float(MAX_WEAR))
 	if before<160 and wear[i]>=160: g.message(Loc.t("내구도 20% 이하 · 지상 공방에서 수리하세요."))
 
 func factor(i):
@@ -41,6 +42,7 @@ func repair(g,i):
 	if not g.forge.owned(i) or not g.workshop.surface() or fee<=0 or g.cash<fee: return false
 	g.cash -= fee
 	wear[i] = 0
+	if i==g.equipped: g.tool.set_wear(0)
 	return g.refinery.commit(g,"steel")
 
 func can_fit(g,i,id):

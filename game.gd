@@ -60,7 +60,7 @@ static var TOOLS:
 	get: return Loc.group("game.TOOLS", _TOOLS)
 
 const RADII = [1.17,1.35,1.65,1.94]
-const DELAYS = [0.49,0.36,0.24,0.18]
+const DELAYS = [0.98,0.86,0.42,0.32]
 const COSTS = [5,3,5,4]
 var drill = false
 var steel = false
@@ -583,6 +583,7 @@ func equip(index):
 	swing = 0.0
 	tool.resistance = 1.0
 	tool.equip(index,forge.ranks[index],workshop.selected[index],engraving.tiers[index],forge.pick.tier,forge.service.parts[index])
+	tool.set_wear(forge.service.wear[index]/float(forge.service.MAX_WEAR))
 
 func buy_steel():
 	if not steel and pay(social.price(1,PRICES.steel)):
@@ -723,21 +724,29 @@ func pickup_hint():
 	pickup_in_reach = pickup_target!=null and deposits.reachable(pickup_target,player.position,reach)
 
 func dig_interval(depth):
-	return progress.delay(depth)*workshop.delay_factor()*(0.9 if lodge.expanded.has(1) else 1.0)
+	var interval = progress.delay(depth)*workshop.delay_factor()*(0.9 if lodge.expanded.has(1) else 1.0)
+	# Taper stacked bonuses while preserving a gain from each upgrade.
+	var knee = DELAYS[equipped]*0.55
+	return interval if interval>=knee else knee*0.6+interval*0.4
 
-func strike_feedback(hit,normal,required,ore,removed,burst,partial):
-	var bed = terrain.bed(roundi(hit.y))
+func cut_interval(cell,required):
+	var depth = -cell.y
+	var bed = terrain.bed(cell.y)
 	var resistance = [1.0,0.72,0.88][bed]
-	cooldown = dig_interval(-hit.y)*resistance*(2 if stamina<=0 else 1)
-	if risk.active==2 and not risk.gear.has(2): cooldown *= 1.6
-	if required==Rules.SOFT and equipped!=0:
-		# Powered tools clear incidental soil but clog when aimed into it.
-		var soft_delay = dig_interval(-hit.y)*DELAYS[0]/DELAYS[equipped]*1.55
-		cooldown = maxf(cooldown,soft_delay*resistance*(2 if stamina<=0 else 1))
+	if required==Rules.SOFT:
+		resistance = Rules.ground_drag(self,cell)
+		if equipped!=0: resistance *= DELAYS[0]/DELAYS[equipped]*1.55
+	if risk.active==2 and not risk.gear.has(2): resistance *= 1.6
+	return dig_interval(depth)*resistance*(2 if stamina<=0 else 1)
+
+
+func strike_feedback(hit,normal,required,ore,removed,burst,partial,cell):
+	var bed = terrain.bed(roundi(hit.y))
+	cooldown = cut_interval(cell,required)
 	engraving.spend_stamina()
 	forge.service.strike(self,required)
 	if not partial: engraving.after_dig(removed,ore,burst)
-	stroke_time = minf(cooldown,[0.36,0.28,0.22,0.17][equipped])
+	stroke_time = cooldown
 	swing = 1.0
 	guide.strike(ore,cooldown)
 	if not partial: master_strike(hit,normal)
@@ -745,8 +754,10 @@ func strike_feedback(hit,normal,required,ore,removed,burst,partial):
 	if required==Rules.SOFT: layer = 3 if bed==terrain.GRAVEL else 0
 	if required>=Rules.HARD: layer = 5 if required==Rules.HARD else 2
 	tool.resistance = mining.hardness(layer,ore>=0)+0.12*maxi(0,required-1)
+	if required==Rules.SOFT: tool.resistance *= Rules.ground_drag(self,cell)
 	sound.impact(equipped,hit.y,ore>=0,layer,guide.hit_tier,partial)
 	var debris = terrain.strata(hit.y,normal.y)
+	if required==Rules.SOFT: debris = Color("905b36").darkened(0.32*Rules.moisture(self,cell))
 	tool.embedded = partial and equipped==1
 	tool.contact(debris)
 	strike.kick(tool,partial,ore>=0)
@@ -769,18 +780,19 @@ func dig(hit,normal=Vector3.UP,blast=false,focused=false):
 		return
 	if focused and required>Rules.SOFT:
 		if strike.chip(self,cell,required,hit,normal):
-			strike_feedback(hit,normal,required,-1,[],false,true)
+			strike_feedback(hit,normal,required,-1,[],false,true,cell)
 			return
 	var radius = blasting.RADIUS if blast else RADII[equipped]+0.15*progress.levels[2]+workshop.radius_bonus()
 	var burst = not blast and engraving.proc(engraving.BURST)
 	if burst: radius += 0.8
 	var fallen = []
 	var center = Vector3(cell) if focused and Vector3i(hit.round())!=cell else hit
-	var removed = terrain.excavate(center,radius,fallen,mini(power,required) if focused else power,focused)
+	var shape = Rules.cut_frame(equipped,normal,camera.global_basis.x) if focused and not blast else null
+	var removed = terrain.excavate(center,radius,fallen,mini(power,required) if focused else power,focused,shape,cell)
 	if removed.is_empty():
 		message(Loc.t("500m 도달!  V 승강기 확인") if hit.y<=-terrain.LIMIT else Loc.t("채굴 구역 끝입니다"))
 		return
-	haul.collect_cut(removed,hit)
+	haul.collect_cut(removed,hit,focused and equipped==0 and not blast)
 	risk.chain(removed,fallen,power)
 	hollows.chain(removed,fallen,power)
 	var ore = deposits.reveal(removed,not tool.reduced and not blast,Vector3.ZERO if blast else normal)
@@ -791,7 +803,7 @@ func dig(hit,normal=Vector3.UP,blast=false,focused=false):
 		swing = 0
 		blasting.detonate(hit,normal,removed)
 	else:
-		strike_feedback(hit,normal,required,ore,removed,burst,false)
+		strike_feedback(hit,normal,required,ore,removed,burst,false,cell)
 	if bag.size()>=capacity and not (timer>0 and (notice.text.begins_with(Loc.t("타임캡슐")) or notice.text.begins_with(Loc.t("탐험 사건")) or notice.text.begins_with(Loc.t("비밀 상자")))):
 		message(Loc.t("가방이 가득 찼어요   ·   남은 광물은 다시 주울 수 있어요"))
 	if not relic and layout.found_capsule(hit,removed):
