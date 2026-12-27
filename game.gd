@@ -318,7 +318,7 @@ func _ready():
 	add_child(town)
 	town.setup(self)
 	social.setup()
-	tool.visible = not lodge.inside
+	tool.visible = not lodge.inside and not rail.driver.line
 	village.update(day_time)
 	add_child(atmosphere)
 	atmosphere.setup(self)
@@ -446,6 +446,11 @@ func _input(event):
 			block_mouse = true
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 		return
+	if rail.driver.line:
+		if event is InputEventMouseMotion:
+			rail.driver.look = clampf(rail.driver.look-event.relative.x*0.0025*sensitivity,-1.5,1.5)
+			rail.driver.pitch = clampf(rail.driver.pitch-event.relative.y*0.0025*sensitivity,-0.97,0.75)
+		if code not in [KEY_F8,KEY_F5,KEY_L,KEY_F6]: return
 	if rail.pushing and code in [KEY_E,KEY_G,KEY_Z,KEY_V,KEY_X,KEY_R,KEY_1,KEY_2,KEY_3,KEY_4]:
 		rail.park()
 	if rail.start!=null and code in [KEY_E,KEY_G,KEY_Z,KEY_V,KEY_X,KEY_R]: rail.cancel()
@@ -504,6 +509,7 @@ func _input(event):
 			KEY_F3: rail.rail_key()
 			KEY_F4: rail.remove()
 			KEY_F7: rail.switch_key()
+			KEY_F8: rail.driver.toggle()
 			KEY_O: haul.use()
 			KEY_F: pickup()
 			KEY_B: eat()
@@ -869,6 +875,11 @@ func step_player(dt):
 		pickup_target = null
 		hud.queue_redraw()
 		hint.text = Loc.t("클릭하여 계속하기")
+		return
+	if rail.driver.line:
+		hint.text = ""
+		atlas.survey()
+		hud.queue_redraw()
 		return
 	var dir = Vector3(int(keys.down(KEY_D))-int(keys.down(KEY_A)),0,int(keys.down(KEY_S))-int(keys.down(KEY_W)))
 	var vel = player.basis*dir.normalized()*5*(1+progress.levels[4]*0.08)

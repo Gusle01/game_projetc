@@ -187,6 +187,9 @@ func draw_hints():
 
 func _draw():
 	feed.position.y = 99 if compact else (182 if game.workshop.freight else 131)
+	if game.rail.driver.line:
+		game.rail.driver.draw(self)
+		return
 	draw_hints()
 	draw_stats()
 	if game.graphics.show_fps:

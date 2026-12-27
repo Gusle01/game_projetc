@@ -5,6 +5,7 @@ const MAX_LINES = 8
 const FRONT = 1.29
 var game
 var art = preload("res://freight_art.gd").new()
+var driver = preload("res://rail_driver.gd").new()
 var barrow
 var arms
 var pushing = false
@@ -31,6 +32,7 @@ var rail_hull = BoxShape3D.new()
 
 func setup(g):
 	game = g
+	driver.setup(self)
 	hull.size = Vector3(0.91,0.78,1.04)
 	rail_hull.size = Vector3(0.91,0.92,0.36)
 	game.terrain.dug.connect(on_dig)
@@ -51,7 +53,7 @@ func state():
 	var routes = []
 	for line in lines:
 		routes.append([line.a,line.main.points[-1],line.t,line.direction,line.load,line.via,line.speed,line.wait_time,line.main.supports,Incident.snapshot(line)])
-	return {"lines":routes,"park":barrow.body.transform if parked or pushing else null}
+	return {"rider":lines.find(driver.line),"lines":routes,"park":barrow.body.transform if parked or pushing else null}
 
 func restore(data):
 	if not data is Dictionary: return
@@ -63,7 +65,10 @@ func restore(data):
 		barrow.body.transform = pose
 		arms.rig.hide()
 	if not data.get("lines") is Array: return
+	var rider = null
+	var index = -1
 	for row in data.lines:
+		index += 1
 		if lines.size()>=MAX_LINES: break
 		if not row is Array or row.size()<5 or not game.haul.valid(row[4]): continue
 		if not row[0] is Vector3 or not row[1] is Vector3 or not row[0].is_finite() or not row[1].is_finite(): continue
@@ -97,6 +102,10 @@ func restore(data):
 		var wreck = extra.get("wreck")
 		if wreck is Dictionary and wreck.get("pose") is Transform3D and wreck.pose.is_finite() and wreck.get("velocity") is Vector3 and wreck.get("spin") is Vector3:
 			Incident.release(self,line,1,wreck)
+
+		if data.get("rider",-1)==index and not line.wreck and line.direction!=0 and line.load==Vector2i.ZERO:
+			rider = line
+	if rider: driver.board(rider)
 
 func ray(a,b):
 	return get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(a,b,1|16,[game.player.get_rid()]))
@@ -451,6 +460,9 @@ func mass(line):
 	return 75.0+game.haul.units(line.load)*9.0
 
 func drive(line,dt):
+	if line==driver.line:
+		driver.drive(dt)
+		return
 	var path = line.path
 	var d = path.length*line.t
 	var remaining = path.length-d if line.direction>0 else d
@@ -465,6 +477,7 @@ func drive(line,dt):
 		var desired = minf(cruise,sqrt(1.0+18.0*remaining))
 		var acceleration = 9.0-9.81*slope
 		line.speed = move_toward(line.speed,line.direction*desired,dt*acceleration)
+	driver.limit(line,dt)
 	line.t = clampf(line.t+line.speed*dt/path.length,0,1)
 
 	Incident.check_curve(self,line,line.t*path.length)
@@ -518,6 +531,7 @@ func contact(a,b):
 func arrive(line):
 	if line.wait_time>0 or (line.t<1 if line.direction>0 else line.t>0): return
 	line.speed = 0.0
+	if line==driver.line: driver.leave()
 	if line.load==Vector2i.ZERO:
 		line.direction = 0
 		line.safe = false
@@ -537,6 +551,7 @@ func simulate(dt):
 	if not moving: return
 	var steps = maxi(1,ceili(dt*60.0))
 	for step in steps:
+		if driver.line: driver.signals()
 		for line in lines:
 			if movable(line): drive(line,dt/steps)
 		for i in lines.size():
@@ -544,6 +559,9 @@ func simulate(dt):
 				if movable(lines[i]) or movable(lines[j]): contact(lines[i],lines[j])
 		for line in lines:
 			if movable(line): arrive(line)
+		if driver.line:
+			if driver.line.wreck or driver.line.broken: driver.leave()
+			else: driver.follow()
 	for line in lines:
 		if line.wreck or line.prev==line.t: continue
 		place_car(line)
@@ -570,6 +588,9 @@ func _physics_process(dt):
 		if check_support and line.pending:
 			line.broken = not supported(line.path)
 			line.pending = false
+	if driver.line:
+		if driver.line.broken: driver.leave()
+		else: driver.input_tick()
 	simulate(dt)
 	check_support = dirty
 	dirty = false
@@ -595,6 +616,7 @@ func draw_hud(h):
 		else:
 			var here = (game.player.position.distance_to(line.a)<game.player.position.distance_to(line.b))==(line.t<0.5)
 			text = key+Loc.t("광차 발송" if here else "광차 호출")
+		if driver.here(line) and not pushing: text += "   ["+game.keys.key(KEY_F8)+"] "+Loc.t("광차 탑승")
 		if line.branch: text += "   "+Loc.t("본선" if line.path==line.main else "분기선")
 		if line.direction==0 and line.t==0:
 			text += "   "+switch+Loc.t("방향 전환" if line.branch else "분기 설치")

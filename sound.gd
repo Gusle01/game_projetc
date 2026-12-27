@@ -31,6 +31,26 @@ const TEMPO = [0.50,0.62,0.54,0.43,0.71,0.58,0.41,0.63]
 const PITCH = [1.0,0.89,0.75,1.0,0.75,1.12,0.67,0.94]
 const AMBIENT = ["bird","drop","metal","cricket","wind","ripple","ember","bells"]
 
+# Short flange scrape with a second axle click. Playback follows wheel travel.
+func wheel_noise():
+	var wav = AudioStreamWAV.new()
+	wav.format = AudioStreamWAV.FORMAT_16_BITS
+	wav.mix_rate = RATE
+	var data = PackedByteArray()
+	var rng = RandomNumberGenerator.new()
+	rng.seed = 153
+	data.resize(2*int(RATE*0.21))
+	var noise = 0.0
+	for i in int(RATE*0.21):
+		var t = float(i)/RATE
+		noise = lerpf(noise,rng.randf_range(-1,1),0.33)
+		var click = exp(-70*t)+(0.6*exp(-90*(t-0.047)) if t>=0.047 else 0.0)
+		var ring = sin(TAU*182*t)+0.3*sin(TAU*1450*t)
+		var sample = (noise*1.4+ring*click)*(1.0-t/0.21)
+		data.encode_s16(2*i,clampi(int(16500*sample),-32767,32767))
+	wav.data = data
+	return wav
+
 func tone(hz, duration, rough=false):
 	var sample = AudioStreamWAV.new()
 	sample.format = AudioStreamWAV.FORMAT_16_BITS
@@ -177,6 +197,7 @@ func _ready():
 	clips.lamp_on = tone(650,0.095)
 	clips.lamp_off = tone(350,0.085)
 	clips.foot = tone(115,0.115,true)
+	clips.rail_roll = wheel_noise()
 	clips.boot = tone(84,0.165,true)
 	for layer in Mining.SURFACES.size():
 		clips[Mining.SURFACES[layer]] = contact(layer)
@@ -207,7 +228,7 @@ func _ready():
 			player.bus = cave_bus
 		base_db[key] = -22 if key is int or key in AMBIENT else -10
 		if key is String and key=="swing": base_db[key] = -18
-		if key in ["foot","boot","drip","fracture"]: base_db[key] = -24
+		if key in ["foot","boot","drip","fracture","rail_roll"]: base_db[key] = -24
 		player.volume_db = base_db[key]
 		add_child(player)
 		players[key] = player

@@ -2,6 +2,17 @@ extends RefCounted
 
 # Korean source text → English, Japanese
 const TEXT = {
+	"광차 탑승 / 하차": ["Board / exit cart","トロッコ乗降"],
+	"광차 탑승": ["Board","乗車"],
+	"제동 후 하차하세요": ["Brake to a stop before exiting","停止してから降りてください"],
+	"역에 정차한 빈 광차가 필요해요": ["Board an empty cart at a station","駅に停車中の空のトロッコが必要です"],
+	"탑승 공간 부족 · 천장을 높이세요": ["Low clearance · Raise the ceiling","高さ不足 · 天井を高くしてください"],
+	"정지 신호": ["Red signal","停止信号"],
+	"급커브 · 감속": ["Sharp curve · Slow down","急カーブ · 減速"],
+	"가속": ["Accelerate","加速"],
+	"제동": ["Brake","ブレーキ"],
+	"진행": ["Clear","進行"],
+	"하차": ["Exit","降車"],
 	"선로 전환 / 복구": ["Switch / rerail","分岐切替 / 復旧"],
 	"광차 탈선 · 차량 또는 역에서 복구하세요": ["Derailment · Recover at the cart or station","脱線 · 車両か駅で復旧してください"],
 	"다른 광차가 지나간 뒤 복구하세요": ["Wait for the other cart to pass","他の車両が通過するまでお待ちください"],

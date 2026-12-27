@@ -953,7 +953,7 @@ func dismiss():
 	clear_sample()
 	game.block_mouse = game.keys.down(game.keys.DIG)
 	game.recall_latched = game.keys.down(KEY_R)
-	game.tool.visible = not game.lodge.inside
+	game.tool.visible = not game.lodge.inside and not game.rail.driver.line
 	game.notice.show()
 	game.hint.show()
 	game.hud.show()
