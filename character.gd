@@ -21,6 +21,7 @@ var gesture = 0.0
 var settings
 var greeted = false
 var gaze = Vector2.ZERO
+var pose_elapsed = 0.0
 
 static func ball(parent,pos,dims,col):
 	var mesh = SphereMesh.new()
@@ -150,10 +151,19 @@ func _process(dt):
 	gesture = maxf(0,gesture-dt*0.87)
 	age += dt
 	speaking = maxf(0,speaking-dt)
+	# Keep speech and close facial animation at full rate. Stagger idle
+	# updates at distance without slowing the gesture or blink clocks.
+	pose_elapsed += dt
+	var distance_sq = offset.length_squared()
+	if speaking<=0 and gesture<=0 and distance_sq>36:
+		var interval = 1.0/15 if distance_sq>100 else 1.0/30
+		if pose_elapsed<interval: return
+	var step = pose_elapsed
+	pose_elapsed = 0.0
 	var t = age+phase
 	var talking = minf(1,speaking*5)
 	var blink = maxf(0,1-absf(fmod(t+1,4.15)-0.11)/0.11)
 	var eye = to_local(camera.global_position)-rig.get_bone_global_rest(HEAD).origin
 	var target = Vector2(clampf(eye.x*0.15,-0.48,0.48),clampf(-atan2(eye.y,maxf(0.3,eye.z)),-0.16,0.18))
-	gaze = gaze.lerp(target,1.0-exp(-5.0*dt))
+	gaze = gaze.lerp(target,1.0-exp(-5.0*step))
 	pose(sin(t*2.1),gaze.x,gaze.y+talking*0.048*sin(age*5+phase),blink,talking*absf(sin(age*(13+phase*0.5))))

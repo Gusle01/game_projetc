@@ -177,7 +177,12 @@ func update(dt):
 	beam.visible = enabled and blend>0.01
 	beam.shadow_enabled = shadows and beam.visible
 	focus(dt,beam.visible and not quiet and quality>0)
-	beam.spot_angle = lerpf(46.0,34.0,reach)
+	# Close walls catch a broader, softer penumbra than distant rock.
+	beam.shadow_blur = lerpf(2.1,1.15,reach)
+	beam.shadow_normal_bias = lerpf(0.38,0.77,reach)
+	beam.spot_angle_attenuation = lerpf(0.82,1.18,reach)
+	beam.spot_angle = lerpf(48.0,34.0,reach)
+	game.terrain.mat.set_shader_parameter("beam_focus",reach)
 	beam.spot_range = lerpf(8.0,14.0,reach) if quality>0 else 12.0
 	beam.light_energy = blend*brightness*0.01*(1.15 if room>=0 or inside else 1.68)*lerpf(0.68,1.0,reach)
 	fill.light_energy = blend*0.31

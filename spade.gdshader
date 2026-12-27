@@ -7,6 +7,7 @@ uniform sampler2D arm : filter_linear_mipmap_anisotropic;
 uniform sampler2D timber : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D fibres : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform bool steel;
+uniform float buried = 0.0;
 uniform vec3 insert_tint : source_color = vec3(0.0);
 uniform int head_tier = 0;
 uniform bool shaft = false;
@@ -19,6 +20,10 @@ void vertex() {
 }
 
 void fragment() {
+	// The view model is drawn close to the eye. Mask just the embedded
+	// portion of the cutting edge, keeping the actual terrain collider intact.
+	float soil_line = 0.605-buried*0.110+0.008*sin(local.x*49.0);
+	if (buried>0.0 && local.y>soil_line) { discard; }
 	vec3 base = texture(color_map,UV).rgb;
 	vec3 packed_map = texture(arm,UV).rgb;
 	float grain = dot(base,vec3(0.3,0.6,0.1));
@@ -69,7 +74,8 @@ void fragment() {
 		worn *= mix(vec3(1.0),vec3(0.61,0.54,0.50),scale*0.78);
 	}
 	dirt *= (1.0-0.65*abrasion);
-	ALBEDO = mix(worn,residue*0.52,dirt*0.86);
+	float contact = buried*smoothstep(soil_line-0.055,soil_line,local.y);
+	ALBEDO = mix(worn,residue*0.52,dirt*0.86)*(1.0-0.68*contact);
 	AO = packed_map.r;
 	METALLIC = (1.0-dirt)*max(edge*0.68,steel ? metal*0.72 : (shaft ? 0.0 : packed_map.b*0.59));
 	ROUGHNESS = clamp(packed_map.g*0.83+0.13+dirt*0.3-edge*0.08-(steel ? metal*0.11 : 0.0),0.46,0.96);

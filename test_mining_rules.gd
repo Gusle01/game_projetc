@@ -20,7 +20,7 @@ func run():
 	g.camera.rotation.x = -1.55
 	for i in 3: await physics_frame
 	g.strike.advance(g,0.016,true)
-	for i in 10: g.strike.advance(g,0.016,false)
+	for i in ceili(g.strike.duration/0.016)+1: g.strike.advance(g,0.016,false)
 	assert(not t.solid(Vector3i(0,0,4)) and g.stamina<g.maximum)
 	for y in range(-1,-6,-1): t.excavate(Vector3(0,y,4),0.51)
 	g.player.position = Vector3(0,-5.45,4)

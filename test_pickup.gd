@@ -26,6 +26,14 @@ func run():
 	for tick in 9: await physics_frame
 	assert(item.linear_velocity.y < -1 and item.position.y < -0.05)
 	for tick in 100: await physics_frame
+	# A second randomly spawned nugget may still be rolling against the
+	# first after 100 ticks. Require sustained rest with a bounded timeout.
+	var stable = 0
+	for tick in 120:
+		await physics_frame
+		stable = stable+1 if item.linear_velocity.length()<0.1 else 0
+		if stable>=6: break
+	assert(stable>=6)
 	var rest = item.position
 	print("First landing ",rest)
 	assert(rest.y > -1.6 and rest.y < -0.5 and item.linear_velocity.length()<0.1)

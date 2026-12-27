@@ -8,6 +8,7 @@ var head_tier = 0
 var blades = []
 signal soil_released(origin,velocity,tint)
 const SPADE_EDGE = Vector3(0,0.595,0.035)
+var spade_pivot = SPADE_EDGE
 var loaded_soil = false
 var soil_color = Color.WHITE
 var scoop: Node3D
@@ -186,7 +187,7 @@ func contact(color):
 		loaded_soil = not reduced
 		soil_color = color
 		for lump in scoop.get_children():
-			lump.material_override.albedo_color = color.darkened(0.15)
+			lump.material_override.albedo_color = color.lightened(0.21)
 	apply_dust()
 
 func apply_dust():
@@ -294,6 +295,10 @@ func shovel():
 		var lump = part(scoop,Vector3((j%2-0.5)*0.10,0.4+0.078*(j/2),0.042),preload("res://mining_fx.gd").shard(0),"67442e")
 		lump.rotation = Vector3(0.42*j,1.9*j,0.46*j)
 		lump.scale = Vector3(1.15,1.22,0.74)
+		lump.material_override.roughness = 0.99
+		lump.material_override.albedo_texture = preload("res://nature/gravelly_sand.res")
+		lump.material_override.uv1_triplanar = true
+		lump.material_override.uv1_scale = Vector3.ONE*4.0
 
 func pickaxe():
 	var head = part(grip,Vector3.ZERO,preload("res://pick_head.gd").build(),"73828a")
@@ -570,7 +575,7 @@ func animate(dt, swing, speed):
 	var hit = drive*(1.0-smoothstep(0.22,0.63 if kind<2 else 0.76,t))
 	if windup>0: hit = drive
 	if kind==0:
-		hit = smoothstep(0.08,1.0,windup) if windup>0 else 1.0-smoothstep(0.26,0.65,t)
+		hit = smoothstep(0.02,0.46,windup) if windup>0 else 1.0-smoothstep(0.26,0.65,t)
 	if kind==1 and windup==0: hit = 1.0-smoothstep(0.08,0.87,t)
 	var rebound = sin(PI*smoothstep(0.22,0.58,t))*resistance
 	var lift = sin(PI*smoothstep(0.42,1,t))
@@ -656,31 +661,50 @@ func animate(dt, swing, speed):
 func scoop_soil(t,hit,load_back,strength):
 	# Brace the edge at the reticle. Lower the handle about that edge before
 	# pulling the loaded blade back and rolling the shaft to empty it.
+	var plant = smoothstep(0.39,0.73,windup)
+	var pry = smoothstep(0.67,1.0,windup)
 	var lever = smoothstep(0.0,0.26,t) if windup==0 else 0.0
+	var buried = plant if windup>0 else 1.0-smoothstep(0.26,0.44,t)
+	if reduced: buried = 0.0
+	# Keep the visible soil line at the target, extending the cutting lip
+	# behind it by 10 cm until the clod is pried free.
+	spade_pivot = SPADE_EDGE.lerp(Vector3(0,0.495,0.019),buried)
+	blades[0].set_shader_parameter("buried",buried)
 	var drag = 0.0 if reduced else clampf(resistance-0.46,0,1)*0.075
 	var carry = smoothstep(0.26,0.54+drag,t)*(1.0-smoothstep(0.71,1.0,t))
 	var roll = smoothstep(0.39,0.705,t)*(1.0-smoothstep(0.705,1.0,t))
 	var weight = 0.0 if reduced else resistance
-	var rest = grip.position + Vector3(0.015,-0.087,0.095)*load_back
+	var rest = grip.position + Vector3(0.015,-0.126,0.095)*load_back
 	# Reach forward on insertion and draw a low arc toward the hip on return.
 	rest += Vector3(-0.042,-0.048,0.038)*sin(PI*carry)*strength
-	var angle = Vector3(-1.30+0.32*lever,0.41+0.08*lever,0.09-0.055*lever)
+	# The cutting lip stops on the surface before the short axial thrust.
+	# During the pry it is the fulcrum, not the hand, that stays still.
+	var pitch = -1.13+0.33*lever
+	if windup>0: pitch -= 0.13*(1.0-pry)*strength
+	var angle = Vector3(pitch,0.41+0.08*lever,0.09-0.055*lever)
 	var blade = Basis.from_euler(angle)
 	var fulcrum = Vector3(0,0,-1.43)
-	grip.position = rest.lerp(fulcrum-blade*SPADE_EDGE,hit)
+	if windup>0:
+		fulcrum.z += 0.135*(1.0-plant)*strength
+		fulcrum.y -= 0.015*(1.0-plant)*strength
+	grip.position = rest.lerp(fulcrum-blade*spade_pivot,hit)
+	if windup>0:
+		# Drop the rear hand first, before driving the cutting lip forward.
+		grip.position.y -= 0.241*strength*sin(PI*smoothstep(0.07,0.53,windup))
 	var idle = Basis.from_euler(Vector3(-0.66,0.39,0.42))
 	grip.basis = idle.slerp(blade,hit)
-	var raised = Basis.from_euler(Vector3(-0.97,0.55,0.13-0.29*roll))
+	var raised = Basis.from_euler(Vector3(-0.79,0.52,0.13-0.29*roll))
 	var edge = Vector3(-0.075-0.16*roll,0.045-0.103*weight-0.046*roll,-1.03-0.077*weight)
 	edge += Vector3(0.052,0.052,-0.084)*sin(PI*carry)*strength
 	grip.position = grip.position.lerp(edge-raised*SPADE_EDGE,carry*strength)
 	grip.basis = grip.basis.slerp(raised,carry*strength)*Basis(Vector3.UP,-1.12*roll*strength)
 	if reduced or windup>0: loaded_soil = false
-	scoop.visible = not reduced and windup==0 and t>0.10 and t<0.71
+	scoop.visible = not reduced and windup==0 and t<0.71 and (loaded_soil or t>0.10)
 	if scoop.visible:
 		var tip = smoothstep(0.58,0.76,t)
-		scoop.position = Vector3(-0.105*tip,0,0.028*tip)
-		scoop.scale = Vector3.ONE
+		scoop.position = Vector3(-0.105*tip,0.046*(1.0-carry),0.028*tip)
+		var fill = smoothstep(0.0,0.24,t)
+		scoop.scale = Vector3(0.86+0.14*fill,1.0,0.25+0.75*fill)
 	if loaded_soil and t>=0.71:
 		loaded_soil = false
 		var release = grip.global_transform*Vector3(-0.09,0.46,0.065)

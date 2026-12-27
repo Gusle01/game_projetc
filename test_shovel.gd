@@ -20,11 +20,12 @@ func run():
 	tool.contact(Color.SADDLE_BROWN)
 	var dt = 1.0/60
 	tool.animate(dt,1.0,0)
-	var edge = tool.grip.transform*tool.SPADE_EDGE
+	var edge = tool.grip.transform*tool.spade_pivot
+	assert((tool.grip.transform*tool.SPADE_EDGE).z<edge.z-0.07)
 	var start = tool.grip.position
 	assert(edge.is_equal_approx(Vector3(0,0,-1.43)))
 	tool.animate(dt,0.75,0)
-	assert(edge.distance_to(tool.grip.transform*tool.SPADE_EDGE)<0.001)
+	assert(edge.distance_to(tool.grip.transform*tool.spade_pivot)<0.001)
 	assert(tool.grip.position.y<start.y-0.1)
 	tool.animate(dt,0.4,0)
 	assert(tool.scoop.visible and g.mining.chips.is_empty())

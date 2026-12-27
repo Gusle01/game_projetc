@@ -17,14 +17,14 @@ func run():
 	s.advance(g,dt,true)
 	assert(s.duration>0 and g.terrain.holes.size()==holes)
 	g.camera.rotation.x = 0
-	for i in 12: s.advance(g,dt,false)
+	for i in ceili(s.duration/dt)+1: s.advance(g,dt,false)
 	assert(g.terrain.holes.size()==holes and g.stamina==stamina)
 	g.camera.rotation.x = -1.55
 	s.advance(g,dt,true)
 	g.equip(0)
 	assert(s.duration==0 and g.tool.windup==0)
 	s.advance(g,dt,true)
-	for i in 12: s.advance(g,dt,false)
+	for i in ceili(s.duration/dt)+1: s.advance(g,dt,false)
 	assert(g.terrain.holes.size()>holes and g.stamina<stamina)
 	assert(g.tool.dirt>0 and g.tool.dirt<0.5)
 	assert(g.cooldown<g.dig_interval(0.0) and g.stroke_time<=g.cooldown)
@@ -76,7 +76,8 @@ func run():
 		key.pressed = true
 		Input.parse_input_event(key)
 		var contacts = []
-		for i in 80:
+		# Include the initial planting phase before measuring three complete cycles.
+		for i in 96:
 			await physics_frame
 			if g.swing==1.0: contacts.append(i)
 		key.pressed = false

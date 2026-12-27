@@ -18,7 +18,11 @@ uniform vec3 aim;
 uniform float blast_radius = 0.0;
 uniform vec3 face_normal = vec3(0,1,0);
 uniform float fracture = 0.0;
+uniform vec4 spade_cut = vec4(0.0);
+uniform vec3 spade_normal;
+uniform vec3 spade_axis;
 uniform float lamp_power = 0.0;
+uniform float beam_focus = 1.0;
 uniform int source_count = 0;
 uniform vec4 sources[3];
 
@@ -157,6 +161,7 @@ void fragment() {
 	rough += 0.14*pits;
 	// Vein colour comes only from solid ore bordering excavated cells.
 	float inclusion = 0.0;
+	float mineral_height = 0.0;
 	if (world.y < -0.4 && seam_tint.a>0.025 && dot(seam_tint.rgb,vec3(1.0))>0.001) {
 		float vein_axis = dot(world,vec3(3.1,5.7,-3.3))+3.7*coarse.g+0.83*chips.g;
 		float strand = abs(sin(vein_axis))+0.21*abs(sin(vein_axis*3.7+chips.b));
@@ -164,13 +169,16 @@ void fragment() {
 		inclusion = (1.0-smoothstep(width,width+0.12,strand))*smoothstep(0.19,0.65,seam_tint.a);
 		vec3 mineral = seam_tint.rgb/max(0.05,seam_tint.a);
 		base = mix(base,mineral*(0.24+0.68*chips.r+0.3*grit),inclusion*0.79);
-		rough = mix(rough,0.53,inclusion);
+		float crystal_face = smoothstep(0.36,0.68,chips.b+coarse.g*0.14);
+		mineral_height = inclusion*close*(0.005+0.009*crystal_face);
+		rough = mix(rough,mix(0.56,0.24,crystal_face),inclusion);
+		AO *= 1.0-0.35*inclusion*(1.0-crystal_face);
 	}
 	METALLIC = inclusion*0.29;
 	base *= 1.0 - wet*0.3;
 	// Broken shelves catch the lamp along their lip, with a shadow below.
 	float ledge = smoothstep(0.26,0.77,coarse.r+chips.g*0.18-0.16*vein);
-	float relief = depth_mix*close*(0.015*ledge-0.006*vein-0.002*pits)+close * mix(0.012*dirt,0.019*stone-0.003*vein+0.001*strata-0.003*crack+0.001*calcite,rock);
+	float relief = mineral_height+depth_mix*close*(0.015*ledge-0.006*vein-0.002*pits)+close * mix(0.012*dirt,0.019*stone-0.003*vein+0.001*strata-0.003*crack+0.001*calcite,rock);
 	vec3 dx = dFdx(VERTEX);
 	vec3 dy = dFdy(VERTEX);
 	vec3 r1 = cross(dy,NORMAL);
@@ -186,6 +194,19 @@ void fragment() {
 		float bands = step(0.87, fract((world.x+world.z-world.y)*2.3));
 		base = mix(base,vec3(0.96,0.32,0.05),zone*(0.24+0.16*bands));
 		EMISSION = vec3(1.0,0.51,0.08)*(edge+zone*0.09);
+	}
+	if (spade_cut.w>0.0 && distance(world,spade_cut.xyz)<0.61) {
+		vec3 offset = world-spade_cut.xyz;
+		vec3 along = cross(spade_normal,spade_axis);
+		float x = dot(offset,spade_axis);
+		float y = dot(offset,along)-0.18*x*x+grit*0.042;
+		float reach = 1.0-smoothstep(0.12,0.235,abs(x)+grit*0.07);
+		float pressure = spade_cut.w*reach*max(0.0,dot(n,spade_normal));
+		float slit = 1.0-smoothstep(0.006,0.038,abs(y));
+		float bank = 1.0-smoothstep(0.003,0.039,abs(abs(y)-0.047));
+		base = mix(base,vec3(0.085,0.038,0.014)*(0.45+dirt),pressure*bank);
+		base *= 1.0-0.88*slit*pressure;
+		NORMAL = normalize(NORMAL+mat3(VIEW_MATRIX)*along*sign(y)*bank*pressure*0.8);
 	}
 	if (fracture > 0.0 && distance(world,aim)<1.3) {
 		vec3 offset = world-aim;
@@ -211,12 +232,14 @@ void fragment() {
 	// A focused reflector inside a wider pool of light. Use view angle so
 	// changing FOV or aspect ratio does not change the physical beam width.
 	if (lamp_power>0.0) {
-		float r = length(VIEW.xy)/max(0.01,VIEW.z);
+		float r = length(VIEW.xy)/max(0.01,VIEW.z)*mix(0.77,1.0,beam_focus);
 		float core = 1.0-smoothstep(0.12,0.37,r);
 		float spill = 1.0-smoothstep(0.31,0.82,r);
 		float reach = 1.0/(1.0+dist*dist*0.072);
 		float diffuse = max(0.0,dot(NORMAL,VIEW));
-		float beam = (0.33*core+0.22*spill)*reach*lamp_power;
+		// Leave shadowing to the spotlight. Limit the unshadowed bounce
+		// component so recesses in the rock stay dark.
+		float beam = (0.26*core+0.15*spill)*reach*lamp_power*mix(0.39,1.0,cavity);
 		EMISSION += (base*vec3(1.0,0.93,0.81)+vec3(0.012))*beam*(0.17+0.83*diffuse);
 		EMISSION += vec3(1.0,0.98,0.92)*pow(diffuse,32.0)*wet*beam*0.23;
 	}

@@ -8,6 +8,13 @@ var normal = Vector3.UP
 var recoil = 0.0
 var force = 0.0
 var scooping = false
+var planted = false
+
+func clear_plant(g):
+	if planted:
+		g.terrain.mat.set_shader_parameter("spade_cut",Vector4.ZERO)
+		planted = false
+
 var prompt = ""
 var progress = 0.0
 
@@ -52,6 +59,7 @@ func chip(g,cell,level,hit,face):
 	return true
 
 func cancel(g):
+	clear_plant(g)
 	g.tool.drilling = false
 	progress = 0.0
 	prompt = ""
@@ -82,17 +90,31 @@ func advance(g,dt,pressed):
 		point = target.position
 		normal = target.normal
 		elapsed = 0.0
-		var portion = 0.43 if g.equipped==1 else 0.29
-		duration = minf([0.133,0.155,0.05,0.034][g.equipped],g.dig_interval(-point.y)*portion)
+		var portion = [0.50,0.43,0.29,0.29][g.equipped]
+		duration = minf([0.245,0.155,0.05,0.034][g.equipped],g.dig_interval(-point.y)*portion)
 		if g.equipped==1: g.sound.sweep(g.equipped)
 	else:
 		elapsed += dt
 	var phase = minf(1.0,elapsed/duration)
 	g.tool.windup = phase
+	# Leave the terrain solid while the player drives the blade and levers
+	# the handle. Only the validated stroke below can release a load.
+	if g.equipped==0 and phase>=0.39 and phase<1.0 and not g.tool.reduced:
+		if not planted:
+			planted = true
+			g.sound.players.soil.pitch_scale = 0.79
+			g.sound.play("soil")
+			var across = g.camera.global_basis.x.slide(normal).normalized()
+			g.terrain.mat.set_shader_parameter("spade_axis",across)
+			g.terrain.mat.set_shader_parameter("spade_normal",normal)
+		var pressure = smoothstep(0.39,0.74,phase)
+		g.terrain.mat.set_shader_parameter("spade_cut",Vector4(point.x,point.y,point.z,pressure))
+
 	var hard = g.Rules.required(g.terrain,target_cell(g.terrain,point,normal))>g.Rules.SOFT
 	if hard and progress==0 and phase>=0.48 and not g.tool.reduced:
 		g.blasting.cracks(point,normal,0.17*smoothstep(0.45,0.93,phase))
 	if phase<1.0: return
+	clear_plant(g)
 	duration = 0.0
 	progress = 0.0
 	g.tool.windup = 0.0

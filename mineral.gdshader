@@ -48,7 +48,10 @@ void fragment() {
 		body += tint*fleck*scatter*0.21;
 		lustre *= (0.10+0.9*fleck)*(0.83+0.36*scatter);
 		AO = 1.0-0.52*grain.a;
-		NORMAL = normalize(n+vec3(dFdx(field),dFdy(field),0.0)*0.55);
+		float ridge = field+0.28*fleck+0.11*scatter-0.19*rind;
+		vec3 slope = vec3(-dFdx(ridge),dFdy(ridge),0.0);
+		NORMAL = normalize(n+clamp(slope,vec3(-0.32),vec3(0.32)));
+		lustre *= 0.76+0.43*max(0.0,dot(NORMAL,VIEW));
 	} else if (crystal) {
 		float plane = local.y+0.28*local.x+0.018*grain.g;
 		float cloud = smoothstep(0.50,0.69,grain.r+0.12*grain.a);

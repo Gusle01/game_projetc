@@ -156,6 +156,24 @@ func facade(i,p):
 		town.game.box(shop,Vector3(0,y,2.13),Vector3(2.68,0.035,0.04),"dea959")
 	for side in [-1,1]:
 		town.game.box(shop,Vector3(side*1.19,2.96,2.13),Vector3(0.088,0.088,0.045),"ffdb82").rotation.z = PI/4
+	# Repeated static timbers share the original textured wood material.
+	var beams = []
+	for item in shop.get_children():
+		if item is MeshInstance3D and item.mesh is BoxMesh and item.material_override==town.game.WOOD:
+			beams.append(item)
+	if beams.size()>1:
+		var group = MultiMeshInstance3D.new()
+		var batch = MultiMesh.new()
+		batch.transform_format = MultiMesh.TRANSFORM_3D
+		batch.mesh = BoxMesh.new()
+		batch.instance_count = beams.size()
+		for j in beams.size():
+			var beam_node = beams[j]
+			batch.set_instance_transform(j,beam_node.transform.scaled_local(beam_node.mesh.size))
+			beam_node.free()
+		group.material_override = town.game.WOOD
+		group.multimesh = batch
+		shop.add_child(group)
 	awning(shop,i)
 	if i in [0,4]:
 		piece(shop,"Prop_Crate",Vector3(-2.36 if i==0 else 2.36,0.03,1.91),Vector3.ONE*0.72,0.26)

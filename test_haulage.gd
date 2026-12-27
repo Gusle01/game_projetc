@@ -27,7 +27,7 @@ func run():
 	g.camera.rotation.x = -1.16
 	for i in 4: await physics_frame
 	g.strike.advance(g,0.016,true)
-	for j in 12: g.strike.advance(g,0.016,false)
+	for j in ceili(g.strike.duration/0.016)+1: g.strike.advance(g,0.016,false)
 	var dug = total(h)
 	assert(dug.x>0 and dug.y==0)
 	for i in 4: await physics_frame

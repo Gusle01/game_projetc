@@ -157,7 +157,12 @@ func scatter(origin,normal,layer,tint,throw_velocity=Vector3.ZERO):
 		var chip = chips[cursor]
 		cursor = (cursor+1)%16
 		chip.node.mesh = shard(layer)
-		chip.node.material_override.albedo_color = tint.lightened(randf_range(0.03,0.24))
+		chip.earth = throw_velocity!=Vector3.ZERO or layer==0
+		chip.node.material_override.roughness = 0.98 if chip.earth else 0.71
+		chip.node.material_override.albedo_texture = preload("res://nature/gravelly_sand.res") if chip.earth else preload("res://nature/rock_face.res")
+		chip.node.material_override.uv1_triplanar = true
+		chip.node.material_override.uv1_scale = Vector3.ONE*3.2
+		chip.node.material_override.albedo_color = tint.lightened(randf_range(0.22,0.45))
 		chip.node.position = origin
 		chip.size = randf_range(0.16,0.32) if throw_velocity!=Vector3.ZERO else randf_range(0.74,1.42)
 		chip.node.scale = Vector3.ONE*chip.size
@@ -212,11 +217,15 @@ func _physics_process(dt):
 			var n = contact.normal
 			node.global_position = contact.position+n*(radius+0.001)
 			var tangent = chip.velocity.slide(n)
-			chip.velocity = tangent*0.63-n*chip.velocity.dot(n)*0.31
+			# Loose dirt sticks on first contact. Stone skips and rolls, with
+			# smaller chips losing less energy to deformation.
+			var restitution = 0.055 if chip.earth else clampf(0.54-chip.size*0.17,0.24,0.44)
+			var friction = 0.23 if chip.earth else 0.66
+			chip.velocity = tangent*friction-n*minf(0,chip.velocity.dot(n))*restitution
 			# Transfer glancing momentum to rotation on the contact plane.
 			if tangent.length_squared()>0.09:
 				chip.axis = n.cross(tangent).normalized()
-				chip.spin = minf(19.0,tangent.length()/radius)*0.63
+				chip.spin = minf(19.0,tangent.length()/radius)*friction
 			else:
 				chip.spin *= 0.36
 			chip.resting = n.y>0.65 and chip.velocity.length_squared()<0.12
