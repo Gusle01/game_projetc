@@ -9,6 +9,7 @@ var normal = Vector3.UP
 var recoil = 0.0
 var force = 0.0
 var scooping = false
+var wave: Tween
 var planted = false
 
 func clear_plant(g):
@@ -59,6 +60,18 @@ func chip(g,cell,level,hit,face):
 	cuts[cell] = {"damage":damage,"point":first.point if first else hit+face*0.35,
 		"normal":first.normal if first else face,"fraction":damage/float(1+level)}
 	g.terrain.remember_cut(cell)
+	# Finish this physics tick before replacing the collider under the ray.
+	g.terrain.indent.call_deferred(cell)
+	var mat = g.terrain.mat
+	if wave and wave.is_valid(): wave.kill()
+	var site = cuts[cell].point
+	mat.set_shader_parameter("split_origin",site)
+	var previous = maxf(0.0,(damage-strength(g))/float(1+level))
+	var start = 0.35+0.96*previous if first else 0.08
+	mat.set_shader_parameter("split_front",2.0 if g.tool.reduced else start)
+	if not g.tool.reduced:
+		wave = g.terrain.create_tween()
+		wave.tween_property(mat,"shader_parameter/split_front",1.36,0.22)
 	show_cut(g,cell)
 	return true
 

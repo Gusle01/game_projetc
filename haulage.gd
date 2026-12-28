@@ -71,7 +71,7 @@ func release_load(origin=Vector3.ZERO,velocity=Vector3.ZERO,tint=Color.WHITE):
 		var time = clampf(origin.distance_to(point)/3.8,0.39,0.82)
 		var launch = (point-origin)/time+Vector3.UP*4.905*time
 		airborne.append({"pos":origin,"velocity":launch,"target":point,"amount":load[1],"left":time})
-		game.mining.dump_soil(origin,launch,tint,true)
+		game.mining.dump_soil(origin,launch,tint,true,game.tool.mud)
 	carried.clear()
 
 func advance_soil(dt):

@@ -758,7 +758,7 @@ func strike_feedback(hit,normal,required,ore,removed,burst,partial,cell):
 	var debris = terrain.strata(hit.y,normal.y)
 	if required==Rules.SOFT: debris = Color("905b36").darkened(0.32*Rules.moisture(self,cell))
 	tool.embedded = partial and equipped==1
-	tool.contact(debris)
+	tool.contact(debris,Rules.moisture(self,cell) if required==Rules.SOFT else 0.0)
 	strike.kick(tool,partial,ore>=0)
 	mining.burst(hit,normal,layer,debris,equipped,ore,tool.reduced,partial,-camera.global_basis.z)
 
@@ -787,6 +787,7 @@ func dig(hit,normal=Vector3.UP,blast=false,focused=false):
 	var fallen = []
 	var center = Vector3(cell) if focused and Vector3i(hit.round())!=cell else hit
 	var shape = Rules.cut_frame(equipped,normal,camera.global_basis.x) if focused and not blast else null
+	if shape!=null: center = Rules.cut_center(center,equipped,normal,-camera.global_basis.z)
 	var removed = terrain.excavate(center,radius,fallen,mini(power,required) if focused else power,focused,shape,cell)
 	if removed.is_empty():
 		message(Loc.t("500m 도달!  V 승강기 확인") if hit.y<=-terrain.LIMIT else Loc.t("채굴 구역 끝입니다"))
@@ -817,8 +818,7 @@ func dig(hit,normal=Vector3.UP,blast=false,focused=false):
 	if blast: SaveData.write(self)
 
 func home(show_report=false,record_point=true):
-	tool.dirt = 0.0
-	tool.apply_dust()
+	tool.clean()
 	building.cancel()
 	travel.climbing = -1
 	travel.docked = false

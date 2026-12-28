@@ -56,6 +56,14 @@ static func cut_frame(slot,normal,right):
 		Vector3(0.72,0.72,1.18),Vector3(0.82,0.82,1.22)][slot]
 	return Basis(x*scale.x,n.cross(x)*scale.y,n*scale.z).inverse()
 
+# Shovel pulls back toward the player. The pick drives into the face,
+# and a drill follows its feed axis even when entering obliquely.
+static func cut_center(hit,slot,normal,incoming):
+	var travel = incoming.slide(normal)
+	if slot==0: return hit-travel*0.46
+	if slot==1: return hit+travel*0.17
+	return hit+travel*0.41
+
 static func description(slot):
 	return [Loc.t("흙 · 모래 · 자갈"),Loc.t("암석   /   +2 현무암   /   +5 흑요석"),
 		Loc.t("현무암   /   +2 흑요석"),Loc.t("모든 암석과 광물")][slot]

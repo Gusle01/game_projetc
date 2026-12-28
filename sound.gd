@@ -474,14 +474,18 @@ func _exit_tree():
 	var slot = AudioServer.get_bus_index(cave_bus)
 	if slot>0: AudioServer.remove_bus(slot)
 
-func space(amount,room):
-	var wet = amount*(0.44 if room else 0.23)*echo_level/100.0
-	if is_equal_approx(last_mix,wet) and room==last_room: return
+var last_size = -1.0
+
+func space(amount,room,openness=0.0):
+	var size = lerpf(0.78,1.0,openness) if room else openness*0.75
+	var wet = amount*lerpf(0.23,0.48,size)*echo_level/100.0
+	if is_equal_approx(last_mix,wet) and room==last_room and is_equal_approx(size,last_size): return
+	last_size = size
 	last_mix = wet
 	last_room = room
-	reverb.predelay_msec = 54 if room else 19
-	reverb.damping = 0.41 if room else 0.68
-	reverb.room_size = 0.82 if room else 0.46
+	reverb.predelay_msec = lerpf(19,61,size)
+	reverb.damping = lerpf(0.68,0.36,size)
+	reverb.room_size = lerpf(0.46,0.90,size)
 	reverb.wet = wet
 	sync_echo()
 

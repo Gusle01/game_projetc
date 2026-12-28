@@ -18,6 +18,8 @@ uniform vec3 aim;
 uniform float blast_radius = 0.0;
 uniform vec3 face_normal = vec3(0,1,0);
 uniform float fracture = 0.0;
+uniform vec3 split_origin;
+uniform float split_front = 2.0;
 uniform int scar_count = 0;
 uniform vec4 scars[3];
 uniform vec3 scar_normals[3];
@@ -81,7 +83,11 @@ void fragment() {
 	float strata = smoothstep(0.69,1.0,band);
 	float material = mix(dirt,stone,rock);
 	float damp = smoothstep(0.47,0.70,coarse.g+0.17*(chips.g-0.5));
-	float wet = mix(rain,0.12+0.46*damp,smoothstep(0.0,8.0,-world.y));
+	// Match the resistance field used by MiningRules.moisture.
+	float depth_m = max(0.0,-world.y);
+	float soil_water = smoothstep(3.0,10.0,depth_m)*(0.5+0.36*sin(dot(world.xz,vec2(0.85,0.62))+depth_m*0.39));
+	float wet = max(rain*max(0.0,1.0-depth_m*0.25),soil_water);
+	wet = clamp(wet*(0.82+0.36*damp)+rock*damp*0.12,0.0,1.0);
 	vec3 base = OUTPUT_IS_SRGB ? COLOR.rgb : pow(COLOR.rgb,vec3(2.2));
 	base *= clamp(1.0+(material-0.49)*1.61+grit*0.31-0.43*vein*rock,0.24,1.58);
 	base *= 1.0 + rock*(strata*0.085 + band*0.052);
@@ -234,6 +240,7 @@ void fragment() {
 		fork += 1.0-smoothstep(0.12,0.28,d);
 		float fissure = min(split_line,fork+0.036)*d;
 		float extent = amount*(0.65+0.39*noise2(uv*4.0));
+		if (distance(site,split_origin)<0.01) extent = min(extent,split_front);
 		float lip = smoothstep(0.006,0.023,fissure)*(1.0-smoothstep(0.023,0.061,fissure));
 		NORMAL = normalize(NORMAL+mat3(VIEW_MATRIX)*offset*lip*max(0.0,extent-d)*1.8);
 		float mask = (1.0-smoothstep(extent*0.6,extent,d))*smoothstep(0.1,0.7,dot(n,axis_n));

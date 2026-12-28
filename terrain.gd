@@ -101,7 +101,7 @@ func excavate(hit: Vector3, radius: float, fallen=null, power=Rules.EXTREME,focu
 			above += Vector3i.UP
 	var dirty = {}
 	for p in removed:
-		fractures.erase(p)
+		if fractures.erase(p): mark_dent(p)
 		if p in recent_cuts: remember_cut(p)
 		update_edges(p)
 		# A changed cell corner can be shared only by samples one layer away.
@@ -117,6 +117,37 @@ func excavate(hit: Vector3, radius: float, fallen=null, power=Rules.EXTREME,focu
 			surface_changed.emit()
 			break
 	return removed
+
+# A solid sample shares eight surface-net corners. Recompute from their
+# original crossings so repeated strikes and reloads never compound offsets.
+const CORNERS = [Vector3i.ZERO,Vector3i.RIGHT,Vector3i.UP,Vector3i.BACK,
+	Vector3i(1,1,0),Vector3i(0,1,1),Vector3i(1,0,1),Vector3i.ONE]
+
+func mark_dent(cell):
+	for corner in CORNERS:
+		var key = cell-corner
+		if sums.has(key):
+			attributes.erase(key)
+			changed[key] = true
+
+func indent(cell):
+	if not fractures.has(cell): return
+	mark_dent(cell)
+	if changed.is_empty(): return
+	flush_points()
+	for index in range(section(cell.y+1),section(cell.y-1)+1):
+		if boundaries.has(index): rebuild_section(index)
+
+func dent_offset(cell,point):
+	var offset = Vector3.ZERO
+	for corner in CORNERS:
+		var cut = fractures.get(cell+corner)
+		if cut==null: continue
+		var delta = point-cut.point
+		if absf(delta.dot(cut.normal))>0.45: continue
+		var falloff = 1.0-smoothstep(0.25,1.12,delta.length())
+		offset -= cut.normal*falloff*0.22*cut.get("fraction",0.4)
+	return offset.limit_length(0.16)
 
 func section(y):
 	return maxi(0,floori(-y / float(HEIGHT)))
@@ -211,6 +242,7 @@ func flush_points():
 			var ledge = sin(point.y*2.61+point.x*0.47-point.z*0.38)
 			var chip = float(hash(cell)&1023)/1023.0-0.5
 			point += normal*face*(0.074*ledge+0.165*chip)
+		if not fractures.is_empty(): point += dent_offset(cell,point)
 		points[cell] = point
 
 	changed.clear()

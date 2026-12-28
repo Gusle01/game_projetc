@@ -38,6 +38,16 @@ var windup = 0.0
 var cycle_scale = 1.0
 var brace = 0.0
 var dirt = 0.0
+var mud = 0.0
+var residue_by_tool = {}
+var release_phase = 0.71
+
+func clean():
+	residue_by_tool.clear()
+	dirt = 0.0
+	mud = 0.0
+	apply_dust()
+
 var dust_color = Color.WHITE
 var embedded = false
 var resistance = 1.0
@@ -185,9 +195,11 @@ const SPADE = preload("res://workshop/spade.res")
 const GRIPS = [preload("res://workshop/spade_glove.res"),preload("res://workshop/drill_glove.res")]
 const WRIST = Vector3(0.069,-0.014,0.116)
 
-func contact(color):
+func contact(color,water=0.0):
+	mud = maxf(water,mud*0.62)
+	release_phase = 0.71+water*0.075
 	dust_color = color if dirt==0.0 else dust_color.lerp(color,0.38)
-	dirt = minf(1.0,dirt+0.16)
+	dirt = minf(1.0,dirt+0.16+0.17*water)
 	if scoop:
 		loaded_soil = not reduced
 		soil_color = color
@@ -201,11 +213,18 @@ func set_wear(fraction):
 
 func apply_dust():
 	if display_only: return
+	for blade in blades: blade.set_shader_parameter("mud",mud)
 	for mat in blades+[glove_material,left_glove,sleeve.get_child(0).material_override]:
 		mat.set_shader_parameter("residue",dust_color)
 		mat.set_shader_parameter("buildup",dirt)
 
 func equip(index,level=0,attachment=0,quality=0,head_level=0,fitting=0):
+	if not display_only and index!=kind:
+		residue_by_tool[kind] = [dirt,mud,dust_color]
+		var saved = residue_by_tool.get(index,[0.0,0.0,Color.WHITE])
+		dirt = saved[0]
+		mud = saved[1]
+		dust_color = saved[2]
 	drilling = false
 	aim_offset = Vector3.ZERO
 	slope_roll = 0.0
@@ -701,8 +720,8 @@ func scoop_soil(t,hit,load_back,strength):
 	spade_pivot = SPADE_EDGE.lerp(Vector3(0,0.495,0.019),buried)
 	blades[0].set_shader_parameter("buried",buried)
 	var drag = 0.0 if reduced else clampf(resistance-0.46,0,1)*0.075
-	var carry = smoothstep(0.26,0.54+drag,t)*(1.0-smoothstep(0.71,1.0,t))
-	var roll = smoothstep(0.39,0.705,t)*(1.0-smoothstep(0.705,1.0,t))
+	var carry = smoothstep(0.26,0.54+drag,t)*(1.0-smoothstep(release_phase,1.0,t))
+	var roll = smoothstep(0.39,release_phase,t)*(1.0-smoothstep(release_phase,1.0,t))
 	var weight = 0.0 if reduced else resistance
 	var rest = grip.position + Vector3(0.015,-0.126,0.095)*load_back
 	# Reach forward on insertion and draw a low arc toward the hip on return.
@@ -729,13 +748,13 @@ func scoop_soil(t,hit,load_back,strength):
 	grip.position = grip.position.lerp(edge-raised*SPADE_EDGE,carry*strength)
 	grip.basis = grip.basis.slerp(raised,carry*strength)*Basis(Vector3.UP,-1.12*roll*strength)
 	if reduced or windup>0: loaded_soil = false
-	scoop.visible = not reduced and windup==0 and t<0.71 and (loaded_soil or t>0.10)
+	scoop.visible = not reduced and windup==0 and t<release_phase and (loaded_soil or t>0.10)
 	if scoop.visible:
 		var tip = smoothstep(0.58,0.76,t)
 		scoop.position = Vector3(-0.105*tip,0.046*(1.0-carry),0.028*tip)
 		var fill = smoothstep(0.0,0.24,t)
 		scoop.scale = Vector3(0.86+0.14*fill,1.0,0.25+0.75*fill)
-	if loaded_soil and t>=0.71:
+	if loaded_soil and t>=release_phase:
 		loaded_soil = false
 		var release = grip.global_transform*Vector3(-0.09,0.46,0.065)
 		soil_released.emit(release,global_basis.orthonormalized()*Vector3(-1.36,0.19,-1.04),soil_color)

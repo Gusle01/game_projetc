@@ -65,11 +65,13 @@ func burst(hit,normal,layer,tint,tool,ore,reduced,partial=false,incoming=Vector3
 	var drift = (normal*0.67+tangent*1.1+Vector3.UP*0.32).normalized()
 	if tool==0:
 		# Only loosen a little dust here. The soil leaves the blade on release.
-		if not reduced: plume(origin,drift,tint,true,true)
+		if not reduced: plume(origin,drift,tint,true,true,get_parent().tool.mud)
 		return
 	if partial:
 		spray(origin,eject,layer,tint.lightened(0.12),2 if reduced else 6,SPEED[layer]*0.69,fast,false,true)
-		if not reduced: plume(origin,drift,tint,false,true)
+		if not reduced:
+			plume(origin,drift,tint,false,true)
+			scatter(origin,eject,layer,tint.lightened(0.08),Vector3.ZERO,false,0.0,true)
 		return
 	spray(origin,eject,layer,tint.lightened(0.16),count,SPEED[layer],fast,false)
 	if reduced: return
@@ -150,11 +152,11 @@ var last_revision = -1
 
 var skip_delay = 0.0
 
-func dump_soil(origin,velocity,tint,loaded=false):
+func dump_soil(origin,velocity,tint,loaded=false,mud=0.0):
 	# Reuse the capped physics pool. This material cannot be picked up.
-	scatter(to_local(origin),Vector3.UP,0,tint,velocity,loaded)
+	scatter(to_local(origin),Vector3.UP,0,tint,velocity,loaded,mud)
 
-func scatter(origin,normal,layer,tint,throw_velocity=Vector3.ZERO,loaded=false):
+func scatter(origin,normal,layer,tint,throw_velocity=Vector3.ZERO,loaded=false,mud=0.0,partial=false):
 	for i in 4:
 		if cursor==chips.size():
 			var node = MeshInstance3D.new()
@@ -166,21 +168,26 @@ func scatter(origin,normal,layer,tint,throw_velocity=Vector3.ZERO,loaded=false):
 		cursor = (cursor+1)%16
 		chip.node.mesh = shard(layer)
 		chip.thrown = loaded
+		chip.mud = mud
 		chip.earth = throw_velocity!=Vector3.ZERO or layer==0
-		chip.node.material_override.roughness = 0.98 if chip.earth else 0.71
+		chip.node.material_override.roughness = 0.98-0.56*mud if chip.earth else 0.71
 		chip.node.material_override.albedo_texture = preload("res://nature/gravelly_sand.res") if chip.earth else preload("res://nature/rock_face.res")
 		chip.node.material_override.uv1_triplanar = true
 		chip.node.material_override.uv1_scale = Vector3.ONE*3.2
 		chip.node.material_override.albedo_color = tint.lightened(randf_range(0.22,0.45))
 		chip.node.position = origin
 		chip.size = randf_range(0.16,0.32) if throw_velocity!=Vector3.ZERO else randf_range(0.74,1.42)
-		if loaded: chip.size = 0.65 if i==0 else randf_range(0.29,0.51)
+		if loaded: chip.size = 0.65+0.19*mud if i==0 else randf_range(0.29,0.51)
 		chip.node.scale = Vector3.ONE*chip.size
 		chip.node.show()
 		if throw_velocity!=Vector3.ZERO:
-			chip.velocity = throw_velocity+Vector3(randf_range(-0.44,0.44),randf_range(-0.28,0.28),randf_range(-0.4,0.4))
+			chip.velocity = throw_velocity+(1.0-0.72*mud)*Vector3(randf_range(-0.44,0.44),randf_range(-0.28,0.28),randf_range(-0.4,0.4))
 		else:
 			chip.velocity = (normal+Vector3(randf_range(-0.8,0.8),randf_range(-0.6,1.0),randf_range(-0.8,0.8))).normalized()*randf_range(1.5,3.4)
+		if partial:
+			chip.size *= 0.52
+			chip.node.scale = Vector3.ONE*chip.size
+			chip.velocity *= 0.72
 		if loaded and i==0: chip.velocity = throw_velocity
 		chip.spin = randf_range(-14,14)
 		chip.axis = Vector3(randf_range(-1,1),1,randf_range(-1,1)).normalized()
@@ -237,8 +244,8 @@ func _physics_process(dt):
 				skip_delay = 0.13
 			# Loose dirt sticks on first contact. Stone skips and rolls, with
 			# smaller chips losing less energy to deformation.
-			var restitution = 0.055 if chip.earth else clampf(0.54-chip.size*0.17,0.24,0.44)
-			var friction = 0.23 if chip.earth else 0.66
+			var restitution = 0.055*(1.0-chip.mud) if chip.earth else clampf(0.54-chip.size*0.17,0.24,0.44)
+			var friction = 0.23-0.19*chip.mud if chip.earth else 0.66
 			chip.velocity = tangent*friction-n*minf(0,chip.velocity.dot(n))*restitution
 			# Transfer glancing momentum to rotation on the contact plane.
 			if tangent.length_squared()>0.09:
@@ -253,7 +260,7 @@ func _physics_process(dt):
 
 static var mist_mesh: QuadMesh
 
-func plume(origin,normal,tint,soft,partial=false):
+func plume(origin,normal,tint,soft,partial=false,mud=0.0):
 	if not mist_mesh:
 		mist_mesh = QuadMesh.new()
 		mist_mesh.size = Vector2.ONE*0.88
@@ -298,7 +305,7 @@ func plume(origin,normal,tint,soft,partial=false):
 	p.angular_velocity_max = 42
 	p.initial_velocity_min = 0.74
 	p.initial_velocity_max = 1.94
-	p.color = Color(tint.lightened(0.28),0.52 if soft else 0.42)
+	p.color = Color(tint.lightened(0.28),0.52*(1.0-0.86*mud) if soft else 0.42)
 	p.color_ramp = Gradient.new()
 	p.color_ramp.colors = PackedColorArray([Color.WHITE,Color(1,1,1,0)])
 	p.scale_amount_curve = Curve.new()

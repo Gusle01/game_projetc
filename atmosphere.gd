@@ -111,6 +111,29 @@ func layer(depth):
 		if depth<[34,49,100,150,201,251,301,370,440][i]: return i
 	return 9
 
+var acoustic_cell = Vector3i.ZERO
+var acoustic_revision = -1
+var openness = 0.0
+
+# Sample the same grid the player excavates. One long shaft alone should
+# sound narrower than a chamber with comparable length in several axes.
+func cavity_size():
+	var cell = Vector3i(game.camera.global_position.round())
+	var terrain = game.terrain
+	if cell==acoustic_cell and terrain.revision==acoustic_revision: return openness
+	acoustic_cell = cell
+	acoustic_revision = terrain.revision
+	var volume = 1.0
+	for axis in terrain.AXES:
+		var span = 1
+		for side in terrain.SIGNS:
+			for i in range(1,8):
+				if terrain.solid(cell+axis*side*i): break
+				span += 1
+		volume *= span
+	openness = smoothstep(1.5,9.0,pow(volume,1.0/3.0))
+	return openness
+
 func update(dt):
 	var depth = 0.5-game.player.position.y if not game.lodge.inside else 0.0
 	blend = smoothstep(0.8,6.5,depth)
@@ -202,4 +225,4 @@ func update(dt):
 	dust.visible = floating
 	dust.emitting = floating
 	art.show_room(room)
-	game.sound.space(blend,room>=0)
+	game.sound.space(blend,room>=0,cavity_size() if blend>0 else 0.0)
