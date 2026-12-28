@@ -51,6 +51,29 @@ func wheel_noise():
 	wav.data = data
 	return wav
 
+# A loose clod disperses gradually. A rock chip makes two short clicks.
+func debris_sound(stone):
+	var wav = AudioStreamWAV.new()
+	wav.format = AudioStreamWAV.FORMAT_16_BITS
+	wav.mix_rate = RATE
+	var data = PackedByteArray()
+	var rng = RandomNumberGenerator.new()
+	rng.seed = 154 if stone else 155
+	var frames = int(RATE*(0.14 if stone else 0.31))
+	data.resize(2*frames)
+	var noise = 0.0
+	for i in frames:
+		var t = float(i)/RATE
+		noise = lerpf(noise,rng.randf_range(-1,1),0.72 if stone else 0.13)
+		var value = noise*1.7*exp(-10*t)+0.44*sin(TAU*(105-140*t)*t)*exp(-28*t)
+		if stone:
+			var click = exp(-92*t)
+			if t>0.052: click += 0.43*exp(-105*(t-0.052))
+			value = (noise+0.38*sin(TAU*1860*t)+0.24*sin(TAU*3010*t))*click
+		data.encode_s16(i*2,clampi(int(value*21000*(1.0-t*RATE/frames)),-32767,32767))
+	wav.data = data
+	return wav
+
 func tone(hz, duration, rough=false):
 	var sample = AudioStreamWAV.new()
 	sample.format = AudioStreamWAV.FORMAT_16_BITS
@@ -198,6 +221,8 @@ func _ready():
 	clips.lamp_off = tone(350,0.085)
 	clips.foot = tone(115,0.115,true)
 	clips.rail_roll = wheel_noise()
+	clips.earth_fall = debris_sound(false)
+	clips.stone_skip = debris_sound(true)
 	clips.boot = tone(84,0.165,true)
 	for layer in Mining.SURFACES.size():
 		clips[Mining.SURFACES[layer]] = contact(layer)
@@ -224,10 +249,11 @@ func _ready():
 	for key in clips:
 		var player = AudioStreamPlayer.new()
 		player.stream = clips[key]
-		if key in Mining.SURFACES or key in AMBIENT or key in ["fracture","drip","swing","foot","boot","dig","blast","steel","solar","drill","ring"]:
+		if key in Mining.SURFACES or key in AMBIENT or key in ["earth_fall","stone_skip","fracture","drip","swing","foot","boot","dig","blast","steel","solar","drill","ring"]:
 			player.bus = cave_bus
 		base_db[key] = -22 if key is int or key in AMBIENT else -10
 		if key is String and key=="swing": base_db[key] = -18
+		if key in ["earth_fall","stone_skip"]: base_db[key] = -19
 		if key in ["foot","boot","drip","fracture","rail_roll"]: base_db[key] = -24
 		player.volume_db = base_db[key]
 		add_child(player)

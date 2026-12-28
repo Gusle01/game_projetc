@@ -32,8 +32,14 @@ static func shard(layer):
 	for j in rim.size():
 		var a = rim[j]
 		var b = rim[(j+1)%rim.size()]
-		for v in [b,a,Vector3(0.16,0.43,0),a,b,Vector3(-0.19,-0.37,0.1)]:
-			st.add_vertex(v*SHAPE[layer]*0.13)
+		for face in [[b,a,Vector3(0.16,0.43,0)],[a,b,Vector3(-0.19,-0.37,0.1)]]:
+			if layer==0:
+				# Round off the soil while keeping the angular fracture faces on rock.
+				var ab = (face[0]+face[1]).normalized()*0.46
+				var bc = (face[1]+face[2]).normalized()*0.44
+				var ca = (face[2]+face[0]).normalized()*0.44
+				face = [face[0],ab,ca,ab,face[1],bc,ca,bc,face[2],ab,bc,ca]
+			for v in face: st.add_vertex(v*SHAPE[layer]*0.13)
 	st.generate_normals()
 	var mesh = st.commit()
 	var mat = StandardMaterial3D.new()
@@ -142,11 +148,13 @@ var chips = []
 var cursor = 0
 var last_revision = -1
 
-func dump_soil(origin,velocity,tint):
-	# Reuse the capped physics pool. This material cannot be picked up.
-	scatter(to_local(origin),Vector3.UP,0,tint,velocity)
+var skip_delay = 0.0
 
-func scatter(origin,normal,layer,tint,throw_velocity=Vector3.ZERO):
+func dump_soil(origin,velocity,tint,loaded=false):
+	# Reuse the capped physics pool. This material cannot be picked up.
+	scatter(to_local(origin),Vector3.UP,0,tint,velocity,loaded)
+
+func scatter(origin,normal,layer,tint,throw_velocity=Vector3.ZERO,loaded=false):
 	for i in 4:
 		if cursor==chips.size():
 			var node = MeshInstance3D.new()
@@ -157,6 +165,7 @@ func scatter(origin,normal,layer,tint,throw_velocity=Vector3.ZERO):
 		var chip = chips[cursor]
 		cursor = (cursor+1)%16
 		chip.node.mesh = shard(layer)
+		chip.thrown = loaded
 		chip.earth = throw_velocity!=Vector3.ZERO or layer==0
 		chip.node.material_override.roughness = 0.98 if chip.earth else 0.71
 		chip.node.material_override.albedo_texture = preload("res://nature/gravelly_sand.res") if chip.earth else preload("res://nature/rock_face.res")
@@ -165,12 +174,14 @@ func scatter(origin,normal,layer,tint,throw_velocity=Vector3.ZERO):
 		chip.node.material_override.albedo_color = tint.lightened(randf_range(0.22,0.45))
 		chip.node.position = origin
 		chip.size = randf_range(0.16,0.32) if throw_velocity!=Vector3.ZERO else randf_range(0.74,1.42)
+		if loaded: chip.size = 0.65 if i==0 else randf_range(0.29,0.51)
 		chip.node.scale = Vector3.ONE*chip.size
 		chip.node.show()
 		if throw_velocity!=Vector3.ZERO:
 			chip.velocity = throw_velocity+Vector3(randf_range(-0.44,0.44),randf_range(-0.28,0.28),randf_range(-0.4,0.4))
 		else:
 			chip.velocity = (normal+Vector3(randf_range(-0.8,0.8),randf_range(-0.6,1.0),randf_range(-0.8,0.8))).normalized()*randf_range(1.5,3.4)
+		if loaded and i==0: chip.velocity = throw_velocity
 		chip.spin = randf_range(-14,14)
 		chip.axis = Vector3(randf_range(-1,1),1,randf_range(-1,1)).normalized()
 		chip.resting = false
@@ -197,6 +208,7 @@ func _process(dt):
 	if not active: set_physics_process(false)
 
 func _physics_process(dt):
+	skip_delay = maxf(0,skip_delay-dt)
 	var terrain = get_parent().terrain
 	var moved = terrain.revision!=last_revision
 	last_revision = terrain.revision
@@ -208,8 +220,9 @@ func _physics_process(dt):
 		chip.resting = false
 		var node = chip.node
 		var radius = 0.038*chip.size
+		var step = chip.velocity*dt+Vector3.DOWN*4.905*dt*dt
 		chip.velocity.y -= 9.81*dt
-		var step = chip.velocity*dt
+		ray.collision_mask = (1|16) if chip.thrown else 1
 		ray.from = node.global_position
 		ray.to = ray.from+step+step.normalized()*radius
 		var contact = space.intersect_ray(ray)
@@ -217,6 +230,11 @@ func _physics_process(dt):
 			var n = contact.normal
 			node.global_position = contact.position+n*(radius+0.001)
 			var tangent = chip.velocity.slide(n)
+			if not chip.earth and skip_delay<=0 and -chip.velocity.dot(n)>2.2:
+				var audio = get_parent().sound
+				audio.players.stone_skip.pitch_scale = 1.35-0.29*chip.size
+				audio.play("stone_skip")
+				skip_delay = 0.13
 			# Loose dirt sticks on first contact. Stone skips and rolls, with
 			# smaller chips losing less energy to deformation.
 			var restitution = 0.055 if chip.earth else clampf(0.54-chip.size*0.17,0.24,0.44)

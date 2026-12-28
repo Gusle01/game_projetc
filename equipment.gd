@@ -30,6 +30,10 @@ var age = 0.0
 var draw_time = 0.0
 var stride_phase = 0.0
 var stride_weight = 0.0
+var aim_offset = Vector3.ZERO
+var slope_roll = 0.0
+var fatigue = 0.0
+var breath_phase = 0.0
 var windup = 0.0
 var cycle_scale = 1.0
 var brace = 0.0
@@ -203,6 +207,8 @@ func apply_dust():
 
 func equip(index,level=0,attachment=0,quality=0,head_level=0,fitting=0):
 	drilling = false
+	aim_offset = Vector3.ZERO
+	slope_roll = 0.0
 	cycle_scale = 1.0
 	feed = 0.0
 	spin = 0.0
@@ -551,7 +557,24 @@ func elbow_for(wrist,side=1):
 	var pole = Vector3(spread*side,-1,-0.18*brace).slide(axis).normalized()
 	return wrist+axis*along+pole*sqrt(maxf(0,FOREARM*FOREARM-along*along))
 
+# The hands are camera-scaled. Project the selected point onto the
+# contact plane so a small head movement doesn't drag the edge sideways.
+func track_contact(point,normal):
+	aim_offset = Vector3.ZERO
+	slope_roll = 0.0
+	if reduced or kind>=2: return
+	var p = to_local(point)
+	if p.z>=0: return
+	var reach = 1.43 if kind==0 else 1.32
+	aim_offset = (Vector3(p.x,p.y,0)*(-reach/p.z)).limit_length(0.16)
+	var n = global_basis.orthonormalized().inverse()*normal
+	var across = Vector3.RIGHT.slide(n)
+	if across.x>0.1: slope_roll = clampf(atan2(across.y,across.x),-0.24,0.24)
+
 func animate(dt, swing, speed):
+	if reduced or (windup==0 and swing==0):
+		aim_offset = Vector3.ZERO
+		slope_roll = 0.0
 	age += dt
 	if rank>=3:
 		var brightness = 0.66 if reduced else 0.72+0.16*sin(age*2.6)+swing*0.4
@@ -596,7 +619,8 @@ func animate(dt, swing, speed):
 	brace = (load_back+0.53*hit-0.35*lift) if kind<2 and not reduced else 0.0
 	var gait = 0.0 if reduced else stride_weight*(1.0-hit)*(1.0-windup)
 	var breath = 0.0 if reduced else (1.0-hit)*(1.0-windup)*(1.0-feed)
-	var sway = breath*0.005*sin(age*1.72)+gait*0.009*sin(stride_phase*2)
+	breath_phase = fmod(breath_phase+dt*(1.72+1.55*fatigue),TAU)
+	var sway = breath*((0.005+0.012*fatigue)*sin(breath_phase)-0.026*fatigue)+gait*0.009*sin(stride_phase*2)
 	grip.position = Vector3(0.385,-0.439+sway,-0.69)
 	if kind<2:
 		var steel = kind==1
@@ -604,7 +628,7 @@ func animate(dt, swing, speed):
 		if steel:
 			# The point, not the centre of the head, lands on the reticle.
 			var contact = Basis.from_euler(PICK_CONTACT)
-			var end = Vector3(0,0,-1.32)-contact*POINT
+			var end = Vector3(0,0,-1.32)+aim_offset-contact*POINT
 			grip.position = grip.position.lerp(end,hit)
 			# Drive from the rear grip, then pull free below the outward arc.
 			var arc = sin(hit*PI)
@@ -688,8 +712,8 @@ func scoop_soil(t,hit,load_back,strength):
 	var pitch = -1.13+0.33*lever
 	if windup>0: pitch -= 0.13*(1.0-pry)*strength
 	var angle = Vector3(pitch,0.41+0.08*lever,0.09-0.055*lever)
-	var blade = Basis.from_euler(angle)
-	var fulcrum = Vector3(0,0,-1.43)
+	var blade = Basis(Vector3.BACK,slope_roll)*Basis.from_euler(angle)
+	var fulcrum = Vector3(0,0,-1.43)+aim_offset
 	if windup>0:
 		fulcrum.z += 0.135*(1.0-plant)*strength
 		fulcrum.y -= 0.015*(1.0-plant)*strength

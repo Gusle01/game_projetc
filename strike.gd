@@ -69,6 +69,8 @@ func cancel(g):
 	prompt = ""
 	duration = 0.0
 	g.tool.windup = 0.0
+	g.tool.aim_offset = Vector3.ZERO
+	g.tool.slope_roll = 0.0
 	g.blasting.clear_cracks()
 	if recoil<=0: return
 	recoil = 0.0
@@ -103,6 +105,7 @@ func advance(g,dt,pressed):
 		elapsed += dt
 	var phase = minf(1.0,elapsed/duration)
 	g.tool.windup = phase
+	g.tool.track_contact(point,normal)
 	# Leave the terrain solid while the player drives the blade and levers
 	# the handle. Only the validated stroke below can release a load.
 	if g.equipped==0 and phase>=0.39 and phase<1.0 and not g.tool.reduced:
@@ -140,6 +143,7 @@ func advance(g,dt,pressed):
 		# The impact may have changed durability or stamina for the next stroke.
 		g.cooldown = maxf(0.025,cycle-elapsed)
 		g.stroke_time = g.cooldown
+		if not g.haul.carried.is_empty(): g.haul.dump_left = g.stroke_time+dt
 		g.guide.strike_interval = g.cooldown
 
 func kick(tool,partial=false,ore=false):

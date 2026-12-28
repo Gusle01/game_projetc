@@ -8,6 +8,7 @@ var cargo = Vector2i.ZERO
 var piles = {}
 var pending = []
 var carried = []
+var airborne = []
 var dump_left = 0.0
 var ready_to_settle = []
 # Index by depth so aiming and merging never scan the entire 500 m shaft.
@@ -31,6 +32,7 @@ func value():
 
 func state():
 	var entries = pending+ready_to_settle
+	for flight in airborne: entries.append([flight.target,flight.amount])
 	for load in carried: entries.append([load[0],load[1]])
 	for pos in piles: entries.append([pos,piles[pos]])
 	return {"cargo":cargo,"entries":entries}
@@ -47,7 +49,9 @@ func restore(data):
 		if item is Array and item.size()==2 and item[0] is Vector3 and item[0].is_finite() and valid(item[1]) and units(item[1])>0:
 			pending.append(item)
 
-func release_load(_origin=Vector3.ZERO,_velocity=Vector3.ZERO,_color=Color.WHITE):
+func release_load(origin=Vector3.ZERO,velocity=Vector3.ZERO,tint=Color.WHITE):
+	if carried.is_empty() and velocity!=Vector3.ZERO:
+		game.mining.dump_soil(origin,velocity,tint)
 	# Query after the excavated section has re-entered the physics world.
 	var space = get_world_3d().direct_space_state
 	for load in carried:
@@ -59,8 +63,33 @@ func release_load(_origin=Vector3.ZERO,_velocity=Vector3.ZERO,_color=Color.WHITE
 			var floor_hit = space.intersect_ray(down)
 			if floor_hit and floor_hit.collider==game.terrain and floor_hit.normal.y>0.58:
 				point = floor_hit.position
-		pending.append([point,load[1]])
+		if velocity==Vector3.ZERO or origin.distance_to(point)>5.0:
+			pending.append([point,load[1]])
+			continue
+		# Aim for the selected floor, then sweep each step in case a wall
+		# or a newly exposed ledge intercepts the load.
+		var time = clampf(origin.distance_to(point)/3.8,0.39,0.82)
+		var launch = (point-origin)/time+Vector3.UP*4.905*time
+		airborne.append({"pos":origin,"velocity":launch,"target":point,"amount":load[1],"left":time})
+		game.mining.dump_soil(origin,launch,tint,true)
 	carried.clear()
+
+func advance_soil(dt):
+	var space = get_world_3d().direct_space_state
+	for i in range(airborne.size()-1,-1,-1):
+		var f = airborne[i]
+		var step = minf(dt,f.left)
+		var end = f.pos+f.velocity*step+Vector3.DOWN*4.905*step*step
+		var hit = space.intersect_ray(PhysicsRayQueryParameters3D.create(f.pos,end,1|16))
+		f.velocity.y -= 9.81*step
+		f.left -= step
+		f.pos = end
+		if not hit and f.left>0.00001: continue
+		var landing = hit.position+hit.normal*0.035 if hit else f.target
+		pending.append([landing,f.amount])
+		airborne.remove_at(i)
+		game.sound.players.earth_fall.pitch_scale = clampf(1.12-0.025*units(f.amount),0.76,1.1)
+		game.sound.play("earth_fall")
 
 func collect_cut(cells,hit,by_hand=false):
 	if cells.is_empty(): return
@@ -147,6 +176,7 @@ func settle():
 	ready_to_settle.clear()
 
 func _physics_process(dt):
+	if not airborne.is_empty() and not game.menu.visible: advance_soil(dt)
 	# Switching tools or skipping an animation must not lose the soil.
 	if not carried.is_empty() and not game.menu.visible:
 		dump_left -= dt

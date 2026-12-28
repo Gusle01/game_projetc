@@ -279,7 +279,6 @@ func _ready():
 	lamp.omni_range = 6
 	lamp.light_energy = 0.0
 	camera.add_child(tool)
-	tool.soil_released.connect(mining.dump_soil)
 	equip(0)
 	add_child(hud)
 	menu.exit_shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -847,6 +846,8 @@ func _physics_process(dt):
 	strike.settle(camera,dt,tool.reduced)
 	swing = max(0,swing-dt/stroke_time)
 	step_player(dt)
+	var exertion = 1.0-smoothstep(0.0,0.4,stamina/float(maximum))
+	tool.fatigue = lerpf(tool.fatigue,exertion,1.0-exp(-dt*2.5))
 	tool.animate(dt,swing,Vector2(player.velocity.x,player.velocity.z).length())
 
 func step_player(dt):
