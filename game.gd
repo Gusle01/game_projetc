@@ -882,7 +882,7 @@ func _physics_process(dt):
 	swing = max(0,swing-dt/stroke_time)
 	step_player(dt)
 	var exertion = 1.0-smoothstep(0.0,0.4,stamina/float(maximum))
-	work_load = maxf(0,work_load-dt*(0.085 if swing>0 or strike.duration>0 else 0.38))
+	work_load = maxf(0,work_load-dt*(2 if building.services.ventilated else 1)*(0.085 if swing>0 or strike.duration>0 else 0.38))
 	tool.fatigue = lerpf(tool.fatigue,maxf(exertion,work_load*0.8),1.0-exp(-dt*2.5))
 	tool.follow_aim(dt,player.rotation.y,camera.rotation.x)
 	tool.animate(dt,swing,Vector2(player.velocity.x,player.velocity.z).length())
@@ -917,7 +917,9 @@ func step_player(dt):
 	if lighting_timer<=0 or abs(village.daylight-smoothstep(-0.17,0.32,sin(TAU*(day_time-0.25))))>0.1:
 		village.update(day_time)
 		lighting_timer = 0.1
+	building.services.tick(dt)
 	atmosphere.update(dt)
+	building.water_tick(dt)
 	building.lighting(dt)
 	sound.ambience(dt,0.5-player.position.y,village.daylight,village.weather.rain if village.weather.outdoors() else 0.0)
 	if DisplayServer.get_name() != "headless" and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
@@ -937,7 +939,7 @@ func step_player(dt):
 	tool.burden = minf(1.0,pack_load*0.6+(0.0 if rail.parked else haul.load_ratio()))
 	vel *= 1.0-0.12*pack_load
 	if player.is_on_floor() and player.position.y< -8:
-		vel *= 1.0-0.14*atmosphere.seepage.mud_at(player.position)
+		vel *= 1.0-maxf(0.14*atmosphere.seepage.mud_at(player.position),building.water_depth*0.7)
 	if rail.pushing:
 		vel *= 0.71-0.12*haul.load_ratio()
 		var previous = Vector3(player.velocity.x,0,player.velocity.z)
@@ -1001,6 +1003,8 @@ func step_player(dt):
 		hud.interaction = Loc.t("내 집  ·  박물관과 제작대")
 	elif building.selecting>=0:
 		hint.text = building.NAMES[building.selecting]+(Loc.t("   ·   좌클릭 설치") if building.ready_to_place else Loc.t("   ·   설치 불가"))+Loc.t("   /   우클릭 취소")
+		if building.selecting>=8 and building.ready_to_place:
+			hint.text += "   ·   "+building.services.placement_hint(building.selecting,building.preview.position)
 	elif building.target!=null:
 		hud.interaction = building.prompt()
 	elif risk.active>=0:

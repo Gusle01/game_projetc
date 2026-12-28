@@ -194,6 +194,7 @@ func _draw():
 		return
 	draw_hints()
 	draw_stats()
+	game.building.draw_water(self)
 	if game.graphics.show_fps:
 		draw_style_box(panel,Rect2(585,20,110,32))
 		var fps = Engine.get_frames_per_second()

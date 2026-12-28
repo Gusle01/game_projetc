@@ -156,6 +156,7 @@ func flow(dt,active):
 		pulses = 0
 		return
 	accumulate(bed.position)
+	if bed.position.y<=-18: game.building.inflow(bed.position)
 	pulses -= 1
 	next_pulse = 0.68
 	if not game.tool.reduced:

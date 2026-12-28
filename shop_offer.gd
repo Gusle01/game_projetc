@@ -66,6 +66,13 @@ func _draw():
 		chip.set_corner_radius_all(6)
 		draw_style_box(chip,Rect2(left,12,26,24))
 		draw_string(font,Vector2(left,30),shortcut_key,HORIZONTAL_ALIGNMENT_CENTER,26,16 if shortcut_key.length()==1 else 10,Color("152e38"))
+	if size.y<50 and symbol<0 and not primary:
+		var span = font.get_string_size(price,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x
+		var start_x = left+minf(325,size.x-span-280)
+		draw_string(font,Vector2(left,28),title,HORIZONTAL_ALIGNMENT_LEFT,start_x-left-10,16,ink)
+		draw_string(font,Vector2(start_x,28),detail,HORIZONTAL_ALIGNMENT_LEFT,size.x-start_x-span-34,14,muted)
+		draw_string(font,Vector2(size.x-160,28),price,HORIZONTAL_ALIGNMENT_RIGHT,141,16,Color("ffdc8b"))
+		return
 	var right = maxf(font.get_string_size(price,HORIZONTAL_ALIGNMENT_LEFT,-1,20).x,font.get_string_size(status,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x)
 	var space = size.x-40-left-right
 	var start = left+(35 if primary else 0)

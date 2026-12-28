@@ -74,6 +74,8 @@ func make(item,preview=false):
 		7:
 			for j in 4: part(root,0,0.11+j*0.19,0,1.26,0.17,0.52,TIMBER if j%2 else "ce8855").rotate_y(j*0.09)
 			for x in [-0.38,0.38]: part(root,x,0.39,0,0.09,0.82,0.7,IRON)
+		8,9,10,11,12:
+			machine(root,item.kind)
 	# Placement ghosts keep their unshaded red/green preview materials.
 	if not preview:
 		for board in root.get_children():
@@ -87,3 +89,71 @@ func make(item,preview=false):
 			mat.set_shader_parameter("grain_axis",board.mesh.size.max_axis_index())
 			board.material_override = mat
 	return root
+
+func drum(root,p,r,length,tint):
+	var node = part(root,p.x,p.y,p.z,1,1,1,tint)
+	var shape = CylinderMesh.new()
+	shape.top_radius = r
+	shape.bottom_radius = r
+	shape.height = length
+	shape.radial_segments = 20
+	node.mesh = shape
+	node.rotation.x = PI/2
+	node.material_override.metallic = 0.54
+	return node
+
+func machine(root,kind):
+	var size = game.building.SIZE[kind]
+	var w = size.x
+	var z = size.z*0.5
+	var amber = "e49a32"
+	var teal = "258b96"
+	var dark = "15242e"
+	part(root,0,0.06,0,w,0.12,size.z,IRON)
+	match kind:
+		8:
+			part(root,0,0.38,0,w*0.83,0.54,0.65,dark)
+			part(root,0,0.72,0,w*0.87,0.17,0.69,amber)
+			for x in [-0.55,0.55]:
+				for side in [-1,1]: part(root,x,0.47,side*0.36,0.062,0.85,0.06,IRON)
+				part(root,x,0.905,0,0.065,0.062,0.78,IRON)
+			for i in 6: part(root,-0.19,0.21+i*0.068,0.34,0.48,0.024,0.032,"687884")
+			part(root,0.29,0.4,0.34,0.31,0.35,0.05,amber)
+			drum(root,Vector3(0.29,0.46,0.38),0.095,0.06,dark)
+			part(root,0.29,0.46,0.417,0.014,0.13,0.01,"fff4ce").rotate_z(-0.53)
+		9:
+			drum(root,Vector3(0,0.41,-0.05),0.265,0.56,teal)
+			for i in 5: drum(root,Vector3(0,0.41,-0.3+i*0.085),0.285,0.025,IRON)
+			drum(root,Vector3(0,0.41,0.22),0.31,0.17,amber)
+			drum(root,Vector3(0,0.41,0.345),0.146,0.13,IRON)
+			drum(root,Vector3(0,0.41,0.415),0.099,0.02,dark)
+			part(root,0,0.73,0,0.35,0.14,0.26,teal)
+		10:
+			part(root,0,0.17,0,0.5,0.16,0.49,teal)
+			for i in 6: part(root,-0.195+i*0.078,0.258,0,0.04,0.021,0.39,dark)
+			for side in [-1,1]: part(root,side*0.26,0.16,0,0.04,0.24,0.55,BRASS)
+		11:
+			for x in [-0.39,0.39]: part(root,x,0.42,0,0.065,0.8,0.18,IRON)
+			drum(root,Vector3(0,0.75,0),0.51,0.48,amber)
+			drum(root,Vector3(0,0.75,0.24),0.45,0.04,dark)
+			var rotor = drum(root,Vector3(0,0.75,0.285),0.11,0.09,IRON)
+			rotor.name = "Rotor"
+			rotor.rotation = Vector3.ZERO
+			rotor.mesh = SphereMesh.new()
+			rotor.mesh.radius = 0.11
+			rotor.mesh.height = 0.22
+			for i in 6:
+				var angle = i*TAU/6
+				var blade = part(rotor,cos(angle)*0.24,sin(angle)*0.24,0,0.34,0.11,0.046,"9ab6bc")
+				blade.rotation.z = angle+0.23
+			for i in 5:
+				var x = (i-2)*0.16
+				part(root,x,0.75,0.4,0.018,2*sqrt(0.21-x*x),0.018,IRON)
+		12:
+			part(root,0,0.83,0,0.073,1.6,0.073,IRON)
+			for side in [-1,1]:
+				part(root,side*0.17,0.48,0,0.043,0.94,0.045,amber).rotate_z(side*0.39)
+			part(root,0,1.64,0,0.83,0.47,0.19,amber)
+			part(root,0,1.64,0.1,0.74,0.38,0.05,dark)
+			part(root,0,1.64,0.134,0.66,0.31,0.03,"bbebff",2.4).name = "Panel"
+	part(root,0,size.y-0.058,z,0.14,0.056,0.044,"63ffd4",1.5).name = "Indicator"

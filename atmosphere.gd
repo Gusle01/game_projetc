@@ -231,7 +231,7 @@ func update(dt):
 	var floating = quality>0 and blend>0.7 and not quiet and not inside and DisplayServer.get_name()!="headless"
 	var water = depth>8 and not inside and zone not in [6,8]
 	game.terrain.mat.set_shader_parameter("groundwater",water)
-	dust.mesh.material.set_shader_parameter("scatter",Vector2(lerpf(0.75,1.45,deep),tan(deg_to_rad(beam.spot_angle))))
+	dust.mesh.material.set_shader_parameter("scatter",Vector2(lerpf(0.75,1.45,deep)*(0.28 if game.building.services.ventilated else 1.0),tan(deg_to_rad(beam.spot_angle))))
 	seepage.flow(dt,water)
 	if not (water and floating): seepage.basins(dt)
 	seepage.update(dt,water and floating)
