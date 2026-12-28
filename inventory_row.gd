@@ -1,132 +1,188 @@
-extends HBoxContainer
+extends Control
 
 const Loc = preload("res://locales.gd")
+const Palette = preload("res://ui_skin.gd")
+const Assay = preload("res://assay.gd")
 
 var menu
 var kind = -1
-var icon = preload("res://loot_icon.gd").new()
+var icon
 var item = Label.new()
-var selling = Label.new()
-var price = Label.new()
+var selling
+var sale_caption
+var price
 var hold: Button
 var drop: Button
 var heading = false
-var reserved
-var discard
 var stripe = StyleBoxFlat.new()
+var grade
+var count
+var slot
+var mode: Button
+var hovered = false
 
-func column(node,width):
+func place(node,x,y,w,h):
+	node.position = Vector2(x,y)
+	node.size = Vector2(w,h)
+
+func label(node,px,right=false):
 	add_child(node)
-	node.custom_minimum_size.x = width
-	if node is Label:
-		node.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		node.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		node.add_theme_font_size_override("font_size",16 if heading else 18)
-		node.add_theme_color_override("font_color",Color("9bc9cd" if heading else "e4f6f5"))
+	node.mouse_filter = MOUSE_FILTER_IGNORE
+	node.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	node.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT if right else HORIZONTAL_ALIGNMENT_LEFT
+	node.add_theme_font_size_override("font_size",px)
+	node.clip_text = true
 
 func setup(owner,header=false):
 	menu = owner
 	heading = header
-	add_theme_constant_override("separation",10)
-	custom_minimum_size.y = 24 if heading else 46
-	stripe.set_corner_radius_all(10)
-	stripe.bg_color = Color("22424b")
-	var slot = Control.new()
-	column(slot,44)
-	slot.add_child(icon)
-	icon.position.x = -8
-	column(item,173)
-	item.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	item.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	column(selling,70)
-	column(price,104)
+	size_flags_horizontal = SIZE_EXPAND_FILL
+	custom_minimum_size = Vector2(0,35) if heading else Vector2(232,132)
+	label(item,16 if heading else 18)
 	if heading:
-		reserved = Label.new()
-		column(reserved,106)
-		discard = Label.new()
-		column(discard,96)
+		item.add_theme_color_override("font_color",Color(Palette.MUTED))
+		mode = menu.choice("",menu.toggle_common,self)
+		mode.toggle_mode = true
+		mode.add_theme_font_size_override("font_size",16)
+		for state in ["normal","hover","pressed","hover_pressed"]:
+			var bg = menu.style(Palette.ROW if state=="normal" else (Palette.HOVER if state=="hover" else "176c62"))
+			bg.content_margin_top = 2
+			bg.content_margin_bottom = 2
+			mode.add_theme_stylebox_override(state,bg)
 		refresh_heading()
+	else:
+		icon = preload("res://loot_icon.gd").new()
+		grade = Label.new()
+		count = Label.new()
+		slot = Control.new()
+		selling = Label.new()
+		sale_caption = Label.new()
+		price = Label.new()
+		stripe.set_corner_radius_all(10)
+		add_child(slot)
+		slot.mouse_filter = MOUSE_FILTER_IGNORE
+		slot.add_child(icon)
+		icon.mouse_filter = MOUSE_FILTER_IGNORE
+		icon.scale = Vector2.ONE*1.42
+		label(grade,14)
+		label(count,17,true)
+		label(sale_caption,15)
+		sale_caption.add_theme_color_override("font_color",Color(Palette.MUTED))
+		label(selling,15)
+		label(price,16,true)
+		hold = menu.choice("",toggle_hold,self)
+		drop = menu.choice("",drop_one,self)
+		for b in [hold,drop]:
+			b.add_theme_font_size_override("font_size",15)
+			for state in ["normal","hover","pressed","disabled"]:
+				var bg = menu.style({"normal":"29505f","hover":"397784","pressed":"19665a","disabled":"192f39"}[state],6)
+				bg.set_content_margin_all(2)
+				b.add_theme_stylebox_override(state,bg)
+		item.mouse_filter = MOUSE_FILTER_STOP
+		item.gui_input.connect(inspect_item)
+		gui_input.connect(inspect_item)
+		for area in [self,item]:
+			area.mouse_entered.connect(highlight.bind(true))
+			area.mouse_exited.connect(highlight.bind(false))
+	resized.connect(arrange)
+
+func highlight(on):
+	hovered = on
+	queue_redraw()
+
+func arrange():
+	if heading:
+		custom_minimum_size.y = maxf(35,maxf(item.get_combined_minimum_size().y,mode.get_combined_minimum_size().y))
+		place(item,4,0,size.x-(190 if mode.visible else 8),custom_minimum_size.y)
+		place(mode,size.x-182,0,182,custom_minimum_size.y)
 		return
-	item.gui_input.connect(inspect_item)
-	slot.gui_input.connect(inspect_item)
-	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hold = Button.new()
-	drop = Button.new()
-	for button in [hold,drop]:
-		column(button,106 if button==hold else 96)
-		button.add_theme_font_size_override("font_size",16)
-		for state in ["normal","hover","pressed","disabled"]:
-			var bg = menu.style({"normal":"2b5460","hover":"397784","pressed":"19665a","disabled":"19343d"}[state],9)
-			bg.content_margin_left = 4
-			bg.content_margin_right = 4
-			bg.content_margin_top = 6
-			bg.content_margin_bottom = 6
-			button.add_theme_stylebox_override(state,bg)
-		button.add_theme_color_override("font_disabled_color",Color("9ab4b8"))
-		button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	hold.pressed.connect(toggle_hold)
-	drop.pressed.connect(drop_one)
+	var top = maxf(28,item.get_combined_minimum_size().y)
+	var meta = maxf(22,maxf(grade.get_combined_minimum_size().y,count.get_combined_minimum_size().y))
+	var rule = 9+top+meta
+	var line = maxf(24,maxf(selling.get_combined_minimum_size().y,price.get_combined_minimum_size().y))
+	var button_y = rule+8+line
+	var height = maxf(33,maxf(hold.get_combined_minimum_size().y,drop.get_combined_minimum_size().y))
+	custom_minimum_size.y = button_y+height+8
+	place(slot,-9,(rule-59)*0.5,78,42)
+	place(item,70,6,size.x-81,top)
+	place(grade,70,6+top,size.x-134,meta)
+	place(count,size.x-64,6+top,52,meta)
+	place(sale_caption,12,rule+2,36,line)
+	place(selling,51,rule+2,60,line)
+	place(price,size.x*0.48,rule+2,size.x*0.52-12,line)
+	place(hold,8,button_y,size.x-(112 if drop.visible else 16),height)
+	place(drop,size.x-98,button_y,90,height)
 
 func _draw():
 	if heading: return
-	if kind<0:
-		draw_line(Vector2(10,size.y-1),Vector2(size.x-10,size.y-1),Color("34505a"),1)
-	else:
-		draw_style_box(stripe,Rect2(0,0,hold.position.x-8,size.y))
+	stripe.set_border_width_all(2 if hovered and kind>=0 else 1)
+	draw_style_box(stripe,Rect2(Vector2.ZERO,size))
+	if kind<0: return
+	if menu.game.held.has(kind):
+		var lock = Color(Palette.GOLD)
+		draw_circle(Vector2(15,15),11,Color(Palette.PANEL))
+		draw_arc(Vector2(15,14),4,PI,TAU,12,lock,2,true)
+		draw_rect(Rect2(9,14,12,8),lock)
+		draw_circle(Vector2(15,18),1.6,Color(Palette.PANEL))
+	draw_line(Vector2(12,price.position.y-2),Vector2(size.x-12,price.position.y-2),Color("ffffff25"),1)
 
 func display(id):
 	show()
 	kind = id
 	queue_redraw()
 	if heading:
-		get_child(-1).visible = menu.shop==-1
 		refresh_heading()
 		return
 	for node in get_children(): node.visible = id>=0
 	if id<0:
-		custom_minimum_size.y = menu.inventory[0].get_combined_minimum_size().y
+		stripe.bg_color = Color("102a35")
+		stripe.border_color = Color("27434b")
 		return
-	custom_minimum_size.y = 46
 	var g = menu.game
 	var n = g.bag.count(kind)
-	var kept = g.reserved(kind)
+	var reserved = g.reserved(kind)
+	var kept = g.sale_kept(kind,menu.common_mode())
 	var locked = g.held.has(kind)
 	var tier = g.Catalog.TIERS[kind]
+	var tint = Color(g.Catalog.TINTS[tier])
+	stripe.border_color = tint
+	stripe.bg_color = Color("142f3c").lerp(tint,0.065)
 	icon.set_kind(kind)
-	item.text = "%s  × %d" % [g.LOOT[kind],n]
-	item.add_theme_color_override("font_color",Color(g.Catalog.TINTS[tier]))
-	if g.quality.bag.has(kind):
-		item.text = "✦ "+item.text
-		item.add_theme_color_override("font_color",Color(g.quality.COLORS[g.quality.bag[kind].back()]))
-	var inspectable = menu.shop==-1 and preload("res://assay.gd").FEED.has(kind)
-	item.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if inspectable else Control.CURSOR_ARROW
-	if inspectable: item.text += "  ⤢"
-	item.mouse_filter = Control.MOUSE_FILTER_STOP
+	var inspectable = menu.shop==-1 and Assay.FEED.has(kind)
+	item.text = g.LOOT[kind]+("  ⤢" if inspectable else "")
+	var px = 18
+	while px>11 and item.get_theme_font("font").get_string_size(item.text,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x>150: px -= 1
+	item.add_theme_font_size_override("font_size",px)
+	item.mouse_default_cursor_shape = CURSOR_POINTING_HAND if inspectable else CURSOR_ARROW
+	mouse_default_cursor_shape = item.mouse_default_cursor_shape
+	count.text = "× %d"%n
+	grade.text = g.Catalog.LABELS[tier]+("  ✦" if g.quality.bag.has(kind) else "")
+	grade.add_theme_color_override("font_color",tint)
+	sale_caption.text = Loc.t("판매")
 	selling.text = Loc.t("%d개") % (n-kept)
-	price.text = g.hud.money(g.quality.sell_amount(kind,n-kept)) if n>kept else Loc.t("전량 보관")
-	var color = Color("ffdc90" if n==kept else "8fe9ce")
+	price.text = g.hud.money(g.sale_value(kind,n-kept,menu.common_mode())) if n>kept else Loc.t("전량 보관")
+	var color = Color(Palette.GOLD if n==kept else Palette.MINT)
 	price.add_theme_color_override("font_color",color)
 	selling.add_theme_color_override("font_color",color)
-	stripe.bg_color = Color("3e3c31" if n==kept else "193944")
-	var skin = preload("res://ui_skin.gd")
-	skin.accent(stripe,skin.GOLD if kept else g.Catalog.TINTS[tier])
-	get_child(0).mouse_default_cursor_shape = item.mouse_default_cursor_shape
 	var automatic = Loc.t("예약") if g.orders.required(kind)>0 else Loc.t("재료")
-	hold.text = Loc.t("보관 해제") if locked else (Loc.t("%s %d개") % [automatic,kept] if kept>0 else Loc.t("전부 보관"))
-	hold.disabled = not locked and kept==n
+	hold.text = Loc.t("잠금 해제") if locked else (Loc.t("%s %d개")%[automatic,reserved] if reserved==n else Loc.t("잠금"))
+	hold.disabled = not locked and reserved==n
 	hold.tooltip_text = Loc.t("수동 보관을 해제해도 제작·납품·강화에 필요한 수량은 남아요.") if locked else (Loc.t("목표에 필요한 수량을 자동으로 보관 중이에요.") if hold.disabled else Loc.t("이 품목을 모두 판매에서 제외합니다."))
-	hold.add_theme_color_override("font_color",Color("ffdb87") if kept>0 else Color.WHITE)
+	hold.add_theme_color_override("font_color",Color(Palette.GOLD) if locked else Color.WHITE)
 	drop.visible = menu.shop==-1
-	drop.disabled = kind in g.Catalog.CHESTS or kind==g.Catalog.SEALED or n==kept
+	drop.disabled = kind in g.Catalog.CHESTS or kind==g.Catalog.SEALED or n==reserved
 	drop.text = Loc.t("1개 놓기")
-	drop.tooltip_text = Loc.t("상자 보물, 봉인된 유물, 보관분은 내려놓을 수 없어요.") if drop.disabled else Loc.t("발밑에 하나 내려놓기 · F로 회수")
+	drop.tooltip_text = Loc.t("상자 보물, 봉인된 유물, 보관분은 내려놓을 수 없어요.") if drop.disabled else g.keys.text(Loc.t("발밑에 하나 내려놓기 · F로 회수"))
 	if not drop.disabled and g.quality.bag.has(kind): drop.tooltip_text += "   ·   "+g.quality.label(menu.drop_grade(kind))
+	arrange()
 
 func inspect_item(event):
-	if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and event.pressed:
-		menu.examine(kind)
+	if kind<0 or not event is InputEventMouseButton or not event.pressed: return
+	if event.button_index==MOUSE_BUTTON_LEFT: menu.examine(kind)
+	elif event.button_index==MOUSE_BUTTON_RIGHT and not hold.disabled: toggle_hold()
 
 func toggle_hold():
+	if kind<0: return
 	var g = menu.game
 	if g.held.has(kind): g.held.erase(kind)
 	else: g.held[kind] = true
@@ -137,8 +193,9 @@ func drop_one():
 	menu.discard_one(kind)
 
 func refresh_heading():
-	item.text = Loc.t("품목 · 클릭해 관찰") if menu.shop==-1 else Loc.t("품목  ×  보유량")
-	selling.text = Loc.t("판매 수량")
-	price.text = Loc.t("기본 금액")
-	reserved.text = Loc.t("판매 제외")
-	discard.text = Loc.t("내려놓기")
+	item.text = Loc.t("품목  ×  보유량")+"    ·    "+Loc.t("판매 수량")+" / "+Loc.t("시세 반영 금액")+"    ·    "+Loc.t("우클릭으로 잠금")
+	mode.visible = menu.shop==0
+	mode.set_pressed_no_signal(menu.common_only)
+	mode.text = ("✓  " if menu.common_only else "")+Loc.t("일반만 판매")
+	mode.tooltip_text = Loc.t("희귀 이상 품목과 고급 이상 광석을 판매에서 제외합니다.")
+	arrange()

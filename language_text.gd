@@ -2,6 +2,18 @@ extends RefCounted
 
 # Korean source text → English, Japanese
 const TEXT = {
+	"판매": ["Sell","売却"],
+	"시세 반영 금액": ["Market value","相場反映額"],
+	"거래 전 금액 %s   ·   보너스와 구조비 별도": ["Market value %s   ·   Before bonuses and fees","相場反映額 %s   ·   ボーナスと救助費用は別"],
+	"판매할 일반 품목이 없어요. 희귀 품목과 고품질 광석은 남겨 둡니다.": ["No common items to sell. Rare finds and better grades are protected.","売却できる一般品がありません。レア品と高品質の鉱石は保護中です。"],
+	"잠금 해제": ["Unlock","解除"],
+	"잠금": ["Lock","ロック"],
+	"우클릭으로 잠금": ["Right-click to lock","右クリックでロック"],
+	"일반만 판매": ["Common only","一般のみ売却"],
+	"희귀 이상 품목과 고급 이상 광석을 판매에서 제외합니다.": ["Keep rare or better items and all improved ore grades.","レア以上の品と高級以上の鉱石は残します。"],
+	"일반 품목만 매입할게. 좋은 광석은 남겨 둘게.": ["I’ll buy common items and leave your higher grades alone.","一般の品だけ買うよ。上質な鉱石は残しておくね。"],
+	"일반 품목 판매   +%d원": ["Sell common   +₩%d","一般品を売却   +%dウォン"],
+	"일반 판매 보호": ["Protected by common-only sale","一般のみ売却で保護中"],
 	"판매 %d개   ·   보관 %d개   ·   매입소 실수령 %s": ["Sell %d   ·   Held %d   ·   Market payout %s","売却 %d個   ·   保護 %d個   ·   買取受取額 %s"],
 	"%s 수리비 %s   ·   지상 공방에서 장비 정비 선택": ["%s repair %s   ·   Choose maintenance at the surface workshop","%sの修理費 %s   ·   地上の工房で装備整備を選択"],
 	"현재 구조 비용 %s   ·   탐험 준비에서 요청 전 비용 확인": ["Rescue fee %s   ·   Review before requesting in Trip prep","現在の救助費用 %s   ·   探検準備で要請前に確認"],

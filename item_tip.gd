@@ -127,7 +127,7 @@ func item_at(point):
 	if menu.shop in [-1,0]:
 		for row in menu.inventory:
 			if not row.visible or row.kind<0: continue
-			if row.get_global_rect().has_point(point) and point.x<row.hold.global_position.x: return row.kind
+			if row.get_global_rect().has_point(point) and point.y<row.hold.global_position.y: return row.kind
 	else:
 		for i in menu.rows.size():
 			var row = menu.rows[i]
@@ -177,6 +177,10 @@ func describe(g,id):
 				break
 		if uses.is_empty(): uses.append(Loc.t("판매 후에도 집 전시실에서 복제품을 볼 수 있어요."))
 	var count = g.bag.count(id)
+	if menu.shop in [-1,0] and count>0:
+		var sellable = count-g.sale_kept(id,menu.common_mode())
+		var value = g.sale_value(id,sellable,menu.common_mode())
+		uses.append(Loc.t("거래 전 금액 %s   ·   보너스와 구조비 별도")%g.hud.money(value))
 	if g.quality.bag.has(id): uses.append_array(g.quality.breakdown(id,count))
 	if g.quality.first.has(id):
 		var first = g.quality.first[id]
@@ -184,25 +188,26 @@ func describe(g,id):
 		if id in g.quality.MINERALS:
 			var best = g.quality.best[id]
 			uses.append(Loc.t("최고 품질   ·   %s   ·   %s") % [g.quality.label(best),g.hud.money(g.quality.value(id,best))])
-	var kept = g.reserved(id)
+	var kept = g.sale_kept(id,menu.common_mode())
 	var status = Loc.t("가방 %d개   ·   판매 가능 %d개   ·   보관 %d개") % [count,count-kept,kept]
 	if g.workshop.cargo.has(id): status += Loc.t("   ·   창고 %d개") % g.workshop.cargo.count(id)
 	var note = Loc.t("판매해도 발견 기록은 남아요.")
 	if g.held.has(id): note = Loc.t("직접 보관 중   ·   가방에서 보관을 해제할 수 있어요.")
+	elif kept>g.reserved(id): note = Loc.t("일반 판매 보호")
 	elif kept>0: note = Loc.t("제작·납품·강화에 필요한 수량을 자동 보관 중이에요.")
 	elif id in Catalog.CHESTS: note = Loc.t("판매해도 의뢰 기록과 장신구 효과가 남아요.")
 	return [uses,status,note]
 
-func line_at(x,y,value,c,px):
+func line_at(x,y,value,c,px,pad=14):
 	var font = ThemeDB.fallback_font
-	while px>12 and font.get_string_size(value,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x>size.x-x-14: px -= 1
+	while px>12 and font.get_string_size(value,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x>size.x-x-pad: px -= 1
 	draw_string(font,Vector2(x,y),value,HORIZONTAL_ALIGNMENT_LEFT,-1,px,Color(c))
 
 func _draw():
 	if kind<0: return
 	draw_style_box(frame,Rect2(Vector2.ZERO,size))
 	var tier = Catalog.TIERS[kind]
-	line_at(65,39,Catalog.NAMES[kind]+"    "+Catalog.LABELS[tier],Catalog.TINTS[tier],21)
+	line_at(65,39,Catalog.NAMES[kind]+"    "+Catalog.LABELS[tier],Catalog.TINTS[tier],21,161)
 	draw_string(ThemeDB.fallback_font,Vector2(size.x-163,39),Loc.t("기본가")+" "+menu.game.hud.money(Catalog.VALUES[kind]),HORIZONTAL_ALIGNMENT_RIGHT,143,17,Color("ffdc90"))
 	line_at(20,71,FLAVOR[kind],"dfebee",17)
 	var location = Loc.t("획득   ")+Catalog.hint(kind,menu.game.expedition)

@@ -70,6 +70,8 @@ const Palette = preload("res://ui_skin.gd")
 var sort_bar = HBoxContainer.new()
 var sort_mode = 0
 var sale_only = false
+var common_only = false
+var inventory_grid = GridContainer.new()
 var sale_filter
 const SORT_NAMES = ["기본 순서","판매액순","수량순","보관 우선"]
 var inventory = []
@@ -267,6 +269,10 @@ func _ready():
 	sale_filter.add_theme_stylebox_override("pressed",style("176c62"))
 	panel.add_child(columns)
 	columns.setup(self,true)
+	inventory_grid.columns = 3
+	inventory_grid.add_theme_constant_override("h_separation",9)
+	inventory_grid.add_theme_constant_override("v_separation",9)
+	panel.add_child(inventory_grid)
 	for i in PAGE_SIZE:
 		var row = preload("res://record_row.gd").new()
 		rows.append(row)
@@ -277,7 +283,7 @@ func _ready():
 		line(row,18,"d9ebef")
 		row.add_theme_stylebox_override("normal",style("1d424a"))
 		var stack = preload("res://inventory_row.gd").new()
-		panel.add_child(stack)
+		inventory_grid.add_child(stack)
 		stack.setup(self)
 		inventory.append(stack)
 	panel.add_child(list_space)
@@ -527,6 +533,7 @@ func refresh_content():
 	action.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	page_count = 1
 	columns.hide()
+	inventory_grid.visible = shop in [-1,0] and not game.bag.is_empty()
 	sort_bar.visible = shop in [-1,0] and not game.bag.is_empty()
 	if sort_bar.visible:
 		sale_filter.set_pressed_no_signal(sale_only)
@@ -788,14 +795,17 @@ func refresh_content():
 	title.text = Loc.t("탐험 가방")
 	if shop>=0:
 		title.text = game.SHOPS[shop]
-		greeting = TownLines.greeting(game,shop)
+		greeting = Loc.t("일반 품목만 매입할게. 좋은 광석은 남겨 둘게.") if common_mode() else TownLines.greeting(game,shop)
 		dialogue.present(shop,PEOPLE[shop],greeting)
 		if shop>0:
 			shop_page()
 			return
+	var gross = 0
 	if shop in [0,-1]:
 		list_items(false)
-		var reserved = game.reserved_count()
+		var kept = []
+		gross = game.total(kept,common_mode())
+		var reserved = kept.size()
 		balance.text = Loc.t("소지금  %s     ·     가방  %d / %d     ·     판매 %d개     ·     보관 %d개") % [game.hud.money(game.cash),game.bag.size(),game.capacity,game.bag.size()-reserved,reserved]
 		if not game.bag.is_empty(): columns.display(-1)
 		if game.bag.is_empty():
@@ -812,30 +822,29 @@ func refresh_content():
 	if shop==0 and not game.workshop.cargo.is_empty():
 		choice(Loc.t("창고 물건 확인   ·   %d개   /   %d원") % [game.workshop.cargo.size(),game.workshop.quote()],workbench.open.bind(self,2))
 	if shop==0:
-		info.text = Loc.t("판매할 물건이 없습니다") if game.bag.is_empty() else Loc.t("판매 예정 금액   %d원") % game.total()
-		if game.total()==0 and not game.bag.is_empty():
-			info.text = Loc.t("모두 보관 중   ·   Tab 제작 목표   /   Q 납품 의뢰")
-		if game.bag.has(game.Catalog.SEALED) and not game.held.has(game.Catalog.SEALED):
+		info.text = Loc.t("판매할 물건이 없습니다") if game.bag.is_empty() else Loc.t("판매 예정 금액   %d원") % gross
+		if gross==0 and not game.bag.is_empty():
+			info.text = Loc.t("판매할 일반 품목이 없어요. 희귀 품목과 고품질 광석은 남겨 둡니다." if common_only else "모두 보관 중   ·   Tab 제작 목표   /   Q 납품 의뢰")
+		if not common_only and game.bag.has(game.Catalog.SEALED) and not game.held.has(game.Catalog.SEALED):
 			info.text = Loc.t("미감정 유물은 개당 100원에 팔립니다.")
 	if shop==0 and not game.workshop.cargo.is_empty() and not game.bag.has(game.Catalog.SEALED):
 		info.text = Loc.t("가방과 창고는 따로 판매해요.")
 	if shop==-1:
 		choice(Loc.t("탐험 준비"),game.travel.open.bind(0,true))
-		info.text = Loc.t("체력 %d / %d     ·     빵 %d개     ·     판매 예정  %s") % [game.stamina,game.maximum,game.bread,game.hud.money(game.total())]
-	if shop in [-1,0] and game.social.premium()>0 and game.total()>0:
+		info.text = Loc.t("체력 %d / %d     ·     빵 %d개     ·     판매 예정  %s") % [game.stamina,game.maximum,game.bread,game.hud.money(gross)]
+	if shop in [-1,0] and game.social.premium()>0 and gross>0:
 		info.text += Loc.t("   ·   매입 보너스 %d%% 포함") % game.social.premium()
 	if shop in [-1,0] and game.travel.debt>0:
-		info.text += Loc.t("   ·   구조비 −%d원") % mini(game.total(),game.travel.debt)
-	if shop==0 and game.total()>0:
-		var gross = game.total()
+		info.text += Loc.t("   ·   구조비 −%d원") % mini(gross,game.travel.debt)
+	if shop==0 and gross>0:
 		var paid = mini(gross,game.travel.debt)
 		action.tooltip_text = Loc.t("매입액 %s   ·   구조비 %s\n실수령 %s   ·   판매 후 잔액 %s") % [game.hud.money(gross),game.hud.money(paid),game.hud.money(gross-paid),game.hud.money(game.cash+gross-paid)]
 	var sale_key = "[Enter]" if game.keys.code_for(KEY_E)<0 else "[E]"
-	action.text = sale_key+"   "+game.sale_offer() if shop==0 else Loc.t("빵 먹기   ·   체력 +60")
+	action.text = sale_key+"   "+game.sale_offer(common_mode()) if shop==0 else Loc.t("빵 먹기   ·   체력 +60")
 	if shop==-1:
 		if game.stamina>=game.maximum: action.text = Loc.t("체력이 가득 찼어요")
 		elif game.bread==0: action.text = Loc.t("먹을 빵이 없어요   ·   빵집에서 구매")
-	action.disabled = (shop == 0 and game.total()==0) or (shop==-1 and (game.bread==0 or game.stamina>=game.maximum))
+	action.disabled = (shop == 0 and gross==0) or (shop==-1 and (game.bread==0 or game.stamina>=game.maximum))
 
 func steel_shortcut():
 	return shop==1 and not game.steel and not game.drill and game.cash>=game.guide.steel_price() and game.cash<game.social.price(1,game.PRICES.drill)
@@ -966,7 +975,7 @@ func confirm():
 	if shop==-1:
 		game.eat()
 	else:
-		game.trade(shop,batches if shop==2 else 1)
+		game.trade(shop,batches if shop==2 else 1,common_mode())
 		if shop==4: return
 	refresh()
 	info.text = game.notice.text
@@ -1044,6 +1053,14 @@ func filter_journal(index):
 	page = 0
 	refresh()
 
+func common_mode():
+	return shop==0 and common_only
+
+func toggle_common():
+	common_only = not common_only
+	page = 0
+	refresh()
+
 func filter_sale():
 	sale_only = not sale_only
 	page = 0
@@ -1059,9 +1076,9 @@ func order_stacks(ids):
 	var scores = {}
 	for k in ids:
 		var count = game.bag.count(k)
-		var reserved = game.reserved(k)
+		var reserved = game.sale_kept(k,common_mode())
 		match sort_mode:
-			1: scores[k] = game.quality.sell_amount(k,count-reserved)
+			1: scores[k] = game.sale_value(k,count-reserved,common_mode())
 			2: scores[k] = count
 			3: scores[k] = reserved
 	ids.sort_custom(func(a,b): return scores[a]>scores[b] if scores[a]!=scores[b] else a<b)
@@ -1074,7 +1091,7 @@ func list_items(journal):
 			if journal_filter==2 and game.discovered.has(kind): continue
 			ids.append(kind)
 		elif game.bag.has(kind):
-			if sale_only and game.reserved(kind)>=game.bag.count(kind): continue
+			if sale_only and game.sale_kept(kind,common_mode())>=game.bag.count(kind): continue
 			ids.append(kind)
 	if sale_only and ids.is_empty() and not journal and not game.bag.is_empty():
 		rows[0].show()

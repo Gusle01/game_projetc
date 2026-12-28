@@ -568,8 +568,9 @@ func nearby():
 func net_sale():
 	return maxi(0,total()-travel.debt)
 
-func sale_offer():
-	var amount = total()
+func sale_offer(common=false):
+	var amount = total(null,common)
+	if common and amount>0: return Loc.t("일반 품목 판매   +%d원")%maxi(0,amount-travel.debt)
 	if amount==0: return Loc.t("판매할 물건이 없습니다")
 	return (Loc.t("보관분 제외 판매") if reserved_count()>0 else Loc.t("전부 판매"))+Loc.t("  +%d원") % maxi(0,amount-travel.debt)
 
@@ -587,17 +588,31 @@ func reserved_count():
 	return count
 
 # Price and settlement share one partition, including rounding of the shop bonus.
-func total(kept=null):
+func sale_limit(kind,common):
+	var limit = reserve_limit(kind)
+	if not common: return limit
+	if Catalog.TIERS[kind]>0: return bag.size()
+	# Preserve graded copies in addition to those earmarked for recipes.
+	return limit+quality.bag.get(kind,[]).size()
+
+func sale_kept(kind,common):
+	return mini(bag.count(kind),sale_limit(kind,common))
+
+func sale_value(kind,count,common):
+	if common: return quality.market(kind,count*Catalog.VALUES[kind])
+	return quality.sell_amount(kind,count)
+
+func total(kept=null,common=false):
 	var sum = 0
 	var sold = {}
 	var used = {}
 	for kind in bag:
-		if used.get(kind,0)<reserve_limit(kind):
+		if used.get(kind,0)<sale_limit(kind,common):
 			used[kind] = used.get(kind,0)+1
 			if kept!=null: kept.append(kind)
 		else:
 			sold[kind] = sold.get(kind,0)+1
-	for kind in sold: sum += quality.sell_amount(kind,sold[kind])
+	for kind in sold: sum += sale_value(kind,sold[kind],common)
 	return social.sale(sum)
 
 func pay(price):
@@ -638,13 +653,13 @@ func claim():
 func store_cost(shop,unit,batches):
 	return social.price(shop,unit)*batches
 
-func trade(i,batches=1):
+func trade(i,batches=1,common=false):
 	if batches not in SHOP_BATCHES: return
 	var before = cash
 	match i:
 		0:
 			var kept = []
-			var amount = total(kept)
+			var amount = total(kept,common)
 			if amount==0:
 				message(Loc.t("판매할 물건이 없습니다"))
 				return
@@ -653,9 +668,10 @@ func trade(i,batches=1):
 			travel.debt -= paid
 			amount -= paid
 			cash += amount
-			var sold_counts = {}
-			for k in quality.bag: sold_counts[k] = bag.count(k)-kept.count(k)
-			quality.settle(sold_counts)
+			if not common:
+				var sold_counts = {}
+				for k in quality.bag: sold_counts[k] = bag.count(k)-kept.count(k)
+				quality.settle(sold_counts)
 			bag = kept
 			message(Loc.t("판매 완료   +%d원") % amount + (Loc.t("   ·   구조비 −%d원") % paid if paid else "") + (Loc.t("   ·   %d개 보관") % kept.size() if not kept.is_empty() else ""))
 		1:
