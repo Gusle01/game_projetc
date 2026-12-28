@@ -126,7 +126,7 @@ func shop(t,m):
 		var title = Loc.t(t.NAMES[i])+"   ·   %dm" % t.LIMITS[i+1]
 		var cost = g.social.price(4,t.PRICES[i])
 		if i==t.tier:
-			Offer.new().attach(m.action,g,title,"   +   ".join(needs),cost,-1,true,Loc.t("재료 부족") if g.cash>=cost and not t.can_build() else "")
+			Offer.new().attach(m.action,g,title,"   +   ".join(needs),cost,preload("res://shop_symbol.gd").LIFT,true,Loc.t("재료 부족") if g.cash>=cost and not t.can_build() else "")
 		else:
 			var status = Loc.t("완성") if i<t.tier else "  +  ".join(needs)+"   ·   "+g.hud.money(cost)
 			button(m,row(m),title+"     "+status,m.refresh).disabled = true

@@ -19,6 +19,13 @@ func run():
 		var origin = game.camera.global_position
 		var query = PhysicsRayQueryParameters3D.create(origin,origin+Vector3.DOWN*4,1,[game.player.get_rid()])
 		var hit = game.get_world_3d().direct_space_state.intersect_ray(query)
+		# On a cave lip the capsule (radius 0.32 m) can stand on an edge
+		# while the ray through its center points into empty space.
+		if hit.is_empty() and game.player.is_on_floor():
+			var normal = game.player.get_floor_normal()
+			var offset = Vector3(-normal.x,0,-normal.z).normalized()*0.28
+			query.to += offset
+			hit = game.get_world_3d().direct_space_state.intersect_ray(query)
 		assert(hit and hit.collider==game.terrain,"seed=%d step=%d origin=%s floor=%s hit=%s" % [game.deposits.world_seed,step,origin,game.player.get_floor_normal(),hit])
 		var start = Time.get_ticks_usec()
 		game.dig(hit.position-hit.normal*0.35)

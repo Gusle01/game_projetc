@@ -11,6 +11,8 @@ var portrait = SubViewport.new()
 var actor
 var game
 var current = -1
+var summary = preload("res://shop_summary.gd").new()
+const ROLES = ["매입소 주인","철물점 주인","마을 제빵사","지질학자","승강기 기사"]
 const ACCENTS = ["ffc764","73dfce","ff9f93","d4b0ff","96caff","ffbc72","93e995","ffc580"]
 
 func _ready():
@@ -68,6 +70,8 @@ func _ready():
 	for state in ["normal","hover","pressed"]:
 		bond.add_theme_stylebox_override(state,box("8a5032" if state=="normal" else "aa6037",12))
 	bond.pressed.connect(open_bond)
+	add_child(summary)
+	summary.hide()
 
 func open_bond():
 	if current>=0 and current<5: game.social.panel.open(current,current)
@@ -78,9 +82,20 @@ func present(id,who,words):
 	more.visible = id<5
 	more.text = Loc.t("다른 이야기 듣기")
 	bond.visible = game.menu.shop>=0 and id<5
+	summary.visible = bond.visible
 	if bond.visible:
-		bond.text = game.keys.text(Loc.t("선물과 부탁  [N]    ·    %s  %d")) % [game.social.RANKS[game.social.rank(id)],game.social.points[id]]
-	custom_minimum_size.y = 510 if bond.visible else (458 if more.visible else 395)
+		bond.text = game.keys.text(Loc.t("선물과 부탁  [N]"))
+		bond.position = Vector2(16,443)
+		bond.size = Vector2(178,49)
+		bond.add_theme_font_size_override("font_size",16)
+		more.position = Vector2(16,384)
+		more.size = Vector2(348,46)
+		for state in ["normal","hover","pressed"]:
+			var base = Color("102733").lerp(Color(ACCENTS[id]),0.18 if state=="normal" else 0.36)
+			more.add_theme_stylebox_override(state,box(base,9))
+			bond.add_theme_stylebox_override(state,box(base,9))
+	custom_minimum_size.y = 612 if bond.visible else (458 if more.visible else 395)
+	queue_redraw()
 	if current!=id:
 		current = id
 		if actor: actor.queue_free()
@@ -93,6 +108,10 @@ func present(id,who,words):
 
 func say(words):
 	speech.text = format_line(game.keys.text(words))
+	var font = speech.get_theme_font("font")
+	var px = 21
+	while px>12 and font.get_multiline_string_size(speech.text,HORIZONTAL_ALIGNMENT_CENTER,302,px).y+6*(speech.text.count("\n")+1)>119: px -= 1
+	speech.add_theme_font_size_override("font_size",px)
 	actor.quiet = game.tool.reduced
 	actor.speak(0 if actor.quiet else minf(2.8,words.length()*0.06))
 
@@ -119,20 +138,35 @@ func box(tint,radius):
 	return bg
 
 func _draw():
-	var bg = box("1a2528",14)
+	var accent = Color(ACCENTS[current]) if current>=0 else Color("65bbac")
+	var bg = box(Color("0e222e").lerp(accent,0.045),14)
 	bg.set_border_width_all(2)
 	bg.border_color = Color(ACCENTS[current]) if current>=0 else Color("65bbac")
 	draw_style_box(bg,Rect2(Vector2.ZERO,size))
 	var center = Vector2(190,123)
 	draw_circle(center,105,Color("101819"))
-	draw_arc(center,105,0,TAU,96,Color("ad8654"),2,true)
-	draw_circle(center,90,Color("365551"))
+	draw_arc(center,105,0,TAU,96,accent,2,true)
+	draw_circle(center,90,Color("122d38").lerp(accent,0.28))
 	for i in 60:
 		var ray = Vector2.from_angle(i*TAU/60.0)
-		draw_line(center+ray*(91 if i%5==0 else 96),center+ray*101,Color("ccaa73"),2,true)
+		draw_line(center+ray*(91 if i%5==0 else 96),center+ray*101,accent,2,true)
 	for x in [25,355]:
 		draw_circle(Vector2(x,25),5,Color("b89761"))
 		draw_line(Vector2(x-3,27),Vector2(x+3,23),Color("483e30"),2,true)
 	var cream = Color("fff4d8")
 	draw_colored_polygon(PackedVector2Array([Vector2(80,228),Vector2(74,191),Vector2(117,228)]),cream)
 	draw_style_box(box("fff4d8",9),Rect2(16,215,348,160))
+	if not summary.visible: return
+	var font = ThemeDB.fallback_font
+	var px = 16
+	var role = Loc.t(ROLES[current])
+	while px>11 and font.get_string_size(role,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x>82: px -= 1
+	draw_string(font,Vector2(12,51),role,HORIZONTAL_ALIGNMENT_LEFT,82,px,accent)
+	var rank = game.social.rank(current)
+	var points = game.social.points[current]
+	var next = game.social.STEPS[mini(3,rank+1)]
+	var status = game.social.RANKS[rank]+"  "+str(points)+("/"+str(next) if rank<3 else "")
+	draw_string(font,Vector2(203,463),status,HORIZONTAL_ALIGNMENT_CENTER,157,15,accent)
+	var fraction = 1.0 if rank==3 else float(points-game.social.STEPS[rank])/(next-game.social.STEPS[rank])
+	draw_style_box(box("34505c",4),Rect2(210,477,145,7))
+	if fraction>0: draw_style_box(box(accent,4),Rect2(210,477,145*fraction,7))

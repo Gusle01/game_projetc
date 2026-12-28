@@ -34,12 +34,19 @@ func attach(button,g,label,description,cost,id=-1,shortcut=false,blocked=""):
 	button.disabled = shortfall or not blocked.is_empty()
 	button.custom_minimum_size.y = 72
 	button.mouse_default_cursor_shape = Control.CURSOR_ARROW if button.disabled else Control.CURSOR_POINTING_HAND
-	button.tooltip_text = "  ".join([label,description,price,status])
-	if id in [1,2] and label==g.TOOLS[id]:
-		button.tooltip_text += "\n"+Loc.t("간격 %.2f초    반경 %.2fm    체력 −%d") % [g.DELAYS[id],g.RADII[id],g.COSTS[id]]
+	if g.menu.shop not in [1,2,3,4]:
+		button.tooltip_text = "  ".join([label,description,price,status])
+	if g.menu.shop in [1,2,3,4] and cost>0:
+		var comparison = detail
+		if id in [1,2]:
+			comparison = Loc.t("간격 %.3f → %.3f초   ·   반경 %.2f → %.2fm") % [g.dig_interval(0),g.dig_interval(0,id),g.dig_radius(),g.dig_radius(id)]
+		g.menu.dialogue.summary.bind_offer(button,title,comparison,g.cash,g.cash-cost,primary)
 	button.add_child(self)
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	if symbol>=0:
+		if symbol>=10:
+			preload("res://shop_symbol.gd").attach(self,symbol,Vector2(31,36))
+			return
 		var icon = preload("res://gear_symbol.gd").new()
 		icon.kind = symbol
 		icon.position = Vector2(34,36)

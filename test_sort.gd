@@ -26,7 +26,7 @@ func run():
 	g.travel.debt = 25
 	g.cash = 100
 	m.refresh()
-	assert(m.action.tooltip_text.contains(g.hud.money(value+75)))
+	assert(m.dialogue.summary.fallback.slice(2)==[100,value+75])
 	for k in original: g.held[k] = true
 	m.refresh()
 	assert(m.rows[0].visible and m.action.disabled and not m.inventory[0].visible)

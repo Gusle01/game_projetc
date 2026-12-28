@@ -2,6 +2,23 @@ extends RefCounted
 
 # Korean source text → English, Japanese
 const TEXT = {
+	"거래 안내": ["Trading","取引案内"],
+	"상품을 가리키면 잔액 변화를 볼 수 있어요.": ["Point to an item to preview your balance.","商品にカーソルを合わせると残高を確認できます。"],
+	"최근 거래": ["Last transaction","直前の取引"],
+	"거래 미리보기": ["Trade preview","取引プレビュー"],
+	"목재": ["Wood","木材"],
+	"최대 체력": ["Max stamina","最大体力"],
+	"선물과 부탁  [N]": ["Gifts & favors  [N]","贈り物とお願い  [N]"],
+	"매입소 주인": ["Mineral buyer","買取商"],
+	"철물점 주인": ["Tool merchant","金物商"],
+	"마을 제빵사": ["Village baker","パン職人"],
+	"지질학자": ["Geologist","地質学者"],
+	"승강기 기사": ["Lift engineer","昇降機技師"],
+	"간격 %.3f → %.3f초   ·   반경 %.2f → %.2fm": ["Interval %.3f → %.3fs   ·   Radius %.2f → %.2fm","間隔 %.3f → %.3f秒   ·   半径 %.2f → %.2fm"],
+	"가방 %d → %d칸": ["Bag %d → %d slots","バッグ %d → %d枠"],
+	"판매 %d개   ·   보관 %d개": ["Sell %d   ·   Keep %d","売却 %d個   ·   保護 %d個"],
+	"빵 %d → %d개   ·   한 개당 체력 +60": ["Bread %d → %d   ·   +60 stamina each","パン %d → %d個   ·   1個で体力＋60"],
+	"폭약 %d → %d개   ·   X 범위 확인": ["Charges %d → %d   ·   X preview","爆薬 %d → %d個   ·   X 範囲確認"],
 	"기준 간격": ["Base interval","基準間隔"],
 	"채굴 반경": ["Dig radius","採掘半径"],
 	"소모 체력": ["Stamina cost","消費体力"],

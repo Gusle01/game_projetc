@@ -2,6 +2,7 @@ extends CanvasLayer
 
 const Loc = preload("res://locales.gd")
 
+const Goods = preload("res://shop_symbol.gd")
 const Offer = preload("res://shop_offer.gd")
 const _PEOPLE = ["로이","단비","소미","진 박사","루카"]
 static var PEOPLE:
@@ -367,6 +368,7 @@ func leave_motion():
 	transition.tween_callback(exit_shade.hide)
 
 func show_page(index):
+	dialogue.summary.reset(true)
 	sale_only = false
 	batches = 1
 	game.blasting.cancel()
@@ -493,6 +495,8 @@ func clear_options():
 		child.queue_free()
 
 func refresh():
+	dialogue.summary.reset()
+	if action.has_meta("shop_preview"): action.remove_meta("shop_preview")
 	# A rapid page change can grow CenterContainer without changing its final minimum.
 	fit_menu.call_deferred()
 	refresh_content()
@@ -809,6 +813,8 @@ func refresh_content():
 		var kept = []
 		gross = game.total(kept,common_mode())
 		var reserved = kept.size()
+		if shop==0 and gross>0:
+			dialogue.summary.bind_offer(action,Loc.t("판매"),Loc.t("판매 %d개   ·   보관 %d개") % [game.bag.size()-reserved,reserved],game.cash,game.cash+maxi(0,gross-game.travel.debt),true)
 		balance.text = Loc.t("소지금  %s     ·     가방  %d / %d     ·     판매 %d개     ·     보관 %d개") % [game.hud.money(game.cash),game.bag.size(),game.capacity,game.bag.size()-reserved,reserved]
 		if not game.bag.is_empty(): columns.display(-1)
 		if game.bag.is_empty():
@@ -821,7 +827,10 @@ func refresh_content():
 		choice(order_label(),show_page.bind(ORDERS),actions).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		choice(Loc.t("광석 감정 · 선별"),assay_panel.open.bind(self),actions).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		if game.bag.has(game.Catalog.SEALED):
-			choice(Loc.t("유물 1개 감정   ·   80원"),appraise,actions).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			var appraisal = choice(Loc.t("유물 1개 감정   ·   80원"),appraise,actions)
+			appraisal.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			appraisal.disabled = game.cash<80
+			dialogue.summary.bind_offer(appraisal,appraisal.text,"",game.cash,game.cash-80)
 	if shop==0 and not game.workshop.cargo.is_empty():
 		choice(Loc.t("창고 물건 확인   ·   %d개   /   %d원") % [game.workshop.cargo.size(),game.workshop.quote()],workbench.open.bind(self,2))
 	if shop==0:
@@ -839,9 +848,6 @@ func refresh_content():
 		info.text += Loc.t("   ·   매입 보너스 %d%% 포함") % game.social.premium()
 	if shop in [-1,0] and game.travel.debt>0:
 		info.text += Loc.t("   ·   구조비 −%d원") % mini(gross,game.travel.debt)
-	if shop==0 and gross>0:
-		var paid = mini(gross,game.travel.debt)
-		action.tooltip_text = Loc.t("매입액 %s   ·   구조비 %s\n실수령 %s   ·   판매 후 잔액 %s") % [game.hud.money(gross),game.hud.money(paid),game.hud.money(gross-paid),game.hud.money(game.cash+gross-paid)]
 	var sale_key = "[Enter]" if game.keys.code_for(KEY_E)<0 else "[E]"
 	action.text = sale_key+"   "+game.sale_offer(common_mode()) if shop==0 else Loc.t("빵 먹기   ·   체력 +60")
 	if shop==-1:
@@ -876,14 +882,21 @@ func quantity_row(label):
 		b.custom_minimum_size.x = 94
 		select_tab(b,batches==n)
 
-func supply_button(row,label,count,cost,callback):
-	var after = game.cash-cost
-	var note = Loc.t("구매 후 ")+game.hud.money(after) if after>=0 else game.hud.money(-after)+Loc.t(" 부족")
-	var b = choice("%s   +%d" % [label,count]+"\n"+game.hud.money(cost)+"   ·   "+note,callback,row)
+func transaction(label,callback):
+	var before = game.cash
+	callback.call()
+	if before!=game.cash: dialogue.summary.record(label,"",before,game.cash)
+
+func supply_button(row,label,owned,count,cost,callback,symbol):
+	var detail = "%d → %d" % [owned,owned+count]
+	var b = choice(label+"  "+detail+"\n"+game.hud.money(cost),transaction.bind(label+"  ×%d" % count,callback),row)
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b.add_theme_font_size_override("font_size",15)
+	for state in ["normal","hover","pressed","disabled"]:
+		b.get_theme_stylebox(state).content_margin_left = 43
+	Goods.attach(b,symbol,Vector2(23,30)).scale = Vector2.ONE*0.78
+	dialogue.summary.bind_offer(b,label,detail,game.cash,game.cash-cost)
 	b.disabled = game.cash<cost
-	b.tooltip_text = game.hud.money(cost-game.cash)+Loc.t(" 부족") if b.disabled else Loc.t("구매 후 ")+game.hud.money(game.cash-cost)
 	if b.disabled: b.add_theme_color_override("font_disabled_color",Color("ffb19f"))
 
 func shop_page():
@@ -903,33 +916,34 @@ func shop_page():
 				var offer = choice("",steel)
 				Offer.new().attach(offer,g,Loc.t("강철 곡괭이"),tool_stats(1),g.guide.steel_price(),1,steel_shortcut())
 				if steel_shortcut(): offer.add_theme_stylebox_override("normal",style("197463"))
-			Offer.new().attach(choice("",g.blasting.buy.bind(batches)),g,Loc.t("폭약 %d개") % batches,Loc.t("X  범위 확인   ·   보유 %d개") % g.blasting.stock,g.blasting.bundle_cost(batches))
+			Offer.new().attach(choice("",transaction.bind(Loc.t("폭약 %d개") % batches,g.blasting.buy.bind(batches))),g,Loc.t("폭약 %d개") % batches,Loc.t("폭약 %d → %d개   ·   X 범위 확인") % [g.blasting.stock,g.blasting.stock+batches],g.blasting.bundle_cost(batches),Goods.BLAST)
 			var supplies = HBoxContainer.new()
 			supplies.add_theme_constant_override("separation",8)
 			options.add_child(supplies)
-			for stone in [false,true]:
-				var title_text = Loc.t("귀환석 %d") % g.travel.stones if stone else Loc.t("사다리 %d") % g.travel.stock
-				supply_button(supplies,title_text,batches,g.travel.supply_cost(stone,batches),g.travel.buy.bind(stone,batches))
-			supply_button(supplies,Loc.t("목재 %d") % g.building.wood,5*batches,g.building.wood_cost(batches),g.building.buy.bind(batches))
+			supply_button(supplies,Loc.t("사다리"),g.travel.stock,batches,g.travel.supply_cost(false,batches),g.travel.buy.bind(false,batches),Goods.LADDER)
+			supply_button(supplies,Loc.t("귀환석"),g.travel.stones,batches,g.travel.supply_cost(true,batches),g.travel.buy.bind(true,batches),Goods.STONE)
+			supply_button(supplies,Loc.t("목재"),g.building.wood,5*batches,g.building.wood_cost(batches),g.building.buy.bind(batches),Goods.WOOD)
 			var extra = g.travel.prep.row(self)
-			supply_button(extra,Loc.t("강화 귀환석")+" 2s · %d" % g.travel.swift,batches,g.store_cost(1,800,batches),g.travel.purchase.bind(0,batches))
+			supply_button(extra,Loc.t("강화 귀환석")+" 2s",g.travel.swift,batches,g.store_cost(1,800,batches),g.travel.purchase.bind(0,batches),Goods.SWIFT)
 			var plan_cost = g.store_cost(1,5000,1)
-			var plan_button = g.travel.prep.button(self,extra,Loc.t("귀환석 설계도")+"  ·  "+(Loc.t("완성") if g.travel.blueprint else g.hud.money(plan_cost)),g.travel.purchase.bind(1))
+			var plan_button = g.travel.prep.button(self,extra,Loc.t("귀환석 설계도")+"  ·  "+(Loc.t("완성") if g.travel.blueprint else g.hud.money(plan_cost)),transaction.bind(Loc.t("귀환석 설계도"),g.travel.purchase.bind(1)))
+			Goods.attach(plan_button,Goods.PLAN,Vector2(23,30)).scale = Vector2.ONE*0.78
+			if not g.travel.blueprint: dialogue.summary.bind_offer(plan_button,Loc.t("귀환석 설계도"),Loc.t("집에서 일반·강화 귀환석 제작"),g.cash,g.cash-plan_cost)
 			plan_button.disabled = g.travel.blueprint or g.cash<plan_cost
-			plan_button.tooltip_text = Loc.t("집에서 일반·강화 귀환석 제작")
+			if g.travel.blueprint: plan_button.tooltip_text = Loc.t("집에서 일반·강화 귀환석 제작")
 			quantity_row(Loc.t("소모품 구매 수량"))
 			if not g.drill:
 				Offer.new().attach(action,g,Loc.t("전동 드릴"),tool_stats(2),g.social.price(1,g.PRICES.drill),2,not steel_shortcut())
 			elif g.capacity<20:
-				Offer.new().attach(action,g,Loc.t("가방 확장"),Loc.t("용량  %d칸  →  %d칸") % [g.capacity,g.capacity+10],g.social.price(1,g.PRICES.bag),-1,true)
+				Offer.new().attach(action,g,Loc.t("가방 확장"),Loc.t("용량  %d칸  →  %d칸") % [g.capacity,g.capacity+10],g.social.price(1,g.PRICES.bag),Goods.BAG,true)
 			else:
-				Offer.new().attach(action,g,Loc.t("가방 확장"),Loc.t("현재 용량  %d칸") % g.capacity,0,-1,false,Loc.t("최대 용량"))
+				Offer.new().attach(action,g,Loc.t("가방 확장"),Loc.t("현재 용량  %d칸") % g.capacity,0,Goods.BAG,false,Loc.t("최대 용량"))
 			info.text = Loc.t("도구를 구매하면 바로 장착합니다.") if not g.steel or not g.drill else Loc.t("도감에서 장비를 교체하거나 강화할 수 있어요.")
 		2:
 			balance.text += Loc.t("     ·     빵 %d개     ·     체력 %d / %d") % [g.bread,g.stamina,g.maximum]
 			quantity_row(Loc.t("구매 수량"))
 			var count = batches*(2 if g.lodge.expanded.has(2) else 1)
-			Offer.new().attach(action,g,Loc.t("빵 %d개 구매") % count,Loc.t("한 개당 체력 60 회복"),g.store_cost(2,g.PRICES.bread,batches),-1,true)
+			Offer.new().attach(action,g,Loc.t("빵 %d개 구매") % count,Loc.t("빵 %d → %d개   ·   한 개당 체력 +60") % [g.bread,g.bread+count],g.store_cost(2,g.PRICES.bread,batches),Goods.BREAD,true)
 			info.text = Loc.t("탐험 중 B를 누르면 빵을 하나 먹어요.")
 		3:
 			balance.text += Loc.t("     ·     최대 체력 %d") % g.maximum
@@ -941,9 +955,9 @@ func shop_page():
 				var done = level>=p.MAX_LEVEL
 				var label = p.LABELS[i]+"   Lv.%d" % level
 				if not done: label += "  →  %d" % (level+1)
-				Offer.new().attach(choice("",upgrade.bind(i)),g,label,p.EFFECTS[i],0 if done else g.social.price(3,p.COST[i]*(level+1)),-1,false,Loc.t("최고 단계") if done else "")
+				Offer.new().attach(choice("",upgrade.bind(i)),g,label,p.EFFECTS[i],0 if done else g.social.price(3,p.COST[i]*(level+1)),Goods.LUCK+i-3,false,Loc.t("최고 단계") if done else "")
 			var boost = 30 if g.lodge.expanded.has(3) else 20
-			Offer.new().attach(action,g,Loc.t("최대 체력 +%d") % boost,Loc.t("체력 한도  %d  →  %d") % [g.maximum,g.maximum+boost],g.social.price(3,g.PRICES.stamina),-1,true)
+			Offer.new().attach(action,g,Loc.t("최대 체력 +%d") % boost,Loc.t("체력 한도  %d  →  %d") % [g.maximum,g.maximum+boost],g.social.price(3,g.PRICES.stamina),Goods.HEALTH,true)
 			info.text = Loc.t("연구소에서 올린 능력은 장비를 바꿔도 유지됩니다.")
 		4: g.travel.prep.shop(g.travel,self)
 
@@ -977,17 +991,26 @@ func confirm():
 		return
 	if shop==-1:
 		game.eat()
+		refresh()
 	else:
+		var before = game.cash
+		var items = game.bag.size()
+		var offer = action.get_node_or_null("Offer")
+		var label = offer.title if offer else Loc.t("판매")
 		game.trade(shop,batches if shop==2 else 1,common_mode())
+		if shop!=4: refresh()
+		if shop==0 and items>game.bag.size():
+			dialogue.summary.record(label,Loc.t("판매 %d개   ·   보관 %d개") % [items-game.bag.size(),game.bag.size()],before,game.cash)
+		elif before!=game.cash:
+			dialogue.summary.record(label,"",before,game.cash)
 		if shop==4: return
-	refresh()
 	info.text = game.notice.text
 	if shop==0 and game.guide.learning():
 		var gap = game.guide.steel_price()-game.cash
 		info.text += "   ·   "+(Loc.t("강철 곡괭이까지 %s") % game.hud.money(gap) if gap>0 else Loc.t("오른쪽 철물점에서 장비 구매 가능"))
 
 func steel():
-	game.buy_steel()
+	transaction(Loc.t("강철 곡괭이"),game.buy_steel)
 	refresh()
 	info.text = game.notice.text
 
@@ -1161,12 +1184,12 @@ func turn_page(pages,direction=1):
 	refresh()
 
 func upgrade(i):
-	game.progress.upgrade(i)
+	transaction(game.progress.LABELS[i]+"  Lv.%d" % (game.progress.levels[i]+1),game.progress.upgrade.bind(i))
 	refresh()
 	info.text = game.notice.text
 
 func appraise():
-	game.progress.appraise()
+	transaction(Loc.t("유물 1개 감정   ·   80원"),game.progress.appraise)
 	refresh()
 	info.text = game.notice.text
 
