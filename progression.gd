@@ -41,9 +41,9 @@ func upgrade(i):
 	game.sound.play("sale")
 	game.SaveData.write(game)
 
-func delay(depth):
+func delay(depth,tool_id=game.equipped):
 	var hard = clampf((depth-48.0)/152,0,1)
-	return game.DELAYS[game.equipped]*(1+hard*(1-levels[0]*0.25))/(1+0.12*levels[1])
+	return game.DELAYS[tool_id]*(1+hard*(1-levels[0]*0.25))/(1+0.12*levels[1])
 
 func appraise():
 	var slot = game.bag.find(game.Catalog.SEALED)

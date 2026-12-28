@@ -2,6 +2,17 @@ extends RefCounted
 
 # Korean source text → English, Japanese
 const TEXT = {
+	"기준 간격": ["Base interval","基準間隔"],
+	"채굴 반경": ["Dig radius","採掘半径"],
+	"소모 체력": ["Stamina cost","消費体力"],
+	"현재 +%d": ["Now +%d","現在 +%d"],
+	"성공 +%d": ["After +%d","成功時 +%d"],
+	"전체 외형": ["All ranks","外見一覧"],
+	"드래그로 회전": ["Drag to rotate","ドラッグで回転"],
+	"%.3f초": ["%.3fs","%.3f秒"],
+	"기본 %d%%   ·   보너스 +%d%%p   ·   재도전 +%d%%p": ["Base %d%%   ·   Bonus +%d%% pts   ·   Retry +%d%% pts","基本 %d%%   ·   ボーナス +%d%%pt   ·   再挑戦 +%d%%pt"],
+	"유지·하락 시 다음 성공률 +10%p": ["Hold or drop adds 10 pp next time","維持・低下で次回成功率＋10ポイント"],
+	"재료와 비용은 매번 소모됩니다. 장비는 파괴되지 않습니다.": ["Each attempt costs materials and money. Gear cannot break.","毎回素材とお金を消費します。装備は壊れません。"],
 	"판매": ["Sell","売却"],
 	"시세 반영 금액": ["Market value","相場反映額"],
 	"거래 전 금액 %s   ·   보너스와 구조비 별도": ["Market value %s   ·   Before bonuses and fees","相場反映額 %s   ·   ボーナスと救助費用は別"],

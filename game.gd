@@ -775,11 +775,14 @@ func pickup_hint():
 	pickup_target = deposits.aimed(camera,player.position,reach)
 	pickup_in_reach = pickup_target!=null and deposits.reachable(pickup_target,player.position,reach)
 
-func dig_interval(depth):
-	var interval = progress.delay(depth)*workshop.delay_factor()*(0.9 if lodge.expanded.has(1) else 1.0)
+func dig_interval(depth,tool_id=equipped,rank=forge.ranks[tool_id]):
+	var interval = progress.delay(depth,tool_id)*workshop.delay_factor(tool_id,rank)*(0.9 if lodge.expanded.has(1) else 1.0)
 	# Taper stacked bonuses while preserving a gain from each upgrade.
-	var knee = DELAYS[equipped]*0.55
+	var knee = DELAYS[tool_id]*0.55
 	return interval if interval>=knee else knee*0.6+interval*0.4
+
+func dig_radius(tool_id=equipped,rank=forge.ranks[tool_id]):
+	return RADII[tool_id]+0.15*progress.levels[2]+workshop.radius_bonus(tool_id,rank)
 
 func cut_interval(cell,required):
 	var depth = -cell.y
@@ -839,7 +842,7 @@ func dig(hit,normal=Vector3.UP,blast=false,focused=false):
 		if strike.chip(self,cell,required,hit,normal):
 			strike_feedback(hit,normal,required,-1,[],false,true,cell)
 			return
-	var radius = blasting.RADIUS if blast else RADII[equipped]+0.15*progress.levels[2]+workshop.radius_bonus()
+	var radius = blasting.RADIUS if blast else dig_radius()
 	var burst = not blast and engraving.proc(engraving.BURST)
 	if burst: radius += 0.8
 	var fallen = []

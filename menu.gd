@@ -418,6 +418,9 @@ func update_field_links():
 	var available = can_return_to_field()
 	field_link.visible = available and shop!=BOOK
 	book_link.visible = available and shop==BOOK
+	if shop==BOOK:
+		# Reserve the footer during confirmation so the action buttons stay put.
+		book_panel.custom_minimum_size.y = book.custom_minimum_size.y+book_panel.get_theme_constant("separation")+book_link.get_combined_minimum_size().y
 	if available:
 		var link = book_link if shop==BOOK else field_link
 		link.text = Loc.t("빠른 메뉴")+"   ["+game.keys.key(KEY_F1)+"]"

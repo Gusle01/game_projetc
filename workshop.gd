@@ -165,22 +165,19 @@ static func rank_interval(i,rank):
 	if i==2 and rank>0: return 0.85-0.07*(rank-1)
 	return 1.0-0.08*rank
 
-func delay_factor():
-	var i = game.equipped
+func delay_factor(i=game.equipped,rank=game.forge.ranks[i]):
 	var pick = game.forge.pick
 	var interval = pick.INTERVAL[pick.tier] if i==1 else 1.0
-	return game.forge.service.factor(i)*interval*(0.94 if game.engraving.active(2) else 1.0)*rank_interval(i,game.forge.ranks[i])*(0.88 if selected[i]==1 else 1.0)
+	return game.forge.service.factor(i)*interval*(0.94 if i==2 and game.engraving.tiers[i]>0 else 1.0)*rank_interval(i,rank)*(0.88 if selected[i]==1 else 1.0)
 
-func radius_bonus():
-	var i = game.equipped
+func radius_bonus(i=game.equipped,rank=game.forge.ranks[i]):
 	var pick = game.forge.pick
 	var reach = pick.REACH[pick.tier] if i==1 else 0.0
-	return reach+(0.15 if game.engraving.active(1) else 0.0)+0.05*maxi(0,game.forge.ranks[i]-1)+(0.25 if i==3 and upgrades[i] else 0.0)+(0.2 if selected[i]==2 else 0.0)
+	return reach+(0.15 if i==1 and game.engraving.tiers[i]>0 else 0.0)+0.05*maxi(0,rank-1)+(0.25 if i==3 and (upgrades[i] or rank>0) else 0.0)+(0.2 if selected[i]==2 else 0.0)
 
-func stamina_cost():
-	var i = game.equipped
-	var base = game.COSTS[i]-([2,1,0,0][i] if upgrades[i] else 0)
-	return maxi(1,base-int(game.engraving.active(0)))
+func stamina_cost(i=game.equipped,rank=game.forge.ranks[i]):
+	var base = game.COSTS[i]-([2,1,0,0][i] if upgrades[i] or rank>0 else 0)
+	return maxi(1,base-int(i==0 and game.engraving.tiers[i]>0))
 
 func at_crane():
 	return freight>0 and game.player.position.distance_to(art.crane.position)<2.15 and game.nearby()<0

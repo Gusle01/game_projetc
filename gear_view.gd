@@ -46,11 +46,14 @@ func _ready():
 	texture.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	texture.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
-func present(id,lv,actual,attachment,expanded,quiet,grade=0,head=0,part=0):
+func present(id,lv,actual,attachment,expanded,quiet,grade=0,head=0,part=0,centered=false):
 	var reset = rig.kind!=id or not visible
 	large = expanded
 	position = Vector2(330,136) if large else Vector2(21,61)
 	size = Vector2(689,330) if large else Vector2(258,139)
+	if centered:
+		position = Vector2(320,87)
+		size = Vector2(286,218)
 	viewport.size = Vector2i(size*1.5)
 	current = actual
 	rank = lv
