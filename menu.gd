@@ -85,7 +85,7 @@ func style(color, radius=8):
 	var bg = StyleBoxFlat.new()
 	bg.bg_color = Color(color)
 	bg.set_corner_radius_all(radius)
-	if color is String and color in ["245361","347885","197463","319b86","36495a","1d424a","244955"]:
+	if color is String and color in [Palette.ROW,Palette.HOVER,"245361","347885","197463","319b86","36495a","1d424a","244955"]:
 		bg.border_width_top = 1
 		bg.border_color = bg.bg_color.lightened(0.23)
 		bg.shadow_color = Color("080d10aa")
@@ -235,8 +235,10 @@ func _ready():
 	layout.add_child(card)
 	card.add_child(panel)
 	panel.add_theme_constant_override("separation",6)
-	line(title,32,"fff5d6")
-	line(balance,19,"9fe6d9")
+	line(title,32,"f5fcff")
+	line(balance,19,Palette.MINT)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	balance.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	panel.add_child(workbench.overview)
 	panel.add_child(filter_bar)
 	filter_bar.add_theme_constant_override("separation",8)
@@ -250,8 +252,6 @@ func _ready():
 		var sort_button = choice("",sort_inventory.bind(i),sort_bar)
 		sort_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		sort_button.add_theme_font_size_override("font_size",16)
-		sort_button.add_theme_stylebox_override("disabled",style(Palette.MINT))
-		sort_button.add_theme_color_override("font_disabled_color",Color(Palette.PANEL))
 	sale_filter = choice("",filter_sale,sort_bar)
 	sale_filter.add_theme_font_size_override("font_size",16)
 	sale_filter.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -277,7 +277,8 @@ func _ready():
 	game.atlas.hide()
 	panel.add_child(settings)
 	settings.setup(game)
-	line(info,18,"ffffff")
+	line(info,18,Palette.MUTED)
+	info.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	panel.add_child(options)
 	options.add_theme_constant_override("separation",10)
 	panel.add_child(action)
@@ -288,6 +289,8 @@ func _ready():
 	action.pressed.connect(confirm)
 	close.text = Loc.t("돌아가기   [Esc]")
 	close.flat = true
+	close.add_theme_color_override("font_color",Color(Palette.MUTED))
+	close.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	close.pressed.connect(dismiss)
 	panel.add_child(close)
 	add_child(tip)
@@ -391,13 +394,19 @@ func choice(text,callback,parent=null):
 	b.text = text if shop==DEEP else game.keys.text(text)
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	b.add_theme_font_size_override("font_size",19)
-	b.add_theme_stylebox_override("normal",style("245361"))
-	b.add_theme_stylebox_override("hover",style("347885"))
+	b.add_theme_stylebox_override("normal",style(Palette.ROW))
+	b.add_theme_stylebox_override("hover",style(Palette.HOVER))
 	b.add_theme_stylebox_override("pressed",style("19665a"))
-	b.add_theme_stylebox_override("disabled",style("243e49"))
+	b.add_theme_stylebox_override("disabled",style("192f3a"))
 	b.add_theme_color_override("font_disabled_color",Color("adbec5"))
 	b.pressed.connect(callback)
 	return b
+
+func select_tab(button,selected):
+	button.disabled = selected
+	button.mouse_default_cursor_shape = Control.CURSOR_ARROW if selected else Control.CURSOR_POINTING_HAND
+	button.add_theme_stylebox_override("disabled",style(Palette.MINT))
+	button.add_theme_color_override("font_disabled_color",Color(Palette.PANEL))
 
 func change(key):
 	match key:
@@ -464,7 +473,7 @@ func refresh_content():
 		for i in SORT_NAMES.size():
 			var sort_button = sort_bar.get_child(i)
 			sort_button.text = Loc.t(SORT_NAMES[i])
-			sort_button.disabled = sort_mode==i
+			select_tab(sort_button,sort_mode==i)
 	list_space.hide()
 	filter_bar.visible = shop==-2
 	workbench.overview.visible = shop==WORKSHOP and workbench.tab==0
@@ -496,7 +505,7 @@ func refresh_content():
 	action.show()
 	info.text = ""
 	balance.text = ""
-	title.add_theme_color_override("font_color",Color("fff5d6"))
+	title.add_theme_color_override("font_color",Color("f5fcff"))
 	title.add_theme_font_size_override("font_size",44 if shop==-3 else 32)
 	title_scene.visible = shop==-3
 	var mill = game.refinery.art.showpiece
@@ -704,8 +713,7 @@ func refresh_content():
 		for i in 3:
 			var filter = filter_bar.get_child(i)
 			filter.text = [Loc.t("전체"),Loc.t("발견"),Loc.t("미발견")][i]+"   "+str([total,found,total-found][i])
-			filter.add_theme_stylebox_override("normal",style("197463" if i==journal_filter else "244955"))
-			filter.add_theme_color_override("font_color",Color("ffe293" if i==journal_filter else "dfedef"))
+			select_tab(filter,i==journal_filter)
 		list_items(true)
 		var links = HBoxContainer.new()
 		links.add_theme_constant_override("separation",8)
@@ -792,9 +800,7 @@ func quantity_row(label):
 	for n in game.SHOP_BATCHES:
 		var b = choice("× %d" % n,select_quantity.bind(n),row)
 		b.custom_minimum_size.x = 94
-		b.disabled = batches==n
-		b.add_theme_stylebox_override("disabled",style("78e1be"))
-		b.add_theme_color_override("font_disabled_color",Color("102f39"))
+		select_tab(b,batches==n)
 
 func supply_button(row,label,count,cost,callback):
 	var after = game.cash-cost

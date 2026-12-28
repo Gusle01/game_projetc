@@ -13,7 +13,6 @@ var panel = StyleBoxFlat.new()
 var keycap = StyleBoxFlat.new()
 
 var slots = preload("res://quick_slots.gd").new()
-var gear = preload("res://gear_symbol.gd").new()
 var track = box("3b5965",5)
 var energy = box("5be1b5",5)
 var danger = box("ff8965",5)
@@ -23,9 +22,6 @@ var key_bg = box("355560",6)
 func _ready():
 	game = get_parent()
 	add_child(slots)
-	add_child(gear)
-	gear.position = Vector2(53,96)
-	gear.scale = Vector2.ONE*0.78
 	add_child(feed)
 	add_child(discovery)
 	keycap.bg_color = Color("ffce69")
@@ -60,70 +56,71 @@ func money(amount):
 	for i in range(digits.length()-3,0,-3): digits = digits.insert(i,",")
 	return digits+"원" if Loc.language=="ko" else "₩"+digits
 
+func gauge(x,label,value,fraction,fill,warning):
+	draw_style_box(panel,Rect2(x,20,283,68 if compact else 100))
+	var tint = Palette.ALERT if warning else fill.bg_color
+	var edge = x+264
+	var span = font.get_string_size(value,HORIZONTAL_ALIGNMENT_LEFT,-1,23).x
+	fit_caption(x+46,51,edge-span-x-54,label,tint,19)
+	right_label(edge,52,value,"fff6ef" if warning else "f5fffc",23)
+	draw_style_box(track,Rect2(x+19,63,245,9))
+	if fraction>0:
+		draw_style_box(danger if warning else fill,Rect2(x+19,63,clampf(245*fraction,5,245),9))
+
 func draw_stats():
-	var bottom = 88 if compact else 120
-	var low = game.stamina<=20
 	var full = game.bag.size()>=game.capacity
-	draw_style_box(panel,Rect2(22,20,284,bottom-20))
-	draw_style_box(panel,Rect2(975,20,282,bottom-20))
-	draw_line(Vector2(36,21),Vector2(95,21),Color(Palette.ALERT if low else Palette.MINT),3)
-	draw_line(Vector2(990,21),Vector2(1049,21),Color(Palette.ALERT if full else Palette.GOLD),3)
-	# Lightning and a stitched backpack distinguish the two gauges at a glance.
-	draw_colored_polygon(PackedVector2Array([Vector2(41,43),Vector2(53,29),Vector2(50,40),Vector2(58,40),Vector2(45,56),Vector2(48,44)]),Color("ffce69"))
-	var bread = Loc.t("빵 %d") % game.bread
-	var edge = 286-font.get_string_size(bread,HORIZONTAL_ALIGNMENT_LEFT,-1,17).x
-	if game.bread>0:
-		edge -= 35
-		key_label(game.keys.key(KEY_B),edge,31,28,false)
-	right_label(286,50,bread,"ffdb8c",17)
-	fit_caption(66,50,edge-72,Loc.t("체력  %d / %d") % [game.stamina,game.maximum],"ffab8b" if low else "f6fffa",19)
-	draw_style_box(track,Rect2(41,62,246,10))
-	if game.stamina>0:
-		draw_style_box(danger if low else energy,Rect2(41,62,maxf(4,246.0*game.stamina/game.maximum),10))
-	draw_arc(Vector2(1004,37),5,PI,TAU,12,Color("ffd685"),2,true)
-	draw_style_box(pack,Rect2(994,36,20,17))
-	draw_line(Vector2(997,44),Vector2(1011,44),Color("8d5c36"),2)
-	draw_line(Vector2(1004,42),Vector2(1004,47),Color("694733"),3)
-	caption(1022,50,Loc.t("가득 참") if full else Loc.t("가방 %d/%d") % [game.bag.size(),game.capacity],"ffab8b" if full else "f6fffa",18)
-	var cash = money(game.cash)
-	var px = 18 if cash.length()<10 else 15
-	right_label(1239,50,cash,"ffdb85",px)
-	var coin = Vector2(1226-font.get_string_size(cash,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x,43)
-	draw_circle(coin,9,Color("dc8e36"))
-	draw_circle(coin,7,Color("ffdb66"))
-	draw_line(coin+Vector2.UP*4,coin+Vector2.DOWN*4,Color("b97c31"),2)
-	var step = 247.0/maxi(game.capacity,1)
-	for i in game.capacity:
-		var tint = Color(game.deposits.COLORS[game.bag[i]]) if i<game.bag.size() else Color("3e5c66")
-		draw_rect(Rect2(994+i*step,62,step-2,10),tint)
-	gear.visible = not compact
+	var low = game.stamina<=20
+	gauge(22,Loc.t("체력"),"%d / %d"%[game.stamina,game.maximum],float(game.stamina)/game.maximum,energy,low)
+	gauge(974,Loc.t("가방 가득 참" if full else "가방"),"%d / %d"%[game.bag.size(),game.capacity],float(game.bag.size())/maxi(game.capacity,1),pack,full)
+	draw_colored_polygon(PackedVector2Array([Vector2(41,43),Vector2(53,29),Vector2(50,40),Vector2(58,40),Vector2(45,56),Vector2(48,44)]),danger.bg_color if low else energy.bg_color)
+	draw_arc(Vector2(1003,37),5,PI,TAU,12,danger.bg_color if full else pack.bg_color,2,true)
+	draw_style_box(danger if full else pack,Rect2(993,36,20,17))
+	draw_line(Vector2(996,44),Vector2(1010,44),Color("8d5c36"),2)
+	draw_line(Vector2(1003,42),Vector2(1003,47),Color("694733"),3)
+	var depth = clampf(0.5-game.player.position.y,0,game.terrain.LIMIT)
 	if compact:
 		if not game.lodge.inside and game.player.position.y<0:
 			draw_style_box(panel,Rect2(22,96,108,34))
-			right_label(113,119,"%.1f m" % minf(0.5-game.player.position.y,game.terrain.LIMIT),"bde8ec",17)
+			right_label(113,119,"%.1f m"%depth,"bde8ec",17)
 		return
-	if gear.kind!=game.equipped:
-		gear.kind = game.equipped
-		gear.queue_redraw()
+	var location = Loc.t("내 집") if game.lodge.inside else (Loc.t("지상") if depth<0.1 else "↓  %.1f m"%depth)
+	if low and game.bread>0:
+		key_label(game.keys.key(KEY_B),40,84,38,true)
+		fit_caption(86,104,116,Loc.t("빵 %d")%game.bread,Palette.GOLD,17)
+		fit_caption(209,104,77,location,"d3eaef",17)
+	else:
+		caption(41,104,location,"d3eaef",18)
+		var minutes = int(game.day_time*1440)%1440
+		right_label(286,104,"%02d:%02d" % [minutes/60,minutes%60],"d3eaef",18)
+		var clock = Vector2(221,97)
+		draw_arc(clock,8,0,TAU,24,Color("a4cad3"),1.8,true)
+		draw_line(clock,clock+Vector2.UP*5,Color("a4cad3"),1.6,true)
+		draw_line(clock,clock+Vector2(4,1),Color("a4cad3"),1.6,true)
+	var weight = game.haul.ore_weight()
+	var coin = Vector2(1003,97)
+	draw_circle(coin,9,Color("dc8e36"))
+	draw_circle(coin,7,Color(Palette.GOLD))
+	draw_line(coin+Vector2.UP*4,coin+Vector2.DOWN*4,Color("b97c31"),2)
+	fit_caption(1021,104,128,money(game.cash),Palette.GOLD,18)
+	right_label(1238,104,"%.1f kg"%weight,Palette.GOLD if weight>=18 else "d3eaef",17)
+	if slots.visible and not game.lodge.inside:
+		draw_equipment()
+
+func draw_equipment():
+	if game.notice.visible and not game.notice.text.is_empty():
+		var px = game.notice.get_theme_font_size("font_size")
+		if font.get_string_size(game.notice.text,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x>600: return
 	var name_tag = game.engraving.title(game.equipped)
 	if game.tool.rank>0: name_tag += " +%d" % game.tool.rank
 	var condition = 1.0-game.forge.service.wear[game.equipped]/200.0
-	draw_line(Vector2(74,111),Vector2(174,111),Color("483a37"),3)
+	var status = Loc.t("내구도 %d%%")%ceili(condition*100)
+	var width = font.get_string_size(status,HORIZONTAL_ALIGNMENT_LEFT,-1,15).x
+	draw_style_box(panel,Rect2(22,580,281,46))
+	fit_caption(35,606,246-width,name_tag,"f6fffa",17)
+	right_label(290,606,status,Palette.ALERT if condition<=0.2 else Palette.MINT,15)
+	draw_style_box(track,Rect2(35,614,255,4))
 	if condition>0:
-		draw_line(Vector2(74,111),Vector2(74+100*condition,111),Color("ff916c" if condition<=0.2 else "82dfba"),3)
-	right_label(218,113,"%d%%"%ceili(100-game.forge.service.wear[game.equipped]*0.5),Palette.ALERT if condition<=0.2 else Palette.MINT,14)
-	fit_caption(73,99,145,name_tag,game.Catalog.TINTS[game.engraving.tiers[game.equipped]],17)
-	var depth = clampf(0.5-game.player.position.y,0,game.terrain.LIMIT)
-	right_label(286,102,Loc.t("내 집") if game.lodge.inside else (Loc.t("지상") if depth<0.1 else "%.1f m" % depth),"a4dbe2")
-	var weight = game.haul.ore_weight()
-	fit_caption(994,102,94 if weight>0 else 160,Loc.t("판매가  ")+money(game.net_sale()),"c0e2e7",17)
-	if weight>0: right_label(1152,102,"%.1f kg"%weight,"ffda89" if weight>=18 else "c0e2e7",15)
-	var minutes = int(game.day_time*1440)%1440
-	right_label(1239,102,"%02d:%02d" % [minutes/60,minutes%60],"fff0ca",17)
-	var clock = Vector2(1169,95)
-	draw_arc(clock,8,0,TAU,24,Color("f1d899"),1.8,true)
-	draw_line(clock,clock+Vector2.UP*5,Color("f1d899"),1.6,true)
-	draw_line(clock,clock+Vector2(4,1),Color("f1d899"),1.6,true)
+		draw_style_box(danger if condition<=0.2 else energy,Rect2(35,614,maxf(4,255*condition),4))
 
 func key_label(value,x,y,width,active):
 	draw_style_box(keycap if active else key_bg,Rect2(x,y,width,25))
@@ -135,9 +132,17 @@ func shortcuts():
 	if game.lodge.inside: return [["E",Loc.t("집 관리와 제작")],["G",Loc.t("전시 교체")],["N",Loc.t("주민")],["R",Loc.t("마당으로")]]
 	if compact or game.pickup_target!=null: return []
 	if game.player.position.y>=0:
-		return [["WASD",Loc.t("이동")],[Loc.t("좌클릭"),Loc.t("채굴")],["Tab",Loc.t("가방")],["K",Loc.t("장비")],["U",Loc.t("공방")],["M",Loc.t("지도")],["N",Loc.t("축제") if game.social.festival() else Loc.t("주민")],["F1",Loc.t("도움말")]]
+		return [[Loc.t("좌클릭"),Loc.t("채굴")],["Tab",Loc.t("가방")],["M",Loc.t("지도")],["F1",Loc.t("도움말")]]
 	var scan = game.lodge.made.has(0) or game.lodge.made.has(1)
-	return [["T",Loc.t("탐지기")] if scan else [Loc.t("좌클릭"),Loc.t("채굴")],["F",Loc.t("줍기")],["Tab",Loc.t("가방")],["M",Loc.t("지도")],["G",Loc.t("건설")],["Z",Loc.t("사다리 %d") % game.travel.stock],["R",Loc.t("귀환석 %d") % (game.travel.stones+game.travel.swift)],["V",Loc.t("탐험 준비")]]
+	var full = game.bag.size()>=game.capacity
+	var pairs = [["Tab",Loc.t("가방 정리" if full else "가방")],["M",Loc.t("지도")],["G",Loc.t("건설")]]
+	if scan: pairs.push_front(["T",Loc.t("탐지기")])
+	elif not full: pairs.push_front(["F",Loc.t("줍기")])
+	var stones = game.travel.stones+game.travel.swift
+	if stones>0: pairs.append(["R",Loc.t("귀환석 %d")%stones])
+	elif game.travel.stock>0: pairs.append(["Z",Loc.t("사다리 %d")%game.travel.stock])
+	else: pairs.append(["V",Loc.t("탐험 준비")])
+	return pairs
 
 func draw_hints():
 	if game.notice.visible and not game.notice.text.is_empty():
@@ -177,7 +182,7 @@ func draw_hints():
 	var margin = slots.position.x+slots.size.x+12 if slots.visible else 0.0
 	var limit = (1090 if game.blasting.stock>0 else 1260)-margin
 	while width>limit and pairs.size()>1:
-		var dropped = pairs.pop_at(0)
+		var dropped = pairs.pop_at(1 if pairs.size()>2 else 0)
 		width -= dropped[3]
 	var x = clampf(roundf(640-width*0.5),margin,margin+limit-width)
 	draw_style_box(panel,Rect2(x,645,width,46))
@@ -196,9 +201,9 @@ func _draw():
 	draw_stats()
 	game.building.draw_water(self)
 	if game.graphics.show_fps:
-		draw_style_box(panel,Rect2(585,20,110,32))
+		draw_style_box(panel,Rect2(1147,598,110,32))
 		var fps = Engine.get_frames_per_second()
-		draw_string(font,Vector2(585,42),"%d FPS"%fps,HORIZONTAL_ALIGNMENT_CENTER,110,16,Color(Palette.ALERT if fps<30 else Palette.MINT))
+		draw_string(font,Vector2(1147,620),"%d FPS"%fps,HORIZONTAL_ALIGNMENT_CENTER,110,16,Color(Palette.ALERT if fps<30 else Palette.MINT))
 	var roof = game.trail.roof
 	if roof.remaining>0:
 		var danger = roof.exposed(game)
@@ -237,10 +242,10 @@ func _draw():
 	if game.guide.learning() and not compact:
 		draw_lesson(goal)
 	elif not goal.is_empty():
-		var w = font.get_string_size(goal,HORIZONTAL_ALIGNMENT_LEFT,-1,18).x+56
+		var w = minf(640,font.get_string_size(goal,HORIZONTAL_ALIGNMENT_LEFT,-1,18).x+56)
 		draw_style_box(panel,Rect2(640-w/2,24,w,46))
 		draw_circle(Vector2(658-w/2,47),5,Color("ffc75b"))
-		caption(674-w/2,54,goal,"fff3ce",18)
+		fit_caption(674-w/2,54,w-54,goal,"fff3ce",18)
 	if not compact and not game.lodge.inside and game.player.position.y<0 and game.expedition.room()<0:
 		depth_meter()
 	if game.workshop.freight and not compact:

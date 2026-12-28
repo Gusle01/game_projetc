@@ -176,9 +176,7 @@ func panel(m):
 	for i in 2:
 		var b = m.choice([Loc.t("시설 건설   %d / 3") % built.count(true),Loc.t("생산과 판매   %d / %d") % [units(),slots()]][i],switch.bind(i),nav)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		if i==tab:
-			b.add_theme_stylebox_override("normal",m.style("936031"))
-			b.add_theme_color_override("font_color",Color("fff0bd"))
+		m.select_tab(b,i==tab)
 	m.choice(Loc.t("광산 사무실"),game.office.open,nav).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	m.info.text = feedback if feedback else (Loc.t("집과 상점을 확장하면 채굴과 정제가 빨라집니다") if tab==0 else Loc.t("플레이 중에만 가동   ·   채굴기 → 가방 순서로 사용   ·   보관분 제외"))
 	if not surface: m.info.text = Loc.t("지하에서는 현황만 볼 수 있어요   ·   지상에서 관리하세요")

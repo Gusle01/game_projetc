@@ -222,7 +222,7 @@ func panel(m):
 	for i in 4:
 		var btn = m.choice(Loc.t(["일일 결산","광물 시세","기업 계약","설비 투자"][i]),open.bind(i),nav)
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		btn.disabled = tab==i
+		m.select_tab(btn,tab==i)
 	match tab:
 		0:
 			var r = report if offset==0 else history[offset-1]

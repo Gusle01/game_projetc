@@ -351,7 +351,7 @@ func panel(m):
 	for tab in 2:
 		var button = m.choice(Loc.t("기본 시설" if tab==0 else "전력 · 배수 · 환기"),m.turn_page.bind(2),tabs)
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		button.disabled = m.page==tab
+		m.select_tab(button,m.page==tab)
 	if m.page==1: m.info.text = Loc.t("발전기 → 펌프 → 흡입 배관   ·   E 전원 관리")
 	for i in (range(7) if m.page==0 else range(8,13)):
 		var parts = []

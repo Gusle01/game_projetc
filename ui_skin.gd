@@ -1,10 +1,14 @@
 extends RefCounted
 
-const PANEL = "102732"
-const LINE = "52767d"
+const PANEL = "0e222e"
+const LINE = "446774"
 const GOLD = "ffcf79"
-const MINT = "89e9c6"
+const MINT = "79ebc6"
 const ALERT = "ff9e83"
+
+const ROW = "1c3b4b"
+const HOVER = "2b5968"
+const MUTED = "b7d1db"
 
 static func focus_ring():
 	var ring = StyleBoxFlat.new()

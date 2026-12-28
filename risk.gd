@@ -228,7 +228,7 @@ func panel(m):
 	for j in 2:
 		var tab = m.choice([Loc.t("탐험 장비"),Loc.t("위험 지도")][j],switch_tab.bind(j==1),tabs)
 		tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		tab.disabled = map_open==(j==1)
+		m.select_tab(tab,map_open==(j==1))
 	if map_open:
 		m.info.text = Loc.t("구역 안에서 5초 조사 후 E   ·   고대 봉인은 발판 3곳에서 E   ·   구조비 20% · 최소 50원")
 		for i in NAMES.size():
