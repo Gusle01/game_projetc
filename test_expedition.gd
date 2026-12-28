@@ -24,8 +24,13 @@ func run():
 		game.dig(hit.position-hit.normal*0.35)
 		durations.append(Time.get_ticks_usec()-start)
 		for tick in 65: await physics_frame
+		# A shaft can open onto a tall randomized cave. Allow the descent
+		# to finish before pickup, but fail if there is no landing.
+		for extra in 65:
+			if game.player.is_on_floor() or game.player.velocity.y>=0: break
+			await physics_frame
 		game.pickup()
-		assert(game.player.is_on_floor())
+		assert(game.player.is_on_floor(),"seed=%d step=%d pos=%s velocity=%s" % [game.deposits.world_seed,step,game.player.position,game.player.velocity])
 		var i = game.expedition.room()
 		if i<0 or game.expedition.opened.has(i): continue
 		assert(game.expedition.visited.has(i))

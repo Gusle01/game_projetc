@@ -1,4 +1,6 @@
 shader_type spatial;
+uniform float abrasion = 0.0;
+uniform float damp = 0.0;
 uniform float buildup = 0.0;
 uniform vec3 residue : source_color = vec3(0.0);
 
@@ -62,6 +64,13 @@ void fragment(){
 	deposit *= glove ? 0.88 : 0.43*smoothstep(0.0,0.43,abs(local.y));
 	ALBEDO = mix(ALBEDO,residue*(0.62+0.76*fleck),deposit);
 	ROUGHNESS = mix(ROUGHNESS,0.98,deposit);
-	SPECULAR = 0.19;
+	float rubbed = glove ? smoothstep(0.024,0.106,abs(local.x)+0.5*abs(local.z)) : smoothstep(0.27,0.46,abs(local.y));
+	float threadbare = smoothstep(0.36,0.67,fleck+0.13*sin(plane.y*410.0));
+	float wear = abrasion*rubbed*threadbare;
+	ALBEDO = mix(ALBEDO,glove ? vec3(0.49,0.29,0.15) : vec3(0.25,0.26,0.19),wear*0.63);
+	float wet = damp*(glove ? 1.0 : smoothstep(0.12,0.47,local.y));
+	ALBEDO *= 1.0-0.39*wet;
+	ROUGHNESS = mix(ROUGHNESS,0.28,wet*0.86);
+	SPECULAR = 0.19+0.24*wet;
 	EMISSION = ALBEDO*0.13;
 }

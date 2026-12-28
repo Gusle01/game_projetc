@@ -40,12 +40,33 @@ var brace = 0.0
 var burden = 0.0
 var torso = 0.0
 var transfer = 0.0
+var cloth_dust = 0.0
+var cloth_tint = Color.WHITE
+var abrasion = 0.0
+var momentum = Vector2.ZERO
+var last_aim = Vector2.ZERO
+var tracking = false
+
+func follow_aim(dt,yaw,pitch):
+	var target = Vector2(yaw,pitch)
+	var turn = target-last_aim
+	last_aim = target
+	if not tracking or reduced or dt<=0 or draw_time>0:
+		tracking = true
+		momentum = Vector2.ZERO
+		return
+	turn.x = wrapf(turn.x,-PI,PI)
+	var weight = [0.78,1.0,1.17,1.28][kind]
+	var lag = (turn/dt).limit_length(3.4)*0.024*weight if turn.length()<0.5 else Vector2.ZERO
+	momentum = momentum.lerp(lag,1.0-exp(-dt*13.0/weight))
+
 var dirt = 0.0
 var mud = 0.0
 var residue_by_tool = {}
 var release_phase = 0.71
 
 func clean():
+	cloth_dust = 0.0
 	residue_by_tool.clear()
 	dirt = 0.0
 	mud = 0.0
@@ -190,6 +211,9 @@ func workwear(is_glove):
 	mat.set_shader_parameter("grain_map",preload("res://geology.res"))
 	mat.set_shader_parameter("hide",LEATHER.albedo_texture)
 	mat.set_shader_parameter("glove",is_glove)
+	mat.set_shader_parameter("abrasion",abrasion)
+	mat.set_shader_parameter("residue",cloth_tint)
+	mat.set_shader_parameter("buildup",cloth_dust)
 	return mat
 
 const LEATHER = preload("res://workshop/brown_leather.res")
@@ -199,6 +223,9 @@ const GRIPS = [preload("res://workshop/spade_glove.res"),preload("res://workshop
 const WRIST = Vector3(0.069,-0.014,0.116)
 
 func contact(color,water=0.0):
+	abrasion = minf(1.0,abrasion+0.0035+0.0015*resistance)
+	cloth_tint = color if cloth_dust==0 else cloth_tint.lerp(color,0.25)
+	cloth_dust = minf(1.0,cloth_dust+0.12+0.16*water)
 	mud = maxf(water,mud*0.62)
 	release_phase = 0.71+water*0.075
 	dust_color = color if dirt==0.0 else dust_color.lerp(color,0.38)
@@ -217,11 +244,17 @@ func set_wear(fraction):
 func apply_dust():
 	if display_only: return
 	for blade in blades: blade.set_shader_parameter("mud",mud)
-	for mat in blades+[glove_material,left_glove,sleeve.get_child(0).material_override]:
+	for mat in blades:
 		mat.set_shader_parameter("residue",dust_color)
 		mat.set_shader_parameter("buildup",dirt)
+	for mat in [glove_material,left_glove,sleeve.get_child(0).material_override]:
+		mat.set_shader_parameter("abrasion",abrasion)
+		mat.set_shader_parameter("residue",cloth_tint)
+		mat.set_shader_parameter("buildup",cloth_dust)
 
 func equip(index,level=0,attachment=0,quality=0,head_level=0,fitting=0):
+	tracking = false
+	momentum = Vector2.ZERO
 	if not display_only and index!=kind:
 		residue_by_tool[kind] = [dirt,mud,dust_color]
 		var saved = residue_by_tool.get(index,[0.0,0.0,Color.WHITE])
@@ -692,6 +725,10 @@ func animate(dt, swing, speed):
 	var shift = (1.0-hit)*(1.0-feed)
 	grip.position += Vector3(-0.045*transfer,-0.055*torso-0.031*transfer,0.038*torso)*shift
 	grip.rotation.z += shift*(0.065*transfer-0.052*torso)
+	if not reduced:
+		var lag = momentum*shift*(1.0-windup)
+		grip.position += Vector3(lag.x,-lag.y,0)*0.46
+		grip.rotation += Vector3(-lag.y,-lag.x,lag.x*0.45)
 	if not reduced and windup==0 and kind==1:
 		var recovery = sin(PI*smoothstep(0.58,1.0,t))
 		grip.rotation.y += recovery*(-0.10)

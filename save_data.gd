@@ -17,6 +17,7 @@ static func write(game):
 		"layout": game.layout.data,
 		"quality": game.quality.state(),
 		"assay": game.assay.state(),
+		"workwear":game.tool.abrasion,
 		"refinery": game.refinery.state(),
 		"social": game.social.state(),
 		"hollows": game.hollows.state(),
@@ -113,6 +114,8 @@ static func restore(game):
 	game.held = data.get("held",{})
 	game.orders.restore(data.get("orders",{}))
 	game.quality.restore(data.get("quality",{}))
+	game.tool.abrasion = clampf(data.get("workwear",0.0),0,1)
+	game.tool.apply_dust()
 	game.assay.restore(data.get("assay",{}))
 	game.refinery.restore(data.get("refinery",{}))
 	game.layout.data = data.get("layout",{})

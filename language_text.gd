@@ -2,6 +2,8 @@ extends RefCounted
 
 # Korean source text → English, Japanese
 const TEXT = {
+	"선택한 조각 합계": ["Selected pieces", "選択した破片の合計"],
+	"흙 %d g 제거   ·   눌렀다 놓으면 타격": ["Dirt removed %d g   ·   Hold and release to strike","土を%d g除去   ·   長押しして離すと打撃"],
 	"원석 판매가 %s   ·   선별비 무료": ["Raw price %s   ·   No sorting fee", "原石価格 %s   ·   選別無料"],
 	"무게와 순도가 가격에 반영됩니다.": ["Weight and purity affect the offer.", "重量と純度で査定額が変わります。"],
 	"가방 구성이 바뀌었어요. 다시 감정하세요.": ["Inventory changed. Re-open the assay.", "バッグの中身が変わりました。再鑑定してください。"],

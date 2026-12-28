@@ -1,0 +1,153 @@
+extends Node3D
+
+const BASIN = Vector3(-0.405,0,0)
+const SCALE = Vector3(0.405,0,0)
+var hands = []
+var tool
+var display = Label3D.new()
+var pan = Node3D.new()
+var wet = 0.0
+var grams = 0
+var on_scale = false
+var depth = 0.11
+var ripples = []
+
+func block(parent,p,s,tint,metal=0.4):
+	var obj = MeshInstance3D.new()
+	obj.mesh = BoxMesh.new()
+	obj.mesh.size = s
+	obj.position = p
+	var mat = StandardMaterial3D.new()
+	mat.albedo_color = Color(tint)
+	mat.roughness = 0.74-0.36*metal
+	mat.metallic = metal
+	mat.normal_enabled = true
+	mat.normal_texture = tool.PAINT.normal_texture
+	mat.normal_scale = 0.37
+	mat.uv1_triplanar = true
+	mat.uv1_scale = Vector3.ONE*3.0
+	obj.material_override = mat
+	parent.add_child(obj)
+	return obj
+
+func rod(p,end,r,color):
+	var tube = tool.tube(self,(p+end)*0.5,p.distance_to(end),r,r,color)
+	tube.basis = Basis(Quaternion(Vector3.UP,(end-p).normalized()))
+	return tube
+
+func build(g,raw):
+	tool = g.tool
+	grams = raw.x
+	for i in range(-7,5):
+		var board = block(self,Vector3(0,-0.192,i*0.197),Vector3(3.5,0.07,0.195),"926444")
+		var wood = preload("res://nature/weathered_brown_planks.res").duplicate()
+		wood.uv1_triplanar = true
+		wood.uv1_scale = Vector3(1.25,1.0,1.9)
+		wood.albedo_color = Color("a8896a")
+		board.material_override = wood
+	block(self,Vector3(0,-0.132,0),Vector3(0.414,0.05,0.48),"22292c")
+	block(self,Vector3(0,-0.122,0),Vector3(0.397,0.05,0.454),"526169",0.8)
+	for x in [-1,1]:
+		for z in [-1,1]:
+			rod(Vector3(x*0.18,-0.103,z*0.20),Vector3(x*0.18,-0.092,z*0.20),0.011,"b39159")
+	# Enamel sink, pipe and brass control.
+	block(self,BASIN+Vector3.DOWN*0.136,Vector3(0.36,0.038,0.44),"142d32")
+	for side in [-1,1]:
+		block(self,BASIN+Vector3(0.18*side,-0.107,0),Vector3(0.015,0.1,0.455),"839b99")
+		block(self,BASIN+Vector3(0,-0.107,0.22*side),Vector3(0.36,0.1,0.015),"839b99")
+	var water = block(self,BASIN+Vector3.DOWN*0.084,Vector3(0.35,0.005,0.42),"28626e")
+	water.material_override.roughness = 0.12
+	water.material_override.normal_scale = 1.3
+	for i in 2:
+		var ring = MeshInstance3D.new()
+		ring.mesh = TorusMesh.new()
+		ring.mesh.inner_radius = 0.96
+		ring.mesh.outer_radius = 1.0
+		ring.mesh.rings = 36
+		ring.mesh.ring_segments = 6
+		ring.material_override = StandardMaterial3D.new()
+		ring.material_override.albedo_color = Color("76adb0")
+		ring.position = BASIN+Vector3.DOWN*0.08
+		add_child(ring)
+		ring.hide()
+		ripples.append(ring)
+	var neck = BASIN+Vector3(0,0.245,-0.27)
+	rod(neck,neck+Vector3.DOWN*0.40,0.021,"8e6945")
+	rod(neck,neck+Vector3.BACK*0.27,0.019,"c7975c")
+	rod(neck+Vector3.BACK*0.27,BASIN+Vector3.UP*0.205,0.022,"ab804f")
+	rod(neck+Vector3.DOWN*0.155,neck+Vector3(-0.074,-0.155,0),0.012,"d49d68")
+	block(self,neck+Vector3(-0.074,-0.155,0),Vector3(0.019,0.085,0.022),"953922")
+	block(self,SCALE+Vector3(0,-0.118,0.025),Vector3(0.34,0.081,0.44),"18444b")
+	add_child(pan)
+	pan.position = SCALE
+	block(pan,Vector3(0,-0.059,-0.02),Vector3(0.312,0.031,0.293),"99a9a9",0.82)
+	block(pan,Vector3(0,-0.041,-0.02),Vector3(0.284,0.006,0.267),"5b7177")
+	block(self,SCALE+Vector3(0,-0.074,0.193),Vector3(0.245,0.012,0.076),"061818")
+	display.position = SCALE+Vector3(0,-0.065,0.193)
+	display.rotation.x = -PI/2
+	display.font_size = 54
+	display.pixel_size = 0.00082
+	display.modulate = Color("89ffd3")
+	display.text = "0 g"
+	add_child(display)
+	for side in [-1,1]:
+		var palm = Node3D.new()
+		add_child(palm)
+		var mat = tool.workwear(true)
+		var strap = tool.make_hand(palm,mat)
+		palm.get_child(0).mesh = tool.GRIPS[1]
+		var sleeve = Node3D.new()
+		add_child(sleeve)
+		tool.part(sleeve,Vector3.ZERO,tool.canvas_shape(),"34463e").material_override = tool.workwear(false)
+		hands.append([palm,strap,mat,sleeve,side])
+	rest()
+
+func hold(hand,p,basis):
+	var side = hand[4]
+	var palm = hand[0]
+	palm.transform = Transform3D(basis*(Basis.FLIP_X if side<0 else Basis.IDENTITY),p)
+	palm.scale *= 0.72
+	var wrist = palm.transform*tool.WRIST
+	var elbow = wrist+(Vector3(side*0.405,0.12,0.72)-wrist).normalized()*0.47
+	tool.bind_elbow(palm.transform,hand[1],hand[2],hand[3],elbow)
+	var cloth = hand[3].get_child(0).material_override
+	for mat in [hand[2],cloth]:
+		mat.set_shader_parameter("damp",wet)
+		mat.set_shader_parameter("buildup",tool.cloth_dust*(1.0-0.55*wet))
+		mat.set_shader_parameter("residue",tool.cloth_tint)
+
+func rest():
+	for hand in hands:
+		hold(hand,Vector3(hand[4]*0.235,-0.025,0.31),Basis.from_euler(Vector3(0.42,hand[4]*0.44,0)))
+
+func wash(t,pivot):
+	var left = smoothstep(0.06,0.26,t)
+	var right = smoothstep(0.47,0.66,t)
+	var back = smoothstep(0.79,0.96,t)
+	var rub = smoothstep(0.23,0.30,t)*(1.0-smoothstep(0.43,0.49,t))
+	for i in 2:
+		var ring = ripples[i]
+		var r = fposmod(t*8.0+0.5*i,1.0)
+		ring.visible = rub>0.01
+		ring.scale = Vector3(0.001+0.16*r,0.001+0.145*rub*(1.0-r),0.001+0.16*r)
+	var lifted = sin(left*PI)+sin(right*PI)+sin(back*PI)
+	var weighed = right-back
+	var pos = BASIN*(left-right)+SCALE*weighed
+	pos.y = depth-0.097+0.104*lifted+0.046*weighed+0.019*rub*sin(t*TAU*10)
+	pivot.position = pos
+	pivot.rotation.z += 0.35*rub*sin(t*TAU*7)
+	pan.position.y = -0.008*weighed
+	on_scale = weighed>0.96
+	display.text = "%d g"%grams if on_scale else "0 g"
+	wet = smoothstep(0.23,0.40,t)*0.83
+	for hand in hands:
+		var side = hand[4]
+		var contact = smoothstep(0,0.07,t)*(1.0-smoothstep(0.94,1.0,t))
+		var grip = pos+Vector3(side*0.106,-0.012,0.033+side*0.037*rub*sin(t*TAU*7))
+		grip.x += side*0.047*(smoothstep(0.65,0.70,t)-smoothstep(0.75,0.80,t))
+		hold(hand,Vector3(side*0.235,-0.025,0.31).lerp(grip,contact),Basis.from_euler(Vector3(0.42,side*0.64,side*0.36*contact)))
+
+func hammer_hand(hammer):
+	var pose = hammer.transform
+	hold(hands[1],pose*Vector3(0.271,0.072,0),pose.basis*Basis(Vector3.BACK,-PI/2))
+	hold(hands[0],Vector3(-0.232,-0.02,0.237),Basis.from_euler(Vector3(0.42,-0.54,0.2)))

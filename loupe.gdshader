@@ -6,7 +6,7 @@ void fragment() {
 	vec4 base = texture(TEXTURE, UV);
 	if (active) {
 		vec2 d = UV-lens;
-		float r = length(d);
+		float r = length(d*vec2(1.6,1.0));
 		float rim = smoothstep(0.181,0.187,r)*(1.0-smoothstep(0.196,0.202,r));
 		vec4 detail = texture(TEXTURE,lens+d*(0.41+0.07*smoothstep(0.145,0.185,r)));
 		detail.rgb += vec3(0.055,0.084,0.095)*smoothstep(0.1,0.19,r);

@@ -8,6 +8,7 @@ var lot
 var view
 var action
 var lens
+var scale_label
 var readout
 var summary
 var hint
@@ -17,6 +18,9 @@ var stage = 0
 var mask = 15
 var offer = {}
 var busy = false
+var raised = 0.0
+var holding = false
+var measured = false
 
 func setup(m,id):
 	menu = m
@@ -46,11 +50,14 @@ func setup(m,id):
 	var right = VBoxContainer.new()
 	right.add_theme_constant_override("separation",8)
 	card.add_child(right)
-	panel.label(right,Loc.t("정밀 저울"),16,"90b9c8")
+	scale_label = panel.label(right,Loc.t("정밀 저울"),16,"90b9c8")
 	readout = panel.label(right,"",28,"85ebca")
 	summary = panel.label(right,"",17,"ffdc98")
 	hint = panel.label(right,"",17,"deeff2")
 	action = m.choice("",advance,right)
+	action.button_down.connect(raise_hammer)
+	action.button_up.connect(release_hammer)
+	set_process(false)
 	guide = panel.label(right,"",16,"acced2")
 	for i in 4:
 		var b = m.choice("",toggle_piece.bind(i),right)
@@ -67,27 +74,70 @@ func toggle_lens():
 	view.lens.set_shader_parameter("active",lens.button_pressed)
 	view.refresh()
 
+func raise_hammer():
+	if busy or stage not in [1,2] or view.quiet: return
+	holding = true
+	view.begin_motion()
+	set_process(true)
+
+func _process(dt):
+	raised = minf(0.32,raised+dt*0.87)
+	view.strike_pose(raised)
+	if raised>=0.32: set_process(false)
+
+func release_hammer():
+	if not holding: return
+	holding = false
+	set_process(false)
+	# A release outside the button cancels the stroke.
+	cancel_raise.call_deferred()
+
+func cancel_raise():
+	if busy or holding or not is_inside_tree(): return
+	raised = 0.0
+	view.strike_pose(1.0)
+	view.moving = false
+
 func advance():
 	if busy or stage>=3 or not is_inside_tree(): return
+	set_process(false)
+	holding = false
 	busy = true
 	action.disabled = true
+	view.begin_motion()
 	if stage==0:
-		game.sound.play("drip")
-		view.set_finish(float(lot.raw.y)/(lot.raw.x-lot.mud),0.84,true)
-		if view.quiet: finish_action()
+		if view.quiet:
+			wash_finish()
+			finish_action()
 		else:
 			var wash = create_tween()
-			wash.tween_method(view.rinse,0.0,1.0,0.62)
+			wash.tween_method(view.rinse,0.0,0.22,0.61)
+			wash.tween_callback(wash_finish)
+			wash.tween_method(wash_motion,0.22,0.66,1.22)
+			wash.tween_method(view.rinse,0.66,1.0,1.03)
 			wash.tween_callback(finish_action)
 	elif view.quiet:
 		impact()
 		finish_action()
 	else:
 		var swing = create_tween()
-		swing.tween_method(view.strike_pose,0.0,0.61,0.32)
+		swing.tween_method(view.strike_pose,raised,0.61,0.56-raised)
 		swing.tween_callback(impact)
-		swing.tween_method(view.strike_pose,0.61,1.0,0.20)
+		swing.tween_method(view.strike_pose,0.61,1.0,0.37)
 		swing.tween_callback(finish_action)
+
+func wash_motion(t):
+	view.rinse(t)
+	if view.station.on_scale and not measured:
+		measured = true
+		var mass = lot.raw.x-lot.mud
+		readout.text = "%d g     /     %.1f%%" % [mass,100.0*lot.raw.y/mass]
+		summary.text = Loc.t("유효 성분 %d g   ·   불순물 %d g") % [lot.raw.y,mass-lot.raw.y]
+		game.sound.play("thud")
+
+func wash_finish():
+	game.sound.play("drip")
+	view.set_finish(float(lot.raw.y)/(lot.raw.x-lot.mud),0.84,true)
 
 func impact():
 	if not is_inside_tree(): return
@@ -100,6 +150,8 @@ func impact():
 func finish_action():
 	if not is_inside_tree(): return
 	stage += 1
+	view.moving = false
+	raised = 0.0
 	busy = false
 	action.disabled = false
 	update_scale()
@@ -116,6 +168,7 @@ func update_scale():
 	var raw = lot.raw
 	var grams = raw.x if stage==0 else raw.x-lot.mud
 	var metal = raw.y
+	scale_label.text = Loc.t("선택한 조각 합계") if stage==3 else Loc.t("정밀 저울")
 	menu.action.visible = stage==3
 	action.visible = stage<3
 	guide.visible = stage<3
@@ -124,7 +177,7 @@ func update_scale():
 		guide.text += "\n"+Loc.t("무게와 순도가 가격에 반영됩니다.")
 		action.text = [Loc.t("물로 씻기"),Loc.t("망치로 치기")+"   1 / 2",Loc.t("망치로 치기")+"   2 / 2"][stage]
 		summary.text = Loc.t("유효 성분 %d g   ·   불순물 %d g") % [metal,grams-metal]
-		hint.text = Loc.t("드래그 회전 · 휠 확대") if stage==0 else Loc.t("씻어낸 흙 %d g   ·   파쇄 후 조각을 고르세요.") % lot.mud
+		hint.text = Loc.t("드래그 회전 · 휠 확대") if stage==0 else Loc.t("흙 %d g 제거   ·   눌렀다 놓으면 타격") % lot.mud
 	else:
 		if lot!=game.assay.split(game,kind):
 			offer = {}

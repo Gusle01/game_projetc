@@ -1,0 +1,69 @@
+extends SceneTree
+
+func _initialize(): run.call_deferred()
+
+func run():
+	var path = "user://station_%d.save"%Time.get_ticks_usec()
+	var g = load("res://main.tscn").instantiate()
+	g.save_path = path
+	root.add_child(g)
+	g.set_physics_process(false)
+	var tool = g.tool
+	var dt = 1.0/60
+	tool.draw_time = 0
+	tool.follow_aim(dt,PI-0.01,0)
+	tool.follow_aim(dt,-PI+0.01,0)
+	var lag = tool.momentum.length()
+	assert(lag>0 and lag<0.03)
+	for i in 60: tool.follow_aim(dt,-PI+0.01,0)
+	assert(tool.momentum.length()<0.001)
+	tool.contact(Color.BROWN,0.9)
+	var wear = tool.abrasion
+	g.steel = true
+	g.equip(1)
+	assert(tool.cloth_dust>0 and tool.glove_material.get_shader_parameter("abrasion")==wear)
+	g.bag = [0,2]
+	var m = g.menu
+	m.show_page(0)
+	var panel = m.assay_panel
+	panel.open(m)
+	panel.set_manual(m,true)
+	var b = panel.bench
+	var view = b.view
+	var desk = view.station
+	assert(desk.hands.size()==2 and view.camera.projection==Camera3D.PROJECTION_PERSPECTIVE)
+	b.advance()
+	for i in 57: await process_frame
+	assert(view.stream.visible and view.pivot.position.x< -0.32)
+	for i in 68: await process_frame
+	assert(b.readout.text.begins_with(desk.display.text))
+	assert(desk.display.text=="%d g"%(b.lot.raw.x-b.lot.mud))
+	for i in 60: await process_frame
+	assert(b.stage==1 and not b.busy and not view.stream.visible)
+	b.action.button_down.emit()
+	for i in 30: await process_frame
+	assert(view.hammer.visible and b.raised>0.30)
+	b.action.button_up.emit()
+	for i in 2: await process_frame
+	assert(not view.hammer.visible and b.stage==1)
+	for j in 2:
+		b.action.button_down.emit()
+		for i in 25: await process_frame
+		b.action.button_up.emit()
+		b.action.pressed.emit()
+		for i in 54: await process_frame
+	assert(b.stage==3 and view.fragments.size()==4 and b.offer.count==1)
+	m.dismiss()
+	assert(g.bag==[0,2])
+	tool.clean()
+	assert(tool.abrasion==wear and tool.cloth_dust==0)
+	g.SaveData.write(g)
+	g.free()
+	var back = load("res://main.tscn").instantiate()
+	back.save_path = path
+	root.add_child(back)
+	assert(is_equal_approx(back.tool.abrasion,wear))
+	back.free()
+	DirAccess.remove_absolute(path)
+	print("STATION PASS")
+	quit()

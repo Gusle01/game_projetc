@@ -862,6 +862,7 @@ func _physics_process(dt):
 	step_player(dt)
 	var exertion = 1.0-smoothstep(0.0,0.4,stamina/float(maximum))
 	tool.fatigue = lerpf(tool.fatigue,exertion,1.0-exp(-dt*2.5))
+	tool.follow_aim(dt,player.rotation.y,camera.rotation.x)
 	tool.burden = 0.0 if rail.parked else haul.load_ratio()
 	tool.animate(dt,swing,Vector2(player.velocity.x,player.velocity.z).length())
 

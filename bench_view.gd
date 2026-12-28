@@ -9,14 +9,35 @@ var stream = Node3D.new()
 var fragments = []
 var home = []
 var rock
+var station
+var moving = false
+var initial_rotation
 
 func prepare(g,kind,lot):
 	setup(g,kind)
 	rock = pivot.get_child(0)
 	finish.set_shader_parameter("grade",float(lot.grade))
-	custom_minimum_size = Vector2(292,292)
+	custom_minimum_size = Vector2(576,360)
 	size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	vp.size = Vector2i(876,876)
+	vp.size = Vector2i(1152,720)
+	camera.projection = Camera3D.PROJECTION_PERSPECTIVE
+	camera.position = Vector3(0,0.87,0.76)
+	camera.look_at(Vector3.ZERO)
+	station = preload("res://bench_station.gd").new()
+	vp.add_child(station)
+	station.build(g,lot.raw)
+	station.grams -= lot.mud
+	var scale_factor = 0.206/rock.mesh.get_aabb().get_longest_axis_size()
+	pivot.scale = Vector3.ONE*scale_factor
+	station.depth = clampf(rock.mesh.get_aabb().size.y*scale_factor*0.5,0.085,0.115)
+	pivot.position.y = station.depth-0.097
+	for light in vp.get_children():
+		if light is DirectionalLight3D and light.light_energy>1.0:
+			light.shadow_enabled = not quiet and g.graphics.quality>0
+			light.directional_shadow_max_distance = 3.0
+			light.shadow_bias = 0.018
+			light.shadow_normal_bias = 0.26
+			light.light_energy = 1.85
 	lens.shader = preload("res://loupe.gdshader")
 	get_child(1).material = lens
 	vp.add_child(stream)
@@ -73,6 +94,7 @@ func piece_at(point):
 
 func refresh():
 	super.refresh()
+	camera.fov = 40.0/zoom
 	for i in markers.size():
 		var chip = fragments[i]
 		var p = chip.global_transform*chip.mesh.get_aabb().get_center()
@@ -81,6 +103,7 @@ func refresh():
 		markers[i].visible = Rect2(Vector2.ZERO,size).has_point(pixel) and not lens.get_shader_parameter("active")
 
 func _gui_input(event):
+	if moving: return
 	if not fragments.is_empty() and event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
 		if event.pressed: press_point = Vector2.INF if event.double_click else event.position
 		elif press_point.distance_to(event.position)<4:
@@ -91,26 +114,43 @@ func _gui_input(event):
 		lens.set_shader_parameter("lens",event.position/size)
 	super._gui_input(event)
 
+func _draw():
+	draw_rect(Rect2(Vector2.ZERO,size),Color("0e232a"))
+
+func begin_motion():
+	moving = true
+	zoom = 1.0
+	initial_rotation = pivot.rotation
+	refresh()
+
 func rinse(t):
-	stream.visible = t<1.0
-	var x = 0.125*sin(TAU*(t-0.5))
-	var flow = smoothstep(0.0,0.11,t)*(1.0-smoothstep(0.73,1.0,t))
+	pivot.rotation = initial_rotation
+	station.wash(t,pivot)
+	stream.visible = t>0.21 and t<0.52
+	var flow = smoothstep(0.2,0.26,t)*(1.0-smoothstep(0.46,0.52,t))
 	for i in stream.get_child_count():
 		var bead = stream.get_child(i)
 		if i<3:
-			bead.position = Vector3(x+(i-1)*0.012,0.30,0.20)
-			bead.scale = Vector3(0.018,0.45,0.018)*flow
+			bead.position = station.BASIN+Vector3((i-1)*0.01,0.143,0)
+			bead.scale = Vector3(0.016,0.145,0.016)*flow
 		else:
-			var u = fmod(t*3.0+0.39*i,1.0)
-			bead.position = Vector3(x+sin(i*4.0)*u*0.14,0.09+0.37*u-0.64*u*u,0.22+0.055*u)
-			bead.scale = Vector3.ONE*(0.014+0.009*sin(i))*flow
+			var age = fmod(t*12.0+0.39*i,1.0)
+			bead.position = station.BASIN+Vector3(sin(i*4.0)*age*0.15,0.08+0.14*age-0.25*age*age,0.115*age*cos(i))
+			bead.scale = Vector3.ONE*0.012*flow
 	refresh()
 
 func strike_pose(t):
-	hammer.visible = t<1.0
-	var drive = smoothstep(0.03,0.61,t)-smoothstep(0.63,1.0,t)
-	hammer.rotation = Vector3(0.19,-0.45,lerpf(-0.98,-0.12,drive))
-	hammer.position = Vector3(0.16-0.13*drive,0.44-0.35*drive,0.31)
+	var lift = smoothstep(0.0,0.32,t)
+	var drive = pow(clampf((t-0.32)/0.29,0,1),2.0)
+	var recoil = smoothstep(0.61,0.73,t)
+	var lower = smoothstep(0.74,1.0,t)
+	var up = lift-drive
+	hammer.visible = t>0.0 and t<1.0
+	hammer.rotation = Vector3(-0.12,-0.72,-0.15-0.71*up-0.29*recoil)
+	hammer.position = Vector3(0.026+0.12*up,station.depth*2-0.097+0.232*up+0.075*recoil,0.018+0.11*up)
+	hammer.position += Vector3(0.07,-0.09,0.28)*(1.0-lift+lower)
+	station.hammer_hand(hammer)
+	if t>=1.0: station.rest()
 	refresh()
 
 # Clip each triangle against a half space. On the second cut the first
@@ -145,7 +185,9 @@ static func clip(faces,axis):
 
 func split(parts):
 	rock.hide()
-	pivot.rotation = Vector3.ZERO
+	pivot.rotation = Vector3(-0.86,0,0)
+	pivot.position.y = 0.028
+	pivot.scale = Vector3.ONE*0.54
 	zoom = 1.0
 	extent = 1.05
 	var faces = rock.mesh.get_faces()
