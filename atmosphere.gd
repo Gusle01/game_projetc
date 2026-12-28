@@ -243,4 +243,4 @@ func update(dt):
 	dust.visible = floating
 	dust.emitting = floating
 	art.show_room(room)
-	game.sound.space(blend,room>=0,cavity_size() if blend>0 else 0.0)
+	game.sound.space(blend,room>=0,cavity_size() if blend>0 else 0.0,depth)

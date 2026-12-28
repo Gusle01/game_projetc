@@ -147,6 +147,10 @@ func advance(g,dt,pressed):
 	if not current or current.position.distance_to(point)>0.68: return
 	var eye = g.camera.global_position
 	if eye.distance_to(point)>4.01: return
+	# Reject glancing misses beyond the pick rig's lateral reach.
+	if g.equipped==1:
+		var local = g.tool.to_local(point)
+		if local.z>=0 or Vector2(local.x,local.y).length()*1.32> -local.z*0.16: return
 	var ray = PhysicsRayQueryParameters3D.create(eye,point-normal*0.025,1)
 	var check = g.get_world_3d().direct_space_state.intersect_ray(ray)
 	if not check or check.collider!=g.terrain or check.position.distance_to(point)>0.05: return

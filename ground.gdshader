@@ -247,7 +247,8 @@ void fragment() {
 		float lip = smoothstep(0.006,0.023,fissure)*(1.0-smoothstep(0.023,0.061,fissure));
 		NORMAL = normalize(NORMAL+mat3(VIEW_MATRIX)*offset*lip*max(0.0,extent-d)*1.8);
 		float mask = (1.0-smoothstep(extent*0.6,extent,d))*smoothstep(0.1,0.7,dot(n,axis_n));
-		float core = 1.0-smoothstep(0.013,0.038,fissure);
+		float opening = 0.68+0.53*smoothstep(0.35,1.14,amount);
+		float core = 1.0-smoothstep(0.013,0.038,fissure/opening);
 		float fresh = (1.0-smoothstep(0.034,0.055,fissure))*(1.0-core);
 		base = mix(base,base*0.06,mask*core);
 		base += vec3(0.14,0.11,0.075)*fresh*mask;

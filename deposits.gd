@@ -5,6 +5,7 @@ const Quality = preload("res://ore_quality.gd")
 const DroppedItem = preload("res://dropped_item.gd")
 const Catalog = preload("res://catalog.gd")
 const COLORS = Catalog.COLORS
+var veins = preload("res://veins.gd").new()
 var ores := {}
 var visible_ores := {}
 # Fixed crystals only need checking near the camera's current depth.
@@ -90,7 +91,10 @@ func generate(seed_value: int,starter=true):
 				if not ores.has(p) and not (p.x==0 and p.z==4):
 					ores[p] = Catalog.NICKEL+i
 
+	veins.grow(ores,world_seed)
+
 func migrate_seams(data):
+	veins.migrate(ores,data)
 	# Only on the first load of an old world: never populate a dug-out cell.
 	if data.has("legacy_voids"):
 		legacy_voids = data.legacy_voids
@@ -117,7 +121,7 @@ func balance_starter():
 			break
 	ores[copper] = 2
 
-func reveal(removed,flash=false,impact_normal=Vector3.ZERO):
+func reveal(removed,flash=false,impact_normal=Vector3.ZERO,precise=null):
 	var richest = -1
 	for cell in removed:
 		for offset in [Vector3i.ZERO,Vector3i.DOWN,Vector3i.UP,Vector3i.RIGHT,Vector3i.LEFT,Vector3i.FORWARD,Vector3i.BACK]:
@@ -135,7 +139,12 @@ func reveal(removed,flash=false,impact_normal=Vector3.ZERO):
 					if crystal_layers.has(p.y): crystal_layers[p.y].erase(p)
 				else:
 					obj = mineral_at(p)
-				var piece = release(p,ores[p],obj,start,Quality.at(world_seed,p,ores[p]))
+				var grade = Quality.at(world_seed,p,ores[p])
+				if p==precise and grade<4:
+					grade += 1
+					obj.queue_free()
+					obj = graded(ores[p],grade)
+				var piece = release(p,ores[p],obj,start,grade)
 				if peel:
 					var outward = (start-Vector3(p)).normalized()
 					piece.linear_velocity = outward*0.53+impact_normal*0.23

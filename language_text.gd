@@ -2,6 +2,18 @@ extends RefCounted
 
 # Korean source text → English, Japanese
 const TEXT = {
+	"최고 등급 · 원석 1개 추가": ["Max grade · extra ore","最高品質 · 原石1個追加"],
+	"최고 등급 · 3면 노출 시 원석 추가": ["Max grade · expose 3 for extra ore","最高品質 · 3面で原石追加"],
+	"%s 광맥": ["%s vein","%s鉱脈"],
+	"안쪽": ["deeper","奥"],
+	"뒤쪽": ["behind","手前"],
+	"%d면 노출": ["%d exposed","%d面露出"],
+	"옆 암석을 파서 2면 노출": ["Clear a second face","隣の岩を掘って2面を露出"],
+	"곡괭이로 정밀 채굴": ["Use a pick for precision","つるはしで精密採掘"],
+	"정밀 채굴 · 등급 상승 + 원석 1개": ["Precision · grade up + extra ore","精密採掘 · 品質上昇＋原石1個"],
+	"등급 상승 · 3면 노출 시 원석 추가": ["Grade up · expose 3 for extra ore","品質上昇 · 3面で原石追加"],
+	"정밀 채굴": ["Precision mining","精密採掘"],
+	"일반 원석 +1": ["Standard ore +1","通常原石 +1"],
 	"손수레 앞으로 쏟기": ["Tip barrow forward","手押し車を前に傾けて降ろす"],
 	"수레 앞에 평평한 바닥이 필요해요": ["Find level ground ahead of the barrow","手押し車の前に平らな地面が必要です"],
 	"이곳에 설치하면 붕괴를 막을 수 있어요": ["Place here to prevent collapse","ここに設置すると崩落を防げます"],

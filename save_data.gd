@@ -34,6 +34,7 @@ static func write(game):
 		"solved": game.solved, "rewarded": game.rewarded,
 		"deep_solved": game.expedition.deep.solved, "opened": game.expedition.opened, "visited": game.expedition.visited,
 		"discovered": game.discovered, "seed": game.deposits.world_seed, "starter_seam":game.deposits.starter_seam,
+		"vein_voids":game.deposits.veins.excluded,
 		"legacy_voids":game.deposits.legacy_voids,
 		"drops": game.deposits.snapshot(), "collected": game.deposits.collected, "holes": game.terrain.holes, "fractures":game.terrain.fractures,
 		"position": game.player.position, "yaw": game.player.rotation.y,

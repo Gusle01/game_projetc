@@ -92,6 +92,8 @@ static func hint(g,cell):
 			if ground_drag(g,cell)>1.1: return Loc.t("다져진 지층 · 저항 증가")
 		if level==SOFT and g.equipped!=0:
 			return Loc.t("무른 지층 · [%s] 삽이 더 빨라요") % g.keys.key(KEY_1)
+		if visible and g.deposits.veins.exposed(g,cell):
+			return g.deposits.veins.hint(g,cell)
 		if visible and level>=HARD: return g.LOOT[t.ores[cell]]+"  ·  "+Loc.t("채굴 가능")
 		return ""
 	var label = g.LOOT[t.ores[cell]] if visible else Loc.t("단단한 암석" if level>=HARD else "암석")

@@ -476,8 +476,10 @@ func _exit_tree():
 
 var last_size = -1.0
 
-func space(amount,room,openness=0.0):
+func space(amount,room,openness=0.0,depth=0.0):
 	var size = lerpf(0.78,1.0,openness) if room else openness*0.75
+	var deep = smoothstep(12.0,420.0,depth)
+	size += deep*0.12*(1.0-size)
 	var wet = amount*lerpf(0.23,0.48,size)*echo_level/100.0
 	if is_equal_approx(last_mix,wet) and room==last_room and is_equal_approx(size,last_size): return
 	last_size = size

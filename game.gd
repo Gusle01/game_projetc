@@ -753,6 +753,8 @@ func cut_interval(cell,required):
 	return dig_interval(depth)*resistance*(2 if stamina<=0 else 1)
 
 
+var work_load = 0.0
+
 func strike_feedback(hit,normal,required,ore,removed,burst,partial,cell):
 	var bed = terrain.bed(roundi(hit.y))
 	cooldown = cut_interval(cell,required)
@@ -771,7 +773,10 @@ func strike_feedback(hit,normal,required,ore,removed,burst,partial,cell):
 	sound.impact(equipped,hit.y,ore>=0,layer,guide.hit_tier,partial)
 	var debris = terrain.strata(hit.y,normal.y)
 	if required==Rules.SOFT: debris = Color("905b36").darkened(0.32*Rules.moisture(self,cell))
+	work_load = minf(1.0,work_load+0.18*tool.resistance)
 	tool.embedded = partial and equipped==1
+	if deposits.veins.members.has(cell) and terrain.ores.has(cell):
+		debris = debris.lerp(Color(Catalog.COLORS[terrain.ores[cell]]),0.48)
 	tool.contact(debris,Rules.moisture(self,cell) if required==Rules.SOFT else 0.0)
 	strike.kick(tool,partial,ore>=0)
 	mining.burst(hit,normal,layer,debris,equipped,ore,tool.reduced,partial,-camera.global_basis.z)
@@ -802,6 +807,11 @@ func dig(hit,normal=Vector3.UP,blast=false,focused=false):
 	var center = Vector3(cell) if focused and Vector3i(hit.round())!=cell else hit
 	var shape = Rules.cut_frame(equipped,normal,camera.global_basis.x) if focused and not blast else null
 	if shape!=null: center = Rules.cut_center(center,equipped,normal,-camera.global_basis.z)
+	# Count only faces already opened before this blow. A wide tool cannot
+	# earn a precision bonus by removing neighbouring rock in the same pass.
+	var faces = 0
+	if focused and not blast and equipped==1 and deposits.veins.exposed(self,cell):
+		faces = deposits.veins.faces(terrain,cell)
 	var removed = terrain.excavate(center,radius,fallen,mini(power,required) if focused else power,focused,shape,cell)
 	if removed.is_empty():
 		message(Loc.t("500m 도달!  V 승강기 확인") if hit.y<=-terrain.LIMIT else Loc.t("채굴 구역 끝입니다"))
@@ -810,7 +820,15 @@ func dig(hit,normal=Vector3.UP,blast=false,focused=false):
 	haul.collect_cut(removed,hit,focused and equipped==0 and not blast)
 	risk.chain(removed,fallen,power)
 	hollows.chain(removed,fallen,power)
-	var ore = deposits.reveal(removed,not tool.reduced and not blast,Vector3.ZERO if blast else normal)
+	var ore = deposits.reveal(removed,not tool.reduced and not blast,Vector3.ZERO if blast else normal,cell if faces>=2 else null)
+	if faces>=2 and cell in removed and deposits.loose.has(cell):
+		var piece = deposits.loose[cell]
+		var result = Loc.t("정밀 채굴")+"  ·  "+quality.label(piece.grade)+" "+LOOT[piece.kind]
+		if faces>=3:
+			var extra = deposits.drop(piece.kind,piece.position+normal*0.26)
+			extra.linear_velocity = normal*0.88+Vector3.UP*0.55
+			result += "  ·  "+Loc.t("일반 원석 +1")
+		message(result)
 	workshop.observe(0,removed)
 	blasting.collapse(fallen)
 	if blast:
@@ -833,6 +851,7 @@ func dig(hit,normal=Vector3.UP,blast=false,focused=false):
 	if blast: SaveData.write(self)
 
 func home(show_report=false,record_point=true):
+	work_load = 0.0
 	tool.clean()
 	building.cancel()
 	travel.climbing = -1
@@ -863,7 +882,8 @@ func _physics_process(dt):
 	swing = max(0,swing-dt/stroke_time)
 	step_player(dt)
 	var exertion = 1.0-smoothstep(0.0,0.4,stamina/float(maximum))
-	tool.fatigue = lerpf(tool.fatigue,exertion,1.0-exp(-dt*2.5))
+	work_load = maxf(0,work_load-dt*(0.085 if swing>0 or strike.duration>0 else 0.38))
+	tool.fatigue = lerpf(tool.fatigue,maxf(exertion,work_load*0.8),1.0-exp(-dt*2.5))
 	tool.follow_aim(dt,player.rotation.y,camera.rotation.x)
 	tool.animate(dt,swing,Vector2(player.velocity.x,player.velocity.z).length())
 

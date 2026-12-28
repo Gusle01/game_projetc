@@ -188,7 +188,7 @@ func scatter(origin,normal,layer,tint,throw_velocity=Vector3.ZERO,loaded=false,m
 		else:
 			chip.velocity = (normal+Vector3(randf_range(-0.8,0.8),randf_range(-0.6,1.0),randf_range(-0.8,0.8))).normalized()*randf_range(1.5,3.4)
 		if partial:
-			chip.size *= 0.52
+			chip.size *= 0.42+0.33*get_parent().strike.progress
 			chip.node.scale = Vector3.ONE*chip.size
 			chip.velocity *= 0.72
 		if loaded and i==0: chip.velocity = throw_velocity
