@@ -916,6 +916,9 @@ func exit_game():
 
 func dismiss():
 	if shop==ASSAY:
+		if assay_panel.manual:
+			assay_panel.set_manual(self,false)
+			return
 		show_page(0)
 		return
 	if shop==TRAVEL:

@@ -5,10 +5,18 @@ var kind = -1
 var step = 0
 var offer = {}
 var receipt = false
+var manual = false
+var bench
 var lines = []
 var buttons = []
 
+func set_manual(m,enabled):
+	manual = enabled
+	step = 0
+	m.refresh()
+
 func open(m):
+	manual = false
 	receipt = false
 	kind = -1
 	step = 0
@@ -48,6 +56,7 @@ func draw(m):
 	var kinds = g.assay.available(g)
 	offer = {}
 	specimen = null
+	bench = null
 	buttons.clear()
 	var last = g.assay.last
 	if not last.is_empty():
@@ -71,6 +80,12 @@ func draw(m):
 	nameplate.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	nameplate.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	m.choice("▶",cycle.bind(m,1),row).disabled = kinds.size()==1
+	if manual:
+		bench = preload("res://sorting_bench.gd").new()
+		m.options.add_child(bench)
+		bench.setup(m,kind)
+		return
+	m.choice(Loc.t("수작업대"),set_manual.bind(m,true),row)
 	var panel = PanelContainer.new()
 	panel.add_theme_stylebox_override("panel",m.style("112e38"))
 	m.options.add_child(panel)
@@ -135,7 +150,14 @@ func select(m,index):
 	m.action.text = (Loc.t("원석 판매") if step==0 else Loc.t("선별 후 판매"))+"   ·   "+Loc.t("실수령 %s") % g.hud.money(offer.cash)
 
 func confirm(m):
-	if m.shop!=m.ASSAY or offer.is_empty(): return
+	if m.shop!=m.ASSAY: return
+	if manual:
+		if not is_instance_valid(bench) or bench.offer.is_empty(): return
+		receipt = m.game.assay.sell_sample(m.game,bench.offer)
+		manual = false
+		m.refresh()
+		return
+	if offer.is_empty(): return
 	receipt = m.game.assay.settle(m.game,offer)
 	step = 0
 	m.refresh()

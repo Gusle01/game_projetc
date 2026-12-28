@@ -59,6 +59,9 @@ func quote(g,kind,step):
 
 func settle(g,offer):
 	if offer.is_empty() or quote(g,offer.kind,offer.step)!=offer: return false
+	return complete_sale(g,offer)
+
+func complete_sale(g,offer):
 	for i in offer.count: g.quality.take(g.bag,offer.kind,true)
 	g.travel.debt -= offer.debt
 	g.cash += offer.cash
@@ -68,3 +71,57 @@ func settle(g,offer):
 	g.sound.play("sale")
 	g.SaveData.write(g)
 	return true
+
+# The bench handles the highest eligible grade, one stone at a time.
+# Washing removes gangue. The four fractions conserve both remaining
+# constituents exactly, including small specimens and rounding residues.
+func split(g,kind):
+	if not FEED.has(kind) or g.bag.count(kind)<=g.reserved(kind): return {}
+	var grades = g.quality.bag.get(kind,[])
+	var grade = 0 if grades.is_empty() else grades.back()
+	var raw = sample(g.deposits.world_seed,kind,grade)
+	var mud = roundi((raw.x-raw.y)*0.24)
+	var tail = raw.x-raw.y-mud
+	var parts = []
+	var metal_left = raw.y
+	var waste_left = tail
+	for i in 4:
+		var metal = roundi(raw.y*[0.45,0.34,0.17,0.04][i]) if i<3 else metal_left
+		var waste = roundi(tail*[0.035,0.105,0.29,0.57][i]) if i<3 else waste_left
+		parts.append(Vector2i(metal+waste,metal))
+		metal_left -= metal
+		waste_left -= waste
+	# Keep the same seams after reopening. Never perturb the mine's RNG.
+	var rng = RandomNumberGenerator.new()
+	rng.seed = hash([g.deposits.world_seed,kind,grade,0x157])
+	for i in range(3,0,-1):
+		var j = rng.randi_range(0,i)
+		var swap = parts[j]
+		parts[j] = parts[i]
+		parts[i] = swap
+	return {"grade":grade,"raw":raw,"mud":mud,"parts":parts}
+
+func bench_quote(g,kind,mask):
+	if mask<=0 or mask>15: return {}
+	var lot = split(g,kind)
+	if lot.is_empty(): return {}
+	var kept = Vector2i.ZERO
+	for i in 4:
+		if mask & (1<<i): kept += lot.parts[i]
+	var purity = float(kept.y)/kept.x
+	var recovery = float(kept.y)/lot.raw.y
+	var raw = float(lot.raw.y)/lot.raw.x
+	var base = g.quality.value(kind,lot.grade)
+	var weight = clampf(1.0+(lot.raw.x-860-85*lot.grade)*0.00028,0.90,1.10)
+	var premium = 0.08+0.22*purity+0.50*(purity-raw)
+	if purity>=0.8: premium += 0.09
+	var gross = g.social.sale(roundi(base*weight*recovery*(1.0+premium)))
+	var debt = mini(gross,g.travel.debt)
+	return {"kind":kind,"count":1,"grade":lot.grade,"mask":mask,"mass":lot.raw.x,
+		"valuable":lot.raw.y,"recovered":kept.y,"output":kept.x,"purity":purity,"raw":raw,
+		"recovery":recovery,"fee":0,"gross":gross,"net":gross,"debt":debt,"cash":gross-debt,
+		"serial":count_sold,"unworked":g.social.sale(base)}
+
+func sell_sample(g,offer):
+	if offer.is_empty() or bench_quote(g,offer.kind,offer.mask)!=offer: return false
+	return complete_sale(g,offer)

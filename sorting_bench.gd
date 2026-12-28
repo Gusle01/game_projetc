@@ -1,0 +1,157 @@
+extends HBoxContainer
+
+const Loc = preload("res://locales.gd")
+var menu
+var game
+var kind
+var lot
+var view
+var action
+var lens
+var readout
+var summary
+var hint
+var rows = []
+var guide
+var stage = 0
+var mask = 15
+var offer = {}
+var busy = false
+
+func setup(m,id):
+	menu = m
+	game = m.game
+	kind = id
+	lot = game.assay.split(game,kind)
+	var panel = m.assay_panel
+	m.title.text = Loc.t("수작업대")+"   ·   "+game.LOOT[kind]
+	m.balance.text = Loc.t("최고 등급 한 개   ·   %s   ·   원석 %d g   ·   순도 %.1f%%") % [game.quality.label(lot.grade),lot.raw.x,100.0*lot.raw.y/lot.raw.x]
+	m.close.text = Loc.t("일괄 감정으로")+"   [Esc]"
+	m.info.text = Loc.t("판매 확정 전에는 원석이 소모되지 않습니다.")
+	add_theme_constant_override("separation",20)
+	var left = VBoxContainer.new()
+	add_child(left)
+	view = preload("res://bench_view.gd").new()
+	left.add_child(view)
+	view.prepare(game,kind,lot)
+	view.piece_chosen.connect(toggle_piece)
+	view.set_finish(float(lot.raw.y)/lot.raw.x,0)
+	lens = m.choice(Loc.t("확대경")+"   ×2.4",toggle_lens,left)
+	lens.toggle_mode = true
+	lens.add_theme_stylebox_override("pressed",m.style("94652b"))
+	var card = PanelContainer.new()
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	card.add_theme_stylebox_override("panel",m.style("112e38"))
+	add_child(card)
+	var right = VBoxContainer.new()
+	right.add_theme_constant_override("separation",8)
+	card.add_child(right)
+	panel.label(right,Loc.t("정밀 저울"),16,"90b9c8")
+	readout = panel.label(right,"",28,"85ebca")
+	summary = panel.label(right,"",17,"ffdc98")
+	hint = panel.label(right,"",17,"deeff2")
+	action = m.choice("",advance,right)
+	guide = panel.label(right,"",16,"acced2")
+	for i in 4:
+		var b = m.choice("",toggle_piece.bind(i),right)
+		b.mouse_entered.connect(focus_piece.bind(i))
+		b.mouse_exited.connect(focus_piece.bind(-1))
+		b.focus_entered.connect(focus_piece.bind(i))
+		b.focus_exited.connect(focus_piece.bind(-1))
+		b.add_theme_font_size_override("font_size",17)
+		b.hide()
+		rows.append(b)
+	update_scale()
+
+func toggle_lens():
+	view.lens.set_shader_parameter("active",lens.button_pressed)
+	view.refresh()
+
+func advance():
+	if busy or stage>=3 or not is_inside_tree(): return
+	busy = true
+	action.disabled = true
+	if stage==0:
+		game.sound.play("drip")
+		view.set_finish(float(lot.raw.y)/(lot.raw.x-lot.mud),0.84,true)
+		if view.quiet: finish_action()
+		else:
+			var wash = create_tween()
+			wash.tween_method(view.rinse,0.0,1.0,0.62)
+			wash.tween_callback(finish_action)
+	elif view.quiet:
+		impact()
+		finish_action()
+	else:
+		var swing = create_tween()
+		swing.tween_method(view.strike_pose,0.0,0.61,0.32)
+		swing.tween_callback(impact)
+		swing.tween_method(view.strike_pose,0.61,1.0,0.20)
+		swing.tween_callback(finish_action)
+
+func impact():
+	if not is_inside_tree(): return
+	game.sound.play("steel" if stage==1 else "fracture")
+	if stage==1:
+		view.finish.set_shader_parameter("crack",0.94)
+		view.refresh()
+	else: view.split(lot.parts)
+
+func finish_action():
+	if not is_inside_tree(): return
+	stage += 1
+	busy = false
+	action.disabled = false
+	update_scale()
+
+func toggle_piece(i):
+	if stage!=3 or not is_inside_tree(): return
+	mask ^= 1<<i
+	update_scale()
+
+func focus_piece(i):
+	if stage==3 and is_inside_tree(): view.highlight(mask,i)
+
+func update_scale():
+	var raw = lot.raw
+	var grams = raw.x if stage==0 else raw.x-lot.mud
+	var metal = raw.y
+	menu.action.visible = stage==3
+	action.visible = stage<3
+	guide.visible = stage<3
+	if stage<3:
+		guide.text = Loc.t("원석 판매가 %s   ·   선별비 무료") % game.hud.money(game.social.sale(game.quality.value(kind,lot.grade)))
+		guide.text += "\n"+Loc.t("무게와 순도가 가격에 반영됩니다.")
+		action.text = [Loc.t("물로 씻기"),Loc.t("망치로 치기")+"   1 / 2",Loc.t("망치로 치기")+"   2 / 2"][stage]
+		summary.text = Loc.t("유효 성분 %d g   ·   불순물 %d g") % [metal,grams-metal]
+		hint.text = Loc.t("드래그 회전 · 휠 확대") if stage==0 else Loc.t("씻어낸 흙 %d g   ·   파쇄 후 조각을 고르세요.") % lot.mud
+	else:
+		if lot!=game.assay.split(game,kind):
+			offer = {}
+			menu.action.disabled = true
+			menu.action.text = Loc.t("다음 광석 감정")
+			menu.info.text = Loc.t("가방 구성이 바뀌었어요. 다시 감정하세요.")
+			return
+		offer = game.assay.bench_quote(game,kind,mask)
+		grams = offer.get("output",0)
+		metal = offer.get("recovered",0)
+		for i in 4:
+			var part = lot.parts[i]
+			var selected = bool(mask & (1<<i))
+			var b = rows[i]
+			b.show()
+			b.text = ("✓  " if selected else "–  ")+["A","B","C","D"][i]+"       %d g      ·      %.1f%%" % [part.x,100.0*part.y/part.x]
+			b.add_theme_stylebox_override("normal",menu.style("19665a" if selected else "243e49"))
+		view.highlight(mask,-1)
+		hint.text = Loc.t("선택한 조각만 판매하며 나머지는 폐기됩니다.")
+		menu.info.text = Loc.t("조각 클릭으로 선택 · 해제   ·   순도 80% 이상 가산금")
+		menu.action.disabled = offer.is_empty()
+		if offer.is_empty():
+			summary.text = Loc.t("조각을 한 개 이상 선택하세요.")
+			menu.action.text = summary.text
+		else:
+			var diff = offer.net-offer.unworked
+			summary.text = Loc.t("원석 대비 손익 %s") % (("+" if diff>=0 else "−")+game.hud.money(absi(diff)))+"   ·   "+Loc.t("회수율 %.1f%%") % (100*offer.recovery)
+			menu.action.text = Loc.t("선별 후 판매")+"   ·   "+Loc.t("실수령 %s") % game.hud.money(offer.cash)
+			if offer.debt>0: menu.action.text += "   ·   "+Loc.t("구조비 %s") % game.hud.money(offer.debt)
+	readout.text = "%d g     /     %.1f%%" % [grams,100.0*metal/maxi(1,grams)]

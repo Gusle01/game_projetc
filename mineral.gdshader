@@ -4,6 +4,9 @@ shader_type spatial;
 uniform vec3 tint : source_color;
 uniform sampler2D geology : repeat_enable, filter_linear_mipmap;
 uniform float purity = -1.0;
+uniform bool split_face = false;
+uniform bool rejected = false;
+uniform float crack = 0.0;
 uniform float water = 0.0;
 uniform float cleaned = 0.0;
 uniform float glow = 0.0;
@@ -111,6 +114,20 @@ void fragment() {
 	} else if (crystal) {
 		body = mix(body,body*0.63+vec3(0.14,0.17,0.19),edge*0.58);
 		lustre += fresh*rim*vec3(0.26,0.38,0.45);
+	}
+	if (split_face && min(abs(local.x),abs(local.y))<0.0001) {
+		float seam = grain.b*0.7+grain.r*0.3+0.09*sin(local.z*72.0+grain.a*9.0);
+		float mineral = smoothstep(0.68-0.4*purity,0.78-0.4*purity,seam);
+		body = mix(vec3(0.075,0.065,0.058)*(0.4+grain.a),tint*1.36,mineral);
+		lustre += vec3(0.34,0.27,0.19)*mineral;
+	}
+	if (crack>0.0) {
+		float line = abs(local.x+0.018*sin(local.y*54.0)+0.035*(grain.r-0.5));
+		body *= 1.0-crack*(1.0-smoothstep(0.001,0.007,line));
+	}
+	if (rejected) {
+		body *= 0.16;
+		lustre *= 0.18;
 	}
 	ALBEDO = body;
 	ROUGHNESS = crystal ? 0.29+0.17*grain.g : (rough_ore ? 0.89-0.62*fleck : 0.38);
