@@ -2,6 +2,8 @@ extends RefCounted
 
 # Korean source text → English, Japanese
 const TEXT = {
+	"손수레 앞으로 쏟기": ["Tip barrow forward","手押し車を前に傾けて降ろす"],
+	"수레 앞에 평평한 바닥이 필요해요": ["Find level ground ahead of the barrow","手押し車の前に平らな地面が必要です"],
 	"이곳에 설치하면 붕괴를 막을 수 있어요": ["Place here to prevent collapse","ここに設置すると崩落を防げます"],
 	"위험한 천장 아래로 지지대를 옮기세요": ["Move the support under the unstable roof","崩れそうな天井の下に支柱を移動してください"],
 	"삽질하면 손수레에 바로 싣기": ["Shovel soil directly into the barrow","掘った土を手押し車に直接積む"],

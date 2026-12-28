@@ -256,6 +256,10 @@ var cart_side = 0.0
 var last_buried = -1.0
 
 func equip(index,level=0,attachment=0,quality=0,head_level=0,fitting=0):
+	# Reflect both arms about the camera plane. Keep the local IK and
+	# the forged point in the same coordinate system for contact tracking.
+	if not display_only:
+		basis = (Basis.FLIP_X if index==1 else Basis.IDENTITY).scaled(Vector3.ONE*0.23)
 	cart_side = 0.0
 	last_buried = -1.0
 	tracking = false
@@ -706,10 +710,14 @@ func animate(dt, swing, speed):
 			grip.basis = Basis.from_euler(Vector3(-0.52,0.79,0.49)).slerp(contact,angle)
 			grip.rotation.x += 0.12*rebound+0.08*lift
 			if embedded and not reduced and windup==0:
-				var bite = smoothstep(0.0,0.09,t)*(1.0-smoothstep(0.17,0.31,t))
-				grip.position.z -= 0.043*bite
-				grip.rotation.z += 0.095*bite-0.13*rebound
-				grip.position.x += 0.039*rebound
+				# Lever around the buried point before pulling the head free.
+				var bite = smoothstep(0.0,0.09,t)*(1.0-smoothstep(0.21,0.37,t))
+				var pry = sin(PI*smoothstep(0.06,0.34,t))
+				grip.rotation.z += 0.19*pry-0.13*rebound
+				var tip = Vector3(0,0,-1.32-0.065*bite)+aim_offset
+				grip.position = grip.position.lerp(tip-grip.basis*POINT,bite)
+				grip.position += Vector3(0.039,0.016,0.085)*rebound
+				compression *= 1.0-bite
 			grip.position += Vector3(0.067,0.136,0.096)*load_back
 			grip.rotation += Vector3(0.19,-0.08,0.09)*load_back
 			grip.position.x -= 0.046*lift
@@ -811,6 +819,11 @@ func scoop_soil(t,hit,load_back,strength):
 		scoop.position = Vector3(side*0.105*tip,0.046*(1.0-carry),0.028*tip)
 		var fill = smoothstep(0.0,0.24,t)
 		scoop.scale = Vector3(0.86+0.14*fill,1.0,0.25+0.75*fill)
+	if mud>0 and not reduced and windup==0 and t>release_phase:
+		var u = smoothstep(release_phase,1.0,t)
+		var flick = sin(TAU*u)*sin(PI*u)*mud
+		grip.rotation.z += side*0.22*flick
+		grip.position.y += 0.043*flick
 	if loaded_soil and t>=release_phase:
 		loaded_soil = false
 		var release = grip.global_transform*Vector3(side*0.09,0.46,0.065)

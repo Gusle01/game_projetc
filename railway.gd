@@ -53,7 +53,7 @@ func state():
 	var routes = []
 	for line in lines:
 		routes.append([line.a,line.main.points[-1],line.t,line.direction,line.load,line.via,line.speed,line.wait_time,line.main.supports,Incident.snapshot(line)])
-	return {"rider":lines.find(driver.line),"lines":routes,"park":barrow.body.transform if parked or pushing else null}
+	return {"rider":lines.find(driver.line),"lines":routes,"park":upright if tipping else (barrow.body.transform if parked or pushing else null)}
 
 func restore(data):
 	if not data is Dictionary: return
@@ -172,6 +172,7 @@ func toggle():
 
 func park():
 	if not pushing: return
+	if tipping: reset_tip()
 	pushing = false
 	parked = true
 	arms.rig.hide()
@@ -181,6 +182,65 @@ func park():
 	game.sound.play("thud")
 
 var step_phase = 0.0
+
+# Keep the axle fixed while lifting both handles. Cargo changes hands
+# only at the spill point. Saving or parking never stores a tilted pose.
+const AXLE = Vector3(0,0.27,-0.12)
+var tipping = false
+var upright = Transform3D.IDENTITY
+var last_lift = 0.0
+var tip_time = 0.0
+var tip_duration = 1.0
+
+func spill_floor():
+	var lip = upright*Vector3(0,0.84,-0.51)
+	var ahead = upright*Vector3(0,0.84,-1.11)
+	if ray(lip,ahead): return null
+	var hit = ray(ahead,ahead+Vector3.DOWN*1.55)
+	if hit and hit.collider==game.terrain and hit.normal.y>0.58 and absf(hit.position.x)<6.5 and absf(hit.position.z)<6.5:
+		return hit.position
+	return null
+
+func tip():
+	if not pushing or tipping or game.haul.cargo==Vector2i.ZERO: return
+	upright = barrow.body.transform
+	if spill_floor()==null:
+		game.message(Loc.t("수레 앞에 평평한 바닥이 필요해요"))
+		return
+	tipping = true
+	tip_time = 0.0
+	tip_duration = 1.02+0.38*game.haul.load_ratio()
+	if game.tool.reduced: tilt(tip_duration)
+
+func reset_tip():
+	for wheel in barrow.wheels: wheel.rotate_x(-0.90*last_lift)
+	last_lift = 0.0
+	barrow.body.transform = upright
+	tipping = false
+	push_pose()
+
+func tilt(dt):
+	var previous = tip_time
+	tip_time = minf(1.0,tip_time+dt/tip_duration)
+	var lift = smoothstep(0.0,0.53,tip_time)*(1.0-smoothstep(0.62,1.0,tip_time))
+	var turn = Basis(Vector3.RIGHT,-0.90*lift)
+	barrow.body.transform = upright*Transform3D(turn,AXLE-turn*AXLE)
+	for wheel in barrow.wheels: wheel.rotate_x(0.90*(lift-last_lift))
+	last_lift = lift
+	push_pose()
+	if previous<0.51 and tip_time>=0.51:
+		var floor_point = spill_floor()
+		var haul = game.haul
+		if floor_point!=null and haul.cargo!=Vector2i.ZERO:
+			var amount = haul.cargo
+			haul.cargo = Vector2i.ZERO
+			art.fill(barrow,haul.cargo,haul)
+			haul.add_pile(floor_point,amount)
+			game.sound.play("earth_fall")
+			if not game.tool.reduced:
+				var lip = barrow.body.to_global(Vector3(0,0.92,-0.53))
+				game.mining.scatter(lip,Vector3.DOWN,0,Color("866448" if amount.x>=amount.y else "878682"),-upright.basis.z*0.46+Vector3.DOWN,true)
+	if tip_time>=1.0: reset_tip()
 
 func push_pose():
 	var body = barrow.body
@@ -193,14 +253,28 @@ func push_pose():
 		var delta = shoulder-wrist
 		var pole = Vector3((0.54+load_bias*0.32)*side,-1,0).slide(delta.normalized()).normalized()
 		var elbow = wrist+delta*0.5+pole*sqrt(maxf(0,0.395*0.395-delta.length_squared()*0.25))
+		# When lifting, let the elbows open outward. Continue the sleeves
+		# past the elbows to the shoulders even above the bottom of the view.
+		var lean = last_lift*last_lift
+		elbow += body.global_basis.inverse()*game.player.global_basis*Vector3(side*0.13,-0.08,0.025)*lean
+		var upper = hand[5]
+		var seam = elbow+(wrist-elbow).normalized()*0.055
+		var back = shoulder+body.global_basis.inverse()*game.player.global_basis*Vector3(0.1*side,-0.06,0.19)
+		upper.position = (seam+back)*0.5
+		upper.basis = Basis(Quaternion(Vector3.UP,(seam-back).normalized()))
+		upper.scale = Vector3(1.15,seam.distance_to(back),1.15)
 		game.tool.bind_elbow(hand[0].transform,hand[1],hand[2],hand[3],elbow)
 
 func steer(yaw):
+	if tipping: return false
 	if not pushing: return true
 	return footing(game.player.position,yaw)!=null
 
 func advance(dt):
 	if not pushing: return
+	if tipping:
+		tilt(dt)
+		return
 	var ground = footing(game.player.position,game.player.rotation.y)
 	if ground==null or game.lodge.inside or game.travel.trip!=null or game.travel.climbing>=0:
 		park()

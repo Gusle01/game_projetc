@@ -335,7 +335,7 @@ func focus():
 		nearest = depth
 
 func use():
-	if not available(): return
+	if not available() or game.rail.tipping: return
 	if not game.rail.in_reach() and cargo==Vector2i.ZERO: game.rail.stow_empty()
 	if not game.rail.in_reach():
 		game.message(Loc.t("적재한 손수레로 돌아가세요"))
@@ -347,6 +347,8 @@ func use():
 		cargo = Vector2i.ZERO
 		game.sound.play("sale")
 		game.message(Loc.t("토사 납품 완료   +%s")%game.hud.money(gain))
+	elif game.rail.pushing and units(cargo)>0 and target==null:
+		game.rail.tip()
 	elif target!=null:
 		var v = piles[target]
 		var free = LIMIT-units(cargo)
@@ -403,6 +405,8 @@ func draw_hud(h):
 		var info = arrow+"  "+Loc.t("매입소  %.0fm")%offset.length()
 		h.fit_caption(951,574,285,info+"   ·   "+h.money(value()),"d1ebe8",16)
 		if at_buyer(): text = key+Loc.t("매입소 납품")
+		elif game.rail.tipping: return
+		elif game.rail.pushing and target==null: text = key+Loc.t("손수레 앞으로 쏟기")
 		elif target==null and not floor_hit.is_empty(): text = key+Loc.t("여기에 내리기")
 	if text=="" and target!=null and piles.has(target):
 		text = key+Loc.t("손수레에 싣기")+"   ·   "+label(piles[target]) if count<LIMIT else Loc.t("손수레 가득 참 · 빈 바닥에 내리거나 매입소에 납품하세요")

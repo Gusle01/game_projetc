@@ -457,6 +457,7 @@ func _input(event):
 			rail.driver.look = clampf(rail.driver.look-event.relative.x*0.0025*sensitivity,-1.5,1.5)
 			rail.driver.pitch = clampf(rail.driver.pitch-event.relative.y*0.0025*sensitivity,-0.97,0.75)
 		if code not in [KEY_F8,KEY_F5,KEY_L,KEY_F6]: return
+	if rail.tipping and code not in [KEY_F2,KEY_F5,KEY_ESCAPE]: return
 	if rail.pushing and code in [KEY_E,KEY_G,KEY_Z,KEY_V,KEY_X,KEY_R,KEY_1,KEY_2,KEY_3,KEY_4]:
 		rail.park()
 	if rail.start!=null and code in [KEY_E,KEY_G,KEY_Z,KEY_V,KEY_X,KEY_R]: rail.cancel()
@@ -805,6 +806,7 @@ func dig(hit,normal=Vector3.UP,blast=false,focused=false):
 	if removed.is_empty():
 		message(Loc.t("500m 도달!  V 승강기 확인") if hit.y<=-terrain.LIMIT else Loc.t("채굴 구역 끝입니다"))
 		return
+	atmosphere.seepage.expose(removed)
 	haul.collect_cut(removed,hit,focused and equipped==0 and not blast)
 	risk.chain(removed,fallen,power)
 	hollows.chain(removed,fallen,power)
@@ -911,16 +913,18 @@ func step_player(dt):
 		return
 	var dir = Vector3(int(keys.down(KEY_D))-int(keys.down(KEY_A)),0,int(keys.down(KEY_S))-int(keys.down(KEY_W)))
 	var vel = player.basis*dir.normalized()*5*(1+progress.levels[4]*0.08)
+	var pack_load = clampf(haul.ore_weight()/24.0,0,1)
+	tool.burden = minf(1.0,pack_load*0.6+(0.0 if rail.parked else haul.load_ratio()))
+	vel *= 1.0-0.12*pack_load
+	if player.is_on_floor() and player.position.y< -8:
+		vel *= 1.0-0.14*atmosphere.seepage.mud_at(player.position)
 	if rail.pushing:
 		vel *= 0.71-0.12*haul.load_ratio()
 		var previous = Vector3(player.velocity.x,0,player.velocity.z)
 		vel = previous.move_toward(vel,dt*(14.0-5.5*haul.load_ratio()))
 		rail.blocked = vel!=Vector3.ZERO and rail.footing(player.position+vel*dt,player.rotation.y)==null
-		if rail.blocked: vel = Vector3.ZERO
+		if rail.blocked or rail.tipping: vel = Vector3.ZERO
 	elif not rail.parked: vel *= 1.0-0.15*haul.load_ratio()
-	var pack_load = clampf(haul.ore_weight()/24.0,0,1)
-	tool.burden = minf(1.0,pack_load*0.6+(0.0 if rail.parked else haul.load_ratio()))
-	vel *= 1.0-0.12*pack_load
 	player.velocity.x = vel.x
 	player.velocity.z = vel.z
 	if not rail.pushing and player.is_on_floor() and keys.down(KEY_SPACE): player.velocity.y = 6.5

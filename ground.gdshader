@@ -291,11 +291,13 @@ void fragment() {
 		float floor_mask = smoothstep(0.72,0.96,n.y)*close;
 		float hollow = noise2(world.xz*1.14+vec2(world.y*0.47))+0.31*(coarse.g-0.5)+0.085*grit;
 		float water = smoothstep(0.51,0.62,hollow)*0.57;
+		float mud_rim = 0.0;
 		for (int i=0;i<puddle_count;i++) {
 			vec4 puddle = puddles[i];
 			vec3 delta = world-puddle.xyz;
 			float edge = length(delta.xz)+0.08*grit+0.045*(hollow-0.5);
 			float level = 1.0-smoothstep(0.055,0.18,abs(delta.y));
+			mud_rim = max(mud_rim,level*(1.0-smoothstep(puddle.w,puddle.w+0.23,edge)));
 			water = max(water,level*(1.0-smoothstep(puddle.w*0.76,puddle.w,edge)));
 		}
 		vec2 wave = vec2(0.0);
@@ -308,6 +310,7 @@ void fragment() {
 			wave = offset/max(0.001,radius)*motion*0.38*splash.w;
 			water = max(water,smoothstep(0.0,0.42,splash.w)*(1.0-smoothstep(0.37,0.53,radius+0.06*grit)));
 		}
+		base = mix(base,vec3(0.19,0.114,0.066)*(0.86+0.24*grit),floor_mask*mud_rim*0.66);
 		pool = floor_mask*water;
 		vec3 film = normalize(mat3(VIEW_MATRIX)*vec3(wave.x+0.018*grit,1.0,wave.y));
 		NORMAL = normalize(mix(NORMAL,film,0.95*pool));

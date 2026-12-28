@@ -48,6 +48,11 @@ func run():
 	assert(not first.visible)
 	# A fresh hole must not trigger a ripple in mid-air.
 	assert(water.start(eye,center))
+	water.source = center
+	water.pulses = 1
+	water.flow(1.0,true)
+	assert(water.pulses==0 and water.mud_at(water.floor_point)>0.99)
+	assert(water.mud_at(water.floor_point+Vector3.UP)==0)
 	var floor_point = water.floor_point
 	t.excavate(floor_point,1.21)
 	for i in 3: await physics_frame

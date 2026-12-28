@@ -131,6 +131,49 @@ func accumulate(point):
 	pools.append({"center":point,"radius":0.39,"life":54.0})
 	publish()
 
+# Only the most recent wet cut feeds a spring. Re-trace each pulse
+# because a later swing may have removed the shelf beneath it.
+var source = Vector3.ZERO
+var pulses = 0
+var next_pulse = 0.0
+
+func expose(cells):
+	for cell in cells:
+		if cell.y>=-8 or game.Rules.moisture(game,cell)<0.78: continue
+		source = Vector3(cell)
+		pulses = 4
+		next_pulse = 0.18
+		return
+
+func flow(dt,active):
+	if not active or game.player.position.distance_squared_to(source)>100:
+		pulses = 0
+	if pulses<=0: return
+	next_pulse -= dt
+	if next_pulse>0: return
+	var bed = trace(source,source+Vector3.DOWN*5)
+	if not bed or bed.collider!=game.terrain or bed.normal.y<0.72:
+		pulses = 0
+		return
+	accumulate(bed.position)
+	pulses -= 1
+	next_pulse = 0.68
+	if not game.tool.reduced:
+		ripple = bed.position
+		splash_age = 0
+		revision = game.terrain.revision
+		mark()
+	game.sound.play("drip")
+
+func mud_at(feet):
+	var drag = 0.0
+	for p in pools:
+		if absf(feet.y-p.center.y)>0.19: continue
+		var offset = feet-p.center
+		var distance = Vector2(offset.x,offset.z).length()
+		drag = maxf(drag,1.0-smoothstep(p.radius*0.62,p.radius,distance))
+	return drag
+
 func basins(dt):
 	if pools.is_empty(): return
 	pool_clock += dt

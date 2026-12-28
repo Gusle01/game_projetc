@@ -167,7 +167,6 @@ func update(dt):
 		last_quiet = quiet
 		if advanced:
 			game.village.env.ssao_enabled = not quiet and quality==2
-			beam.light_volumetric_fog_energy = 1.15
 		for pool in game.expedition.abyss.pools:
 			pool.material_override.set_shader_parameter("quiet",quiet)
 	var target = Color(HAZE[zone])
@@ -183,6 +182,7 @@ func update(dt):
 	town.sun.light_energy = town.surface_sun*(1.0-blend)
 	town.sun.visible = not game.lodge.inside and town.sun.light_energy>0.0
 	var deep = smoothstep(18.0,390.0,depth)
+	if advanced: beam.light_volumetric_fog_energy = lerpf(1.05,1.65,deep)
 	if game.lodge.inside:
 		env.ambient_light_color = Color("bfd1df")
 		env.ambient_light_energy = 0.16+town.daylight*0.09
@@ -231,6 +231,9 @@ func update(dt):
 	var floating = quality>0 and blend>0.7 and not quiet and not inside and DisplayServer.get_name()!="headless"
 	var water = depth>8 and not inside and zone not in [6,8]
 	game.terrain.mat.set_shader_parameter("groundwater",water)
+	dust.mesh.material.set_shader_parameter("scatter",Vector2(lerpf(0.75,1.45,deep),tan(deg_to_rad(beam.spot_angle))))
+	seepage.flow(dt,water)
+	if not (water and floating): seepage.basins(dt)
 	seepage.update(dt,water and floating)
 	if floating:
 		var pos = game.camera.global_position-game.camera.global_basis.z*2.0

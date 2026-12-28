@@ -178,7 +178,9 @@ func arms(tool,body):
 		var canvas = tool.part(arm,Vector3.ZERO,tool.canvas_shape(),"34463e")
 		canvas.scale = Vector3(0.86,1,0.86)
 		canvas.material_override = tool.workwear(false)
-		hands.append([palm,cuff,mat,arm,side])
+		var upper = tool.part(rig,Vector3.ZERO,tool.canvas_shape(),"34463e")
+		upper.material_override = canvas.material_override
+		hands.append([palm,cuff,mat,arm,side,upper])
 	return {"rig":rig,"hands":hands}
 
 func turnout(parent,main,branch,cut):
