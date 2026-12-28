@@ -8,7 +8,7 @@ const CANCEL = -MOUSE_BUTTON_RIGHT
 const _GROUPS = [
 	{KEY_W:"앞으로 / 오르기",KEY_S:"뒤로 / 내리기",KEY_A:"왼쪽",KEY_D:"오른쪽",KEY_SPACE:"점프",DIG:"채굴 / 발파",CANCEL:"감정 / 집광 / 발파 취소",KEY_X:"폭약",KEY_F:"줍기",KEY_E:"상호작용",KEY_B:"빵 먹기",KEY_L:"랜턴",KEY_O:"손수레 싣기 / 내리기",KEY_F8:"광차 탑승 / 하차"},
 	{KEY_Z:"사다리",KEY_V:"탐험 준비 / 구조",KEY_R:"귀환석 / 집 나가기",KEY_T:"탐지기",KEY_C:"루미",KEY_G:"건설 / 전시 교체",KEY_1:"장비 1",KEY_2:"장비 2",KEY_3:"장비 3",KEY_4:"장비 4",KEY_H:"목표 표시",KEY_F6:"소리",KEY_F2:"손수레 밀기 / 주차",KEY_F7:"선로 전환 / 복구"},
-	{KEY_TAB:"가방",KEY_J:"발견 도감",KEY_K:"장비 도감",KEY_I:"탐험 수첩",KEY_Y:"정산",KEY_Q:"의뢰",KEY_U:"공방",KEY_P:"마을",KEY_N:"주민",KEY_F1:"도움말",KEY_F5:"저장",KEY_M:"지하 지도",KEY_F3:"레일 설치 / 광차",KEY_F4:"레일 회수"}
+	{KEY_TAB:"가방",KEY_J:"발견 도감",KEY_K:"장비 도감",KEY_I:"탐험 수첩",KEY_Y:"정산",KEY_Q:"의뢰",KEY_U:"공방",KEY_P:"마을",KEY_N:"주민",KEY_F1:"빠른 메뉴",KEY_F5:"저장",KEY_M:"지하 지도",KEY_F3:"레일 설치 / 광차",KEY_F4:"레일 회수"}
 ]
 static var GROUPS:
 	get: return Loc.group("bindings.GROUPS", _GROUPS)
@@ -29,7 +29,7 @@ var pattern = RegEx.new()
 
 func _init():
 	for group in _GROUPS: actions.merge(group)
-	pattern.compile("(?<![A-Za-z0-9])(WASD|Tab|Space|F1|F5|F6|좌클릭|우클릭|LMB|RMB|左クリック|右クリック|[A-Z])(?![A-Za-z0-9])")
+	pattern.compile("(?<![A-Za-z0-9])(WASD|Tab|Space|F[1-8]|좌클릭|우클릭|LMB|RMB|左クリック|右クリック|[A-Z])(?![A-Za-z0-9])")
 
 func valid(code):
 	return MOUSE.has(code) or (code>0 and code not in [KEY_ESCAPE,KEY_ENTER,KEY_KP_ENTER,KEY_META] and not OS.get_keycode_string(code).is_empty())
@@ -165,7 +165,8 @@ func draw(m):
 	for i in 3:
 		var b = m.choice(headings()[i],change_tab.bind(i),tabs)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.disabled = i==page or waiting!=0
+		m.select_tab(b,i==page)
+		if waiting: b.disabled = true
 	var grid = GridContainer.new()
 	grid.columns = 2
 	m.options.add_child(grid)
@@ -194,6 +195,19 @@ func draw(m):
 
 # Use the same action IDs as the remap screen, including mouse and number keys.
 func help(m):
+	m.info.text = m.game.guide.return_tip() if m.game.travel.underground() else Loc.t("광물을 조준하고 F로 줍기   ·   매입소에서 E로 대화 후 판매")
+	if m.controls_only:
+		control_table(m)
+	else:
+		preload("res://field_menu.gd").build(m)
+	var bar = HBoxContainer.new()
+	m.options.add_child(bar)
+	if m.game.started and not m.help_from_settings:
+		var toggle = m.choice(Loc.t("빠른 메뉴" if m.controls_only else "전체 조작표"),m.toggle_controls,bar)
+		toggle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	m.choice(Loc.t("조작키 설정"),open.bind(m),bar).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+
+func control_table(m):
 	m.title.text = Loc.t("탐험 조작법")
 	m.balance.text = Loc.t("마우스로 둘러보기   ·   Esc 설정   ·   노란색은 변경한 키입니다")
 	var columns = HBoxContainer.new()
@@ -235,8 +249,7 @@ func help(m):
 			label.text = GROUPS[i][id]
 			label.add_theme_font_size_override("font_size",17)
 			grid.add_child(label)
-	m.info.text = m.game.guide.return_tip() if m.game.travel.underground() else Loc.t("광물을 조준하고 F로 줍기   ·   매입소에서 E로 대화 후 판매")
-	m.choice(Loc.t("조작키 설정"),open.bind(m))
+
 
 func headings():
 	return [Loc.t("이동과 채굴"),Loc.t("탐험과 도구"),Loc.t("메뉴와 기록")]

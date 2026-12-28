@@ -112,15 +112,15 @@ func draw_equipment():
 		if font.get_string_size(game.notice.text,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x>600: return
 	var name_tag = game.engraving.title(game.equipped)
 	if game.tool.rank>0: name_tag += " +%d" % game.tool.rank
-	var condition = 1.0-game.forge.service.wear[game.equipped]/200.0
-	var status = Loc.t("내구도 %d%%")%ceili(condition*100)
+	var condition = game.forge.service.durability(game.equipped)
+	var status = Loc.t("내구도 %d%%")%condition
 	var width = font.get_string_size(status,HORIZONTAL_ALIGNMENT_LEFT,-1,15).x
 	draw_style_box(panel,Rect2(22,580,281,46))
 	fit_caption(35,606,246-width,name_tag,"f6fffa",17)
-	right_label(290,606,status,Palette.ALERT if condition<=0.2 else Palette.MINT,15)
+	right_label(290,606,status,Palette.ALERT if condition<=20 else Palette.MINT,15)
 	draw_style_box(track,Rect2(35,614,255,4))
 	if condition>0:
-		draw_style_box(danger if condition<=0.2 else energy,Rect2(35,614,maxf(4,255*condition),4))
+		draw_style_box(danger if condition<=20 else energy,Rect2(35,614,maxf(4,2.55*condition),4))
 
 func key_label(value,x,y,width,active):
 	draw_style_box(keycap if active else key_bg,Rect2(x,y,width,25))
@@ -132,7 +132,7 @@ func shortcuts():
 	if game.lodge.inside: return [["E",Loc.t("집 관리와 제작")],["G",Loc.t("전시 교체")],["N",Loc.t("주민")],["R",Loc.t("마당으로")]]
 	if compact or game.pickup_target!=null: return []
 	if game.player.position.y>=0:
-		return [[Loc.t("좌클릭"),Loc.t("채굴")],["Tab",Loc.t("가방")],["M",Loc.t("지도")],["F1",Loc.t("도움말")]]
+		return [[Loc.t("좌클릭"),Loc.t("채굴")],["Tab",Loc.t("가방")],["M",Loc.t("지도")],["F1",Loc.t("빠른 메뉴")]]
 	var scan = game.lodge.made.has(0) or game.lodge.made.has(1)
 	var full = game.bag.size()>=game.capacity
 	var pairs = [["Tab",Loc.t("가방 정리" if full else "가방")],["M",Loc.t("지도")],["G",Loc.t("건설")]]

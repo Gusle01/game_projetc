@@ -55,6 +55,7 @@ const WORKSHOP = -16
 var workbench = preload("res://workshop_panel.gd").new()
 var previous_page = -5
 var help_from_settings = false
+var controls_only = false
 var paused_here = false
 var panel = VBoxContainer.new()
 var game
@@ -353,6 +354,7 @@ func show_page(index):
 	page = 0
 	if index==-2 and shop!=-7: journal_filter = 0
 	help_from_settings = index==HELP and visible and shop==-4
+	if index==HELP: controls_only = help_from_settings or not game.started
 	if index==ORDERS: previous_page = shop
 	shop = index
 	if index==-8: contact = game.guide.nearby()
@@ -366,6 +368,10 @@ func show_page(index):
 	show()
 	refresh()
 	enter_motion(opening)
+
+func toggle_controls():
+	controls_only = not controls_only
+	refresh()
 
 func discard_one(kind=-1):
 	if kind<0: kind = cheapest()
@@ -426,6 +432,8 @@ func clear_options():
 		child.queue_free()
 
 func refresh():
+	# A rapid page change can grow CenterContainer without changing its final minimum.
+	fit_menu.call_deferred()
 	refresh_content()
 	if shop!=KEYS and shop!=DEEP:
 		for row in rows:

@@ -59,9 +59,7 @@ func draw():
 	for i in 6:
 		var b = menu.choice([Loc.t("운송과 탐사"),Loc.t("장비 강화"),Loc.t("창고 관리"),Loc.t("광석 가공실"),Loc.t("곡괭이 제작"),Loc.t("장비 정비")][i],open.bind(menu,i),nav)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		if i==tab:
-			b.add_theme_stylebox_override("normal",menu.style("197463"))
-			b.add_theme_color_override("font_color",Color("fff1af"))
+		menu.select_tab(b,i==tab)
 	match tab:
 		5: draw_service()
 		4: preload("res://pick_panel.gd").new().draw(self)
@@ -141,7 +139,7 @@ func draw_service():
 	column.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_child(column)
 	var fee = s.price(i)
-	refinery_panel.line(column,Loc.t("내구도 %d%%")%ceili(100-s.wear[i]*0.5),"ff966f" if s.wear[i]>=160 else "8ee4c6",22)
+	refinery_panel.line(column,Loc.t("내구도 %d%%")%s.durability(i),"ff966f" if s.durability(i)<=20 else "8ee4c6",22)
 	var repair = menu.choice(Loc.t("수리   ·   %s")%g.hud.money(fee),perform.bind(s.repair.bind(g,i)),column)
 	repair.disabled = not w.surface() or fee==0 or g.cash<fee
 	menu.info.text = Loc.t("내구도 20% 아래부터 채굴이 느려져요. 0%에서도 채굴할 수 있어요.")

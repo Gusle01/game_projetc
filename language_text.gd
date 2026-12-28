@@ -2,6 +2,12 @@ extends RefCounted
 
 # Korean source text → English, Japanese
 const TEXT = {
+	"빠른 메뉴": ["Quick menu","クイックメニュー"],
+	"전체 조작표": ["All controls","操作一覧"],
+	"남은 공간 %d칸": ["%d slots free","空き %d枠"],
+	"위험 구역 조사 %d / %d": ["Zones surveyed %d / %d","危険区域調査 %d / %d"],
+	"발견 %d / %d": ["Found %d / %d","発見 %d / %d"],
+	"오늘 선물 %d / %d": ["Gifts today %d / %d","今日の贈り物 %d / %d"],
 	"광산 사무실": ["Mine office", "鉱山事務所"],
 	"산맥 전선": ["Ridgeline Cable", "山脈電線"],
 	"유리빛 광학": ["Clearview Optics", "光彩光学"],

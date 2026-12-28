@@ -394,6 +394,10 @@ func _input(event):
 				menu.dismiss()
 				get_viewport().set_input_as_handled()
 			return
+		if menu.shop==menu.HELP and not menu.controls_only and raw>0 and code in FieldMenu.IDS:
+			open_field(code)
+			get_viewport().set_input_as_handled()
+			return
 		if raw<0: return
 		if menu.shop==menu.DEEP and raw in [KEY_1,KEY_2,KEY_3,KEY_R]: code = raw
 		if raw in [KEY_LEFT,KEY_RIGHT] and (menu.page_count>1 or menu.shop==menu.BOOK): code = raw
@@ -478,6 +482,9 @@ func _input(event):
 		if rail.steer(player.rotation.y+turn): player.rotate_y(turn)
 		camera.rotation.x = clamp(camera.rotation.x-event.relative.y*0.0025*sensitivity,-1.56,1.45)
 	if code!=0:
+		if code in FieldMenu.IDS:
+			open_field(code)
+			return
 		match code:
 			KEY_E:
 				if lodge.inside: menu.show_page(-9)
@@ -499,16 +506,10 @@ func _input(event):
 					lodge.page = (lodge.page+1)%maxi(1,ceili(discovered.size()/6.0))
 					lodge.refresh_gallery()
 				else: menu.show_page(menu.BUILD)
-			KEY_K: menu.book.open(forge.target if forge.target>=0 else equipped)
-			KEY_I: menu.show_page(menu.RISK)
 			KEY_Y: menu.show_page(menu.REPORT)
-			KEY_N: social.panel.open()
-			KEY_P: town.open()
-			KEY_U: menu.workbench.open(menu)
 			KEY_C: workshop.scan()
 			KEY_T: lodge.scan()
 			KEY_Z: travel.ladder()
-			KEY_V: travel.open()
 			KEY_R:
 				if lodge.inside:
 					recall_latched = true
@@ -517,8 +518,6 @@ func _input(event):
 			KEY_F1: menu.show_page(menu.HELP)
 			KEY_Q: menu.show_page(-5)
 			KEY_1,KEY_2,KEY_3,KEY_4: equip(code-KEY_1)
-			KEY_J: menu.show_page(-2)
-			KEY_TAB: menu.show_page(-1)
 			KEY_L: atmosphere.toggle()
 			KEY_X: blasting.toggle()
 			KEY_F2: rail.toggle()
@@ -529,7 +528,6 @@ func _input(event):
 			KEY_O: haul.use()
 			KEY_F: pickup()
 			KEY_B: eat()
-			KEY_M: atlas.open()
 			KEY_F6:
 				message(Loc.t("소리 켜짐") if sound.toggle() else Loc.t("소리 꺼짐"))
 				if not Preferences.save_local(self): message(Loc.t("소리 설정을 저장하지 못했어요"))
@@ -537,6 +535,23 @@ func _input(event):
 				if not save_path.is_empty():
 					message(Loc.t("탐험 저장 완료"))
 					SaveData.write(self)
+
+const FieldMenu = preload("res://field_menu.gd")
+
+func open_field(code):
+	if menu.visible and code==KEY_V:
+		if rail.pushing: rail.park()
+		if rail.start!=null: rail.cancel()
+	match code:
+		KEY_K: menu.book.open(forge.target if forge.target>=0 else equipped)
+		KEY_I: menu.show_page(menu.RISK)
+		KEY_N: social.panel.open()
+		KEY_P: town.open()
+		KEY_U: menu.workbench.open(menu)
+		KEY_V: travel.open()
+		KEY_J: menu.show_page(-2)
+		KEY_TAB: menu.show_page(-1)
+		KEY_M: atlas.open()
 
 func nearby():
 	var result = -1

@@ -33,6 +33,10 @@ func strike(g,level):
 func factor(i):
 	return (0.88 if parts[i]==2 else 1.0)*(1.0+0.35*maxf(0.0,(wear[i]-160)/40.0))
 
+func durability(i):
+	# Round up only after subtracting wear in whole units.
+	return ceili((MAX_WEAR-wear[i])*100.0/MAX_WEAR)
+
 func price(i):
 	return ceili(wear[i]*[40,90,150,200][i]/float(MAX_WEAR))
 
