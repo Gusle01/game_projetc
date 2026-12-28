@@ -20,6 +20,12 @@ func run():
 	g.player.position = center+Vector3(0,-1.45,1)
 	a.update(0)
 	assert(t.mat.get_shader_parameter("groundwater"))
+	var wide = a.beam.spot_angle
+	var reach = a.beam.spot_range
+	a.focus_lamp(0.6,true)
+	assert(a.beam.spot_angle<wide and a.beam.spot_range>reach)
+	a.update(0.6)
+	assert(absf(a.spot)<0.01)
 	for i in 3: await physics_frame
 	var eye = g.camera.global_position
 	assert(not water.start(eye,center+Vector3.RIGHT*5))
@@ -31,6 +37,10 @@ func run():
 	assert(absf(water.origin.y-first.global_position.y-height*0.25)<0.03)
 	water.update(water.flight*0.51,true)
 	assert(not first.visible and t.mat.get_shader_parameter("splash").w>1)
+	assert(water.pools.size()==1)
+	var radius = water.pools[0].radius
+	water.accumulate(water.floor_point)
+	assert(water.pools.size()==1 and water.pools[0].radius>radius)
 	water.update(1.4,true)
 	assert(t.mat.get_shader_parameter("splash")==Vector4.ZERO)
 	assert(water.start(eye,center) and first==water.drop)
@@ -43,6 +53,11 @@ func run():
 	for i in 3: await physics_frame
 	water.update(0.3+water.flight,true)
 	assert(not first.visible and water.splash_age<0)
+	assert(water.pools.is_empty() or water.pools[0].center.y<floor_point.y-0.45)
+	for i in 10: water.accumulate(Vector3(i,-16,0))
+	assert(water.pools.size()==water.MAX_POOLS)
+	water.basins(60)
+	assert(water.pools.is_empty())
 	var fx = g.mining
 	fx.scatter(center,Vector3.DOWN,1,Color.GRAY)
 	var chip = fx.chips[0]

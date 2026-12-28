@@ -108,6 +108,7 @@ var haul = preload("res://haulage.gd").new()
 var mining = preload("res://mining_fx.gd").new()
 var release_to_dig = false
 var lighting_timer = 0.0
+var inspection = preload("res://field_inspection.gd").new()
 var pickup_target = null
 var pickup_in_reach = false
 
@@ -281,6 +282,7 @@ func _ready():
 	camera.add_child(tool)
 	equip(0)
 	add_child(hud)
+	add_child(inspection)
 	menu.exit_shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	menu.exit_shade.color = menu.shade.color
 	menu.exit_shade.size = menu.shade.size
@@ -336,6 +338,7 @@ func set_vsync(enabled):
 
 func _notification(what):
 	if what==NOTIFICATION_APPLICATION_FOCUS_OUT and is_node_ready() and started and not closing and not menu.visible:
+		inspection.close()
 		menu.show_page(-4)
 		return
 	if what == NOTIFICATION_WM_CLOSE_REQUEST and is_node_ready() and not closing:
@@ -366,6 +369,10 @@ func _input(event):
 	if event is InputEventKey and event.pressed and not event.echo: raw = event.keycode
 	if event is InputEventMouseButton and event.pressed: raw = -event.button_index
 	var code = keys.action(raw)
+	if inspection.visible:
+		inspection.handle(event,code)
+		get_viewport().set_input_as_handled()
+		return
 	if menu.visible:
 		var showpiece = refinery.art.showpiece
 		if showpiece and showpiece.stage>=0:
@@ -456,6 +463,9 @@ func _input(event):
 	if blasting.armed and code in [keys.DIG,keys.CANCEL]:
 		if code==keys.CANCEL: blasting.cancel()
 		elif not block_mouse: blasting.pending = true
+		return
+	if code==keys.CANCEL:
+		inspection.examine()
 		return
 	if event is InputEventMouseMotion:
 		var turn = -event.relative.x*0.0025*sensitivity
@@ -694,6 +704,9 @@ func pickup():
 	if key==null:
 		message(Loc.t("가까이에 주울 물건이 없어요"))
 		return
+	collect_item(key)
+
+func collect_item(key):
 	if bag.size()>=capacity:
 		message(Loc.t("가방이 가득 찼어요   ·   Tab 가방   /   V 탐험 준비"))
 		return
@@ -840,6 +853,7 @@ func home(show_report=false,record_point=true):
 	if show_report and completed: menu.show_page(menu.REPORT)
 
 func _physics_process(dt):
+	if inspection.visible: return
 	if menu.visible or closing or travel.trip!=null:
 		strike.cancel(self)
 		return
@@ -848,6 +862,7 @@ func _physics_process(dt):
 	step_player(dt)
 	var exertion = 1.0-smoothstep(0.0,0.4,stamina/float(maximum))
 	tool.fatigue = lerpf(tool.fatigue,exertion,1.0-exp(-dt*2.5))
+	tool.burden = 0.0 if rail.parked else haul.load_ratio()
 	tool.animate(dt,swing,Vector2(player.velocity.x,player.velocity.z).length())
 
 func step_player(dt):
@@ -897,12 +912,12 @@ func step_player(dt):
 	var dir = Vector3(int(keys.down(KEY_D))-int(keys.down(KEY_A)),0,int(keys.down(KEY_S))-int(keys.down(KEY_W)))
 	var vel = player.basis*dir.normalized()*5*(1+progress.levels[4]*0.08)
 	if rail.pushing:
-		vel *= 0.71-0.008*haul.units(haul.cargo)
+		vel *= 0.71-0.12*haul.load_ratio()
 		var previous = Vector3(player.velocity.x,0,player.velocity.z)
-		vel = previous.move_toward(vel,dt*(14.0-0.38*haul.units(haul.cargo)))
+		vel = previous.move_toward(vel,dt*(14.0-5.5*haul.load_ratio()))
 		rail.blocked = vel!=Vector3.ZERO and rail.footing(player.position+vel*dt,player.rotation.y)==null
 		if rail.blocked: vel = Vector3.ZERO
-	elif not rail.parked: vel *= 1.0-0.01*haul.units(haul.cargo)
+	elif not rail.parked: vel *= 1.0-0.15*haul.load_ratio()
 	player.velocity.x = vel.x
 	player.velocity.z = vel.z
 	if not rail.pushing and player.is_on_floor() and keys.down(KEY_SPACE): player.velocity.y = 6.5

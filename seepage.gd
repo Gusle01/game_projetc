@@ -7,6 +7,7 @@ var index = 0
 var wait = 0.75
 var origin = Vector3.ZERO
 var floor_point = Vector3.ZERO
+var ripple = Vector3.ZERO
 var age = 0.0
 var flight = 0.0
 var splash_age = -1.0
@@ -40,9 +41,10 @@ func update(dt,enabled):
 		if drop.visible or splash_age>=0: clear()
 		return
 	if dt<=0: return
+	basins(dt)
 	if splash_age>=0 and revision!=game.terrain.revision:
 		revision = game.terrain.revision
-		var support = trace(floor_point+Vector3.UP*0.09,floor_point+Vector3.DOWN*0.09)
+		var support = trace(ripple+Vector3.UP*0.09,ripple+Vector3.DOWN*0.09)
 		if not support or support.collider!=game.terrain: clear()
 	if splash_age>=0:
 		splash_age += dt
@@ -61,6 +63,8 @@ func update(dt,enabled):
 			var hit = trace(origin+Vector3.DOWN*0.035,floor_point+Vector3.DOWN*0.09)
 			if hit and hit.collider==game.terrain and hit.normal.y>0.72:
 				floor_point = hit.position
+				ripple = floor_point
+				accumulate(floor_point)
 				revision = game.terrain.revision
 				game.sound.players.drip.pitch_scale = clampf(1.2-0.21*flight,0.86,1.15)
 				game.sound.play("drip")
@@ -93,4 +97,76 @@ func start(eye,p):
 	return true
 
 func mark():
-	game.terrain.mat.set_shader_parameter("splash",Vector4(floor_point.x,floor_point.y,floor_point.z,1.25-splash_age))
+	game.terrain.mat.set_shader_parameter("splash",Vector4(ripple.x,ripple.y,ripple.z,1.25-splash_age))
+
+# Six shallow basins near the player, represented by centre and radius.
+# Merge by area, not diameter. A broken floor drains into the next shelf.
+const MAX_POOLS = 6
+var pools = []
+var pool_revision = -1
+var pool_clock = 0.0
+var last_step = Vector3.INF
+
+func publish():
+	var data = PackedVector4Array()
+	data.resize(MAX_POOLS)
+	for i in pools.size():
+		var p = pools[i]
+		data[i] = Vector4(p.center.x,p.center.y,p.center.z,p.radius)
+	game.terrain.mat.set_shader_parameter("puddles",data)
+	game.terrain.mat.set_shader_parameter("puddle_count",pools.size())
+
+func accumulate(point):
+	for p in pools:
+		if absf(p.center.y-point.y)>0.15 or p.center.distance_to(point)>p.radius+0.38: continue
+		p.radius = minf(1.27,sqrt(p.radius*p.radius+0.14))
+		p.life = 54.0
+		publish()
+		return
+	if pools.size()>=MAX_POOLS:
+		var oldest = pools[0]
+		for p in pools:
+			if p.life<oldest.life: oldest = p
+		pools.erase(oldest)
+	pools.append({"center":point,"radius":0.39,"life":54.0})
+	publish()
+
+func basins(dt):
+	if pools.is_empty(): return
+	pool_clock += dt
+	var changed = pool_revision!=game.terrain.revision
+	if pool_clock<0.18 and not changed: return
+	pool_revision = game.terrain.revision
+	var feet = game.player.global_position
+	var dirty = false
+	for i in range(pools.size()-1,-1,-1):
+		var p = pools[i]
+		p.life -= pool_clock
+		if p.life<=0 or feet.distance_squared_to(p.center)>225:
+			pools.remove_at(i)
+			dirty = true
+			continue
+		if changed:
+			var bed = trace(p.center+Vector3.UP*0.19,p.center+Vector3.DOWN*5)
+			if not bed or bed.collider!=game.terrain or bed.normal.y<0.72:
+				pools.remove_at(i)
+				dirty = true
+				continue
+			if bed.position.y<p.center.y-0.18:
+				p.radius *= 0.71
+				p.life *= 0.72
+			p.center = bed.position
+			dirty = true
+		if p.life<12.0:
+			p.radius = maxf(0.01,p.radius*p.life/(p.life+pool_clock))
+			dirty = true
+		if feet.distance_to(p.center)<p.radius and absf(feet.y-p.center.y)<0.16 and feet.distance_to(last_step)>0.68:
+			last_step = feet
+			ripple = feet
+			splash_age = 0.0
+			revision = pool_revision
+			game.sound.players.drip.pitch_scale = 0.76
+			game.sound.play("drip")
+			mark()
+	pool_clock = 0.0
+	if dirty: publish()

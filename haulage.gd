@@ -27,6 +27,10 @@ func setup(owner_game):
 func units(v):
 	return v.x+v.y
 
+# Carrying capacity is unchanged. Rock weighs more per occupied slot.
+func load_ratio():
+	return clampf((0.59*cargo.x+cargo.y)/float(LIMIT),0,1)
+
 func value():
 	return cargo.x+2*cargo.y
 
@@ -176,6 +180,7 @@ func settle():
 	ready_to_settle.clear()
 
 func _physics_process(dt):
+	if game.inspection.visible: return
 	if not airborne.is_empty() and not game.menu.visible: advance_soil(dt)
 	# Switching tools or skipping an animation must not lose the soil.
 	if not carried.is_empty() and not game.menu.visible:

@@ -397,6 +397,8 @@ func draw_reticle():
 	elif game.bag.size()>=game.capacity:
 		key = game.keys.key(KEY_TAB)
 		verb = Loc.t("가방 정리")
+	if game.pickup_in_reach and game.inspection.available(kind):
+		verb += "    ·    "+game.keys.key(game.keys.CANCEL)+"  "+Loc.t("손에 들고 감정")
 	var name_width = font.get_string_size(item,HORIZONTAL_ALIGNMENT_LEFT,-1,19).x
 	var verb_width = font.get_string_size(verb,HORIZONTAL_ALIGNMENT_LEFT,-1,18).x
 	var cap_width = 0 if key.is_empty() else maxf(32,font.get_string_size(key,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x+12)

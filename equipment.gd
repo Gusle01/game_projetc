@@ -37,6 +37,9 @@ var breath_phase = 0.0
 var windup = 0.0
 var cycle_scale = 1.0
 var brace = 0.0
+var burden = 0.0
+var torso = 0.0
+var transfer = 0.0
 var dirt = 0.0
 var mud = 0.0
 var residue_by_tool = {}
@@ -572,7 +575,7 @@ func elbow_for(wrist,side=1):
 	var axis = (shoulder-wrist).normalized()
 	var distance = minf(shoulder.distance_to(wrist),UPPER_ARM+FOREARM-0.001)
 	var along = (FOREARM*FOREARM-UPPER_ARM*UPPER_ARM+distance*distance)/(2*distance)
-	var spread = 0.68+brace*(0.29 if side>0 else -0.16)
+	var spread = 0.68+transfer*0.13*side+brace*(0.29 if side>0 else -0.16)
 	var pole = Vector3(spread*side,-1,-0.18*brace).slide(axis).normalized()
 	return wrist+axis*along+pole*sqrt(maxf(0,FOREARM*FOREARM-along*along))
 
@@ -636,6 +639,11 @@ func animate(dt, swing, speed):
 	stride_weight = lerpf(stride_weight,clampf(speed/4.0,0.0,1.0),1.0-exp(-dt*12.0))
 	# The rear elbow opens on the lift. The guide elbow folds toward the ribs.
 	brace = (load_back+0.53*hit-0.35*lift) if kind<2 and not reduced else 0.0
+	# Drive both elbows from the trunk. The contact point remains fixed
+	# while the upper body follows through and recovers after the strike.
+	var effort = (0.63*load_back+hit*resistance-0.41*lift) if kind<2 else feed*0.47
+	transfer = 0.0 if reduced else lerpf(transfer,effort,1.0-exp(-dt*15.0))
+	torso = 0.0 if reduced else lerpf(torso,burden,1.0-exp(-dt*5.0))
 	var gait = 0.0 if reduced else stride_weight*(1.0-hit)*(1.0-windup)
 	var breath = 0.0 if reduced else (1.0-hit)*(1.0-windup)*(1.0-feed)
 	breath_phase = fmod(breath_phase+dt*(1.72+1.55*fatigue),TAU)
@@ -681,6 +689,9 @@ func animate(dt, swing, speed):
 	grip.position.x += 0.015*gait*sin(stride_phase)+0.004*breath*sin(age*1.72-0.83)
 	grip.rotation.x += 0.016*gait*sin(stride_phase*2-0.58)
 	grip.rotation.z += 0.028*gait*cos(stride_phase)
+	var shift = (1.0-hit)*(1.0-feed)
+	grip.position += Vector3(-0.045*transfer,-0.055*torso-0.031*transfer,0.038*torso)*shift
+	grip.rotation.z += shift*(0.065*transfer-0.052*torso)
 	if not reduced and windup==0 and kind==1:
 		var recovery = sin(PI*smoothstep(0.58,1.0,t))
 		grip.rotation.y += recovery*(-0.10)

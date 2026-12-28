@@ -22,6 +22,15 @@ func run():
 	for i in 4: await physics_frame
 	press(g,KEY_F2)
 	assert(r.pushing and not g.tool.visible and r.arms.hands.size()==2)
+	var full = g.haul.load_ratio()
+	var palm = r.arms.hands[0]
+	var anchor = palm[0].transform
+	var elbow = palm[3].position
+	g.haul.cargo = Vector2i(12,0)
+	r.push_pose()
+	assert(g.haul.load_ratio()<full and palm[3].position.distance_to(elbow)>0.005)
+	assert(palm[0].transform==anchor)
+	g.haul.cargo = cargo
 	var old = r.barrow.body.position
 	g.player.position.z -= 0.4
 	r.advance(0.1)

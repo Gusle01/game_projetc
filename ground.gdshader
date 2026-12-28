@@ -10,6 +10,9 @@ uniform sampler2D cliff : source_color, repeat_enable, filter_linear_mipmap;
 uniform sampler2D cliff_surface : repeat_enable, filter_linear_mipmap;
 uniform sampler2D gravel : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D gravel_surface : repeat_enable, filter_linear_mipmap_anisotropic;
+uniform float spot_focus = 0.0;
+uniform int puddle_count = 0;
+uniform vec4 puddles[6];
 uniform bool groundwater = false;
 uniform vec4 splash = vec4(0.0);
 uniform float rain = 0.0;
@@ -253,6 +256,7 @@ void fragment() {
 	// changing FOV or aspect ratio does not change the physical beam width.
 	if (lamp_power>0.0) {
 		float r = length(VIEW.xy)/max(0.01,VIEW.z)*mix(0.77,1.0,beam_focus);
+		r *= 1.0+spot_focus*0.86;
 		float core = 1.0-smoothstep(0.12,0.37,r);
 		float spill = 1.0-smoothstep(0.31,0.82,r);
 		float reach = 1.0/(1.0+dist*dist*0.072);
@@ -286,7 +290,14 @@ void fragment() {
 	if (groundwater && world.y < -6.0 && n.y>0.72 && close>0.0) {
 		float floor_mask = smoothstep(0.72,0.96,n.y)*close;
 		float hollow = noise2(world.xz*1.14+vec2(world.y*0.47))+0.31*(coarse.g-0.5)+0.085*grit;
-		float water = smoothstep(0.51,0.62,hollow);
+		float water = smoothstep(0.51,0.62,hollow)*0.57;
+		for (int i=0;i<puddle_count;i++) {
+			vec4 puddle = puddles[i];
+			vec3 delta = world-puddle.xyz;
+			float edge = length(delta.xz)+0.08*grit+0.045*(hollow-0.5);
+			float level = 1.0-smoothstep(0.055,0.18,abs(delta.y));
+			water = max(water,level*(1.0-smoothstep(puddle.w*0.76,puddle.w,edge)));
+		}
 		vec2 wave = vec2(0.0);
 		if (splash.w>0.0 && abs(world.y-splash.y)<0.17) {
 			vec2 offset = world.xz-splash.xz;

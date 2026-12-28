@@ -19,6 +19,21 @@ var advanced = false
 var focus_target = 1.0
 var focus_time = 0.0
 var reach = 1.0
+var spot = 0.0
+var base_energy = 0.0
+
+func focus_lamp(dt,pressed):
+	var target = 1.0 if pressed and beam.visible else 0.0
+	spot = target if game.tool.reduced or not beam.visible else lerpf(spot,target,1.0-exp(-dt*11.0))
+	beam.spot_angle = lerpf(lerpf(48.0,34.0,reach),lerpf(28,16,reach),spot)
+	beam.spot_range = (lerpf(8.0,14.0,reach) if game.graphics.quality>0 else 12.0)+spot*5.0
+	beam.light_energy = base_energy*(1.0+spot*(0.19+0.6*reach))
+	beam.light_color = Color("fff2da").lerp(Color("eff6ff"),spot)
+	# The small motion is confined to the reflector, never the aiming ray.
+	var gait = 0.0 if game.tool.reduced else game.tool.stride_weight
+	beam.rotation = Vector3(0.012*sin(game.tool.stride_phase*2.0)*gait,0.016*cos(game.tool.stride_phase)*gait,0)*(1.0-spot)
+	game.terrain.mat.set_shader_parameter("spot_focus",spot)
+
 
 # Sample the centre of the lamp at 12 Hz. Ease the cone wider at arm’s length.
 func focus(dt,active):
@@ -103,7 +118,7 @@ func toggle():
 	enabled = not enabled
 	update(0.0)
 	game.sound.play("lamp_on" if enabled else "lamp_off")
-	game.message((Loc.t("헤드랜턴 켜짐   ·   밝기 %d%%") % brightness if blend>0 else Loc.t("헤드랜턴 켜짐   ·   지하에서 자동 점등")) if enabled else Loc.t("헤드랜턴 꺼짐   ·   L로 켜기"))
+	game.message((Loc.t("헤드랜턴 켜짐   ·   밝기 %d%%") % brightness+"   ·   "+Loc.t("%s 길게 눌러 집광") % game.keys.key(game.keys.CANCEL) if blend>0 else Loc.t("헤드랜턴 켜짐   ·   지하에서 자동 점등")) if enabled else Loc.t("헤드랜턴 꺼짐   ·   L로 켜기"))
 	if not game.Preferences.save_local(game): game.message(Loc.t("헤드랜턴 설정을 저장하지 못했어요"))
 
 func layer(depth):
@@ -204,10 +219,10 @@ func update(dt):
 	beam.shadow_blur = lerpf(2.1,1.15,reach)
 	beam.shadow_normal_bias = lerpf(0.38,0.77,reach)
 	beam.spot_angle_attenuation = lerpf(0.82,1.18,reach)
-	beam.spot_angle = lerpf(48.0,34.0,reach)
 	game.terrain.mat.set_shader_parameter("beam_focus",reach)
-	beam.spot_range = lerpf(8.0,14.0,reach) if quality>0 else 12.0
-	beam.light_energy = blend*brightness*0.01*(1.15 if room>=0 or inside else 1.68)*lerpf(0.68,1.0,reach)
+	base_energy = blend*brightness*0.01*(1.15 if room>=0 or inside else 1.68)*lerpf(0.68,1.0,reach)
+	var can_focus = not game.menu.visible and not game.blasting.armed and game.building.selecting<0 and game.rail.start==null and not game.rail.pushing and not game.rail.driver.line
+	focus_lamp(dt,can_focus and game.keys.down(game.keys.CANCEL))
 	fill.light_energy = blend*0.31
 	game.lamp.light_energy = blend*(0.22 if enabled else 0.12)*(1.0-deep*0.26)
 	var power = blend*brightness*0.01*lerpf(0.68,1.0,reach) if enabled else 0.0

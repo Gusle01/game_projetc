@@ -180,14 +180,18 @@ func park():
 	game.block_mouse = true
 	game.sound.play("thud")
 
+var step_phase = 0.0
+
 func push_pose():
 	var body = barrow.body
+	var load_bias = game.haul.load_ratio()
+	var stride = 0.0 if game.tool.reduced else sin(step_phase)*0.023
 	for hand in arms.hands:
 		var side = hand[4]
-		var shoulder = body.to_local(game.player.to_global(Vector3(0.245*side,1.36,0.035)))
+		var shoulder = body.to_local(game.player.to_global(Vector3(0.245*side,1.36-0.095*load_bias+stride*side,0.035-0.135*load_bias)))
 		var wrist = hand[0].transform*game.tool.WRIST
 		var delta = shoulder-wrist
-		var pole = Vector3(0.54*side,-1,0).slide(delta.normalized()).normalized()
+		var pole = Vector3((0.54+load_bias*0.32)*side,-1,0).slide(delta.normalized()).normalized()
 		var elbow = wrist+delta*0.5+pole*sqrt(maxf(0,0.395*0.395-delta.length_squared()*0.25))
 		game.tool.bind_elbow(hand[0].transform,hand[1],hand[2],hand[3],elbow)
 
@@ -203,6 +207,7 @@ func advance(dt):
 		return
 	var b = barrow.body
 	var distance = (ground-b.position).dot(-game.player.basis.z)
+	step_phase = fmod(step_phase+distance*4.1,TAU)
 	b.position = ground
 	b.basis = game.player.basis
 	for w in barrow.wheels: w.rotate_x(-distance/0.27)
@@ -569,7 +574,7 @@ func simulate(dt):
 			wheel.rotate_x(-(line.t-line.prev)*line.path.length/0.18)
 
 func _physics_process(dt):
-	if not game or game.menu.visible or game.closing: return
+	if not game or game.inspection.visible or game.menu.visible or game.closing: return
 	preview_time -= dt
 	if start!=null: update_preview()
 	if parked and check_support:
