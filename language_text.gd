@@ -2,6 +2,9 @@ extends RefCounted
 
 # Korean source text → English, Japanese
 const TEXT = {
+	"이곳에 설치하면 붕괴를 막을 수 있어요": ["Place here to prevent collapse","ここに設置すると崩落を防げます"],
+	"위험한 천장 아래로 지지대를 옮기세요": ["Move the support under the unstable roof","崩れそうな天井の下に支柱を移動してください"],
+	"삽질하면 손수레에 바로 싣기": ["Shovel soil directly into the barrow","掘った土を手押し車に直接積む"],
 	"선택한 조각 합계": ["Selected pieces", "選択した破片の合計"],
 	"흙 %d g 제거   ·   눌렀다 놓으면 타격": ["Dirt removed %d g   ·   Hold and release to strike","土を%d g除去   ·   長押しして離すと打撃"],
 	"원석 판매가 %s   ·   선별비 무료": ["Raw price %s   ·   No sorting fee", "原石価格 %s   ·   選別無料"],

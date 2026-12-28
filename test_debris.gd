@@ -12,6 +12,7 @@ func run():
 	var pos = Vector3(2,0.56,3)
 	fx.scatter(pos,Vector3.UP,0,Color.BROWN,Vector3.DOWN)
 	fx.scatter(pos,Vector3.UP,1,Color.GRAY)
+	for i in range(4,7): assert(fx.chips[i].size>fx.chips[i+1].size)
 	var dirt = fx.chips[0]
 	var stone = fx.chips[4]
 	assert(dirt.earth and not stone.earth)

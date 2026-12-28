@@ -115,7 +115,9 @@ func draw_stats():
 	fit_caption(73,99,145,name_tag,game.Catalog.TINTS[game.engraving.tiers[game.equipped]],17)
 	var depth = clampf(0.5-game.player.position.y,0,game.terrain.LIMIT)
 	right_label(286,102,Loc.t("내 집") if game.lodge.inside else (Loc.t("지상") if depth<0.1 else "%.1f m" % depth),"a4dbe2")
-	fit_caption(994,102,160,Loc.t("판매가  ")+money(game.net_sale()),"c0e2e7",17)
+	var weight = game.haul.ore_weight()
+	fit_caption(994,102,94 if weight>0 else 160,Loc.t("판매가  ")+money(game.net_sale()),"c0e2e7",17)
+	if weight>0: right_label(1152,102,"%.1f kg"%weight,"ffda89" if weight>=18 else "c0e2e7",15)
 	var minutes = int(game.day_time*1440)%1440
 	right_label(1239,102,"%02d:%02d" % [minutes/60,minutes%60],"fff0ca",17)
 	var clock = Vector2(1169,95)
@@ -200,6 +202,10 @@ func _draw():
 	if roof.remaining>0:
 		var danger = roof.exposed(game)
 		var label = Loc.t("천장 붕괴 · 2.5m 대피 또는 [%s] 지지대")%game.keys.key(KEY_G) if danger else Loc.t("천장 붕괴 · 안전 거리 확보")
+		if game.building.selecting==6 and game.building.ready_to_place:
+			var covered = roof.protects(game.terrain,game.building.preview.position,roof.anchor)
+			label = Loc.t("이곳에 설치하면 붕괴를 막을 수 있어요" if covered else "위험한 천장 아래로 지지대를 옮기세요")
+			danger = not covered
 		draw_style_box(panel,Rect2(374,169,532,52))
 		fit_caption(390,199,432,label,"ffb286" if danger else "82f1c6",18)
 		right_label(889,199,Loc.t("%.1f초")%roof.remaining,"fff3ce")
@@ -387,6 +393,8 @@ func draw_reticle():
 	var q = game.deposits.loose[game.pickup_target].grade
 	var item = game.LOOT[kind]
 	if kind in game.quality.MINERALS: item = game.quality.label(q)+" "+item+"   "+money(game.quality.value(kind,q))
+	var grams = game.deposits.grams(kind,q)
+	if grams>0: item += "   %d g"%grams
 	var tier = game.Catalog.TIERS[kind]
 	var key = game.keys.key(KEY_F)
 	var distance = game.camera.global_position.distance_to(game.deposits.loose[game.pickup_target].position)

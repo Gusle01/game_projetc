@@ -863,7 +863,6 @@ func _physics_process(dt):
 	var exertion = 1.0-smoothstep(0.0,0.4,stamina/float(maximum))
 	tool.fatigue = lerpf(tool.fatigue,exertion,1.0-exp(-dt*2.5))
 	tool.follow_aim(dt,player.rotation.y,camera.rotation.x)
-	tool.burden = 0.0 if rail.parked else haul.load_ratio()
 	tool.animate(dt,swing,Vector2(player.velocity.x,player.velocity.z).length())
 
 func step_player(dt):
@@ -919,6 +918,9 @@ func step_player(dt):
 		rail.blocked = vel!=Vector3.ZERO and rail.footing(player.position+vel*dt,player.rotation.y)==null
 		if rail.blocked: vel = Vector3.ZERO
 	elif not rail.parked: vel *= 1.0-0.15*haul.load_ratio()
+	var pack_load = clampf(haul.ore_weight()/24.0,0,1)
+	tool.burden = minf(1.0,pack_load*0.6+(0.0 if rail.parked else haul.load_ratio()))
+	vel *= 1.0-0.12*pack_load
 	player.velocity.x = vel.x
 	player.velocity.z = vel.z
 	if not rail.pushing and player.is_on_floor() and keys.down(KEY_SPACE): player.velocity.y = 6.5

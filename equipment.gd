@@ -252,7 +252,12 @@ func apply_dust():
 		mat.set_shader_parameter("residue",cloth_tint)
 		mat.set_shader_parameter("buildup",cloth_dust)
 
+var cart_side = 0.0
+var last_buried = -1.0
+
 func equip(index,level=0,attachment=0,quality=0,head_level=0,fitting=0):
+	cart_side = 0.0
+	last_buried = -1.0
 	tracking = false
 	momentum = Vector2.ZERO
 	if not display_only and index!=kind:
@@ -766,7 +771,9 @@ func scoop_soil(t,hit,load_back,strength):
 	# Keep the visible soil line at the target, extending the cutting lip
 	# behind it by 10 cm until the clod is pried free.
 	spade_pivot = SPADE_EDGE.lerp(Vector3(0,0.495,0.019),buried)
-	blades[0].set_shader_parameter("buried",buried)
+	if last_buried!=buried:
+		last_buried = buried
+		blades[0].set_shader_parameter("buried",buried)
 	var drag = 0.0 if reduced else clampf(resistance-0.46,0,1)*0.075
 	var carry = smoothstep(0.26,0.54+drag,t)*(1.0-smoothstep(release_phase,1.0,t))
 	var roll = smoothstep(0.39,release_phase,t)*(1.0-smoothstep(release_phase,1.0,t))
@@ -790,22 +797,24 @@ func scoop_soil(t,hit,load_back,strength):
 		grip.position.y -= 0.241*strength*sin(PI*smoothstep(0.07,0.53,windup))
 	var idle = Basis.from_euler(Vector3(-0.66,0.39,0.42))
 	grip.basis = idle.slerp(blade,hit)
-	var raised = Basis.from_euler(Vector3(-0.79,0.52,0.13-0.29*roll))
-	var edge = Vector3(-0.075-0.16*roll,0.045-0.103*weight-0.046*roll,-1.03-0.077*weight)
+	var side = cart_side if cart_side!=0 else -1.0
+	var raised = Basis.from_euler(Vector3(-0.79,0.52,0.13+side*0.29*roll))
+	var edge = Vector3(-0.075+side*0.16*roll,0.045-0.103*weight-0.046*roll,-1.03-0.077*weight)
+	if cart_side!=0: edge += Vector3(side*0.14,0.21,-0.05)*roll
 	edge += Vector3(0.052,0.052,-0.084)*sin(PI*carry)*strength
 	grip.position = grip.position.lerp(edge-raised*SPADE_EDGE,carry*strength)
-	grip.basis = grip.basis.slerp(raised,carry*strength)*Basis(Vector3.UP,-1.12*roll*strength)
+	grip.basis = grip.basis.slerp(raised,carry*strength)*Basis(Vector3.UP,side*1.12*roll*strength)
 	if reduced or windup>0: loaded_soil = false
 	scoop.visible = not reduced and windup==0 and t<release_phase and (loaded_soil or t>0.10)
 	if scoop.visible:
 		var tip = smoothstep(0.58,0.76,t)
-		scoop.position = Vector3(-0.105*tip,0.046*(1.0-carry),0.028*tip)
+		scoop.position = Vector3(side*0.105*tip,0.046*(1.0-carry),0.028*tip)
 		var fill = smoothstep(0.0,0.24,t)
 		scoop.scale = Vector3(0.86+0.14*fill,1.0,0.25+0.75*fill)
 	if loaded_soil and t>=release_phase:
 		loaded_soil = false
-		var release = grip.global_transform*Vector3(-0.09,0.46,0.065)
-		soil_released.emit(release,global_basis.orthonormalized()*Vector3(-1.36,0.19,-1.04),soil_color)
+		var release = grip.global_transform*Vector3(side*0.09,0.46,0.065)
+		soil_released.emit(release,global_basis.orthonormalized()*Vector3(side*1.36,0.19,-1.04),soil_color)
 
 func bore(dt,swing,hit,strength):
 	# Keep pressure between cuts. The motor coasts down independently of the hands.

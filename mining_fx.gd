@@ -148,15 +148,16 @@ func reflect_at(origin,tint):
 # during continuous drilling. These never participate in pickup queries.
 var chips = []
 var cursor = 0
+var ray = PhysicsRayQueryParameters3D.new()
 var last_revision = -1
 
 var skip_delay = 0.0
 
-func dump_soil(origin,velocity,tint,loaded=false,mud=0.0):
+func dump_soil(origin,velocity,tint,loaded=false,mud=0.0,catch_time=0.0):
 	# Reuse the capped physics pool. This material cannot be picked up.
-	scatter(to_local(origin),Vector3.UP,0,tint,velocity,loaded,mud)
+	scatter(to_local(origin),Vector3.UP,0,tint,velocity,loaded,mud,false,catch_time)
 
-func scatter(origin,normal,layer,tint,throw_velocity=Vector3.ZERO,loaded=false,mud=0.0,partial=false):
+func scatter(origin,normal,layer,tint,throw_velocity=Vector3.ZERO,loaded=false,mud=0.0,partial=false,catch_time=0.0):
 	for i in 4:
 		if cursor==chips.size():
 			var node = MeshInstance3D.new()
@@ -177,6 +178,8 @@ func scatter(origin,normal,layer,tint,throw_velocity=Vector3.ZERO,loaded=false,m
 		chip.node.material_override.albedo_color = tint.lightened(randf_range(0.22,0.45))
 		chip.node.position = origin
 		chip.size = randf_range(0.16,0.32) if throw_velocity!=Vector3.ZERO else randf_range(0.74,1.42)
+		if not chip.earth:
+			chip.size = [1.65,1.12,0.79,0.52][i]*randf_range(0.91,1.09)
 		if loaded: chip.size = 0.65+0.19*mud if i==0 else randf_range(0.29,0.51)
 		chip.node.scale = Vector3.ONE*chip.size
 		chip.node.show()
@@ -190,9 +193,14 @@ func scatter(origin,normal,layer,tint,throw_velocity=Vector3.ZERO,loaded=false,m
 			chip.velocity *= 0.72
 		if loaded and i==0: chip.velocity = throw_velocity
 		chip.spin = randf_range(-14,14)
+		if not chip.earth:
+			var mobility = 1.0/sqrt(chip.size)
+			chip.velocity *= mobility
+			chip.spin *= mobility
 		chip.axis = Vector3(randf_range(-1,1),1,randf_range(-1,1)).normalized()
 		chip.resting = false
-		chip.life = 1.55
+		chip.life = catch_time+0.05 if catch_time>0 else 1.55
+		chip.fade = 0.09 if catch_time>0 else 0.38
 	set_physics_process(true)
 	set_process(true)
 
@@ -210,7 +218,7 @@ func _process(dt):
 			node.hide()
 			continue
 		active = true
-		node.scale = Vector3.ONE*chip.size*smoothstep(0.0,0.38,chip.life)
+		node.scale = Vector3.ONE*chip.size*smoothstep(0.0,chip.fade,chip.life)
 	set_process(active)
 	if not active: set_physics_process(false)
 
@@ -220,8 +228,6 @@ func _physics_process(dt):
 	var moved = terrain.revision!=last_revision
 	last_revision = terrain.revision
 	var space = get_world_3d().direct_space_state
-	var ray = PhysicsRayQueryParameters3D.new()
-	ray.collision_mask = 1
 	for chip in chips:
 		if chip.life<=0 or (chip.resting and not moved): continue
 		chip.resting = false

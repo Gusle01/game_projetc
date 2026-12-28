@@ -16,9 +16,26 @@ func restore(data):
 	remaining = clampf(data.get("remaining",0.0),0,DELAY)
 	settled = data.get("settled",{})
 
+func protects(t,p,roof):
+	var top = p+Vector3.UP*2.36
+	var underside = Vector3(roof)+Vector3.DOWN
+	if p.y>=roof.y or top.distance_squared_to(Vector3(roof))>16.0: return false
+	top.y = minf(top.y,underside.y)
+	var steps = maxi(1,ceili(top.distance_to(underside)*4))
+	for i in steps:
+		if t.solid(Vector3i(top.lerp(underside,float(i)/steps).round())): return false
+	return true
+
+func recheck(g,base):
+	var cells = []
+	for h in range(2,7):
+		var cell = Vector3i(base.round())+Vector3i.UP*h
+		if g.terrain.holes.has(cell): cells.append(cell)
+	inspect(g,cells)
+
 func supported(g,roof):
 	for p in g.building.placed:
-		if g.building.placed[p].kind==6 and (p+Vector3.UP*2.36).distance_squared_to(Vector3(roof))<=16.0:
+		if g.building.placed[p].kind==6 and protects(g.terrain,p,roof):
 			return true
 	return false
 
@@ -60,9 +77,10 @@ func inspect(g,removed):
 func tick(g,dt):
 	if remaining<=0: return
 	var t = g.terrain
-	if supported(g,anchor) or not can_fall(t,anchor):
+	var safe = supported(g,anchor)
+	if safe or not can_fall(t,anchor):
 		remaining = 0
-		if supported(g,anchor): g.message(Loc.t("지지대가 천장을 받쳐 주고 있어요."))
+		if safe: g.message(Loc.t("지지대가 천장을 받쳐 주고 있어요."))
 		return
 	var previous = ceili(remaining)
 	remaining = maxf(0,remaining-dt)
@@ -81,6 +99,7 @@ func tick(g,dt):
 	if cells.is_empty(): return
 	g.deposits.reveal(cells)
 	g.blasting.collapse(cells)
+	g.haul.collect_cut(cells,Vector3(anchor))
 	g.trail.begin()
 	g.trail.current.rocks += 1
 	if not exposed(g):

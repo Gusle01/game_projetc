@@ -45,13 +45,18 @@ func run():
 	assert(t.solid(p) and r.remaining==0)
 	r.inspect(g,[cell])
 	assert(r.remaining==0)
+	var obstruction = p+Vector3i(1,-1,0)
+	t.holes.erase(obstruction)
+	assert(not r.supported(g,p))
+	t.holes[obstruction] = true
 	g.building.placed.clear()
-	r.inspect(g,[cell])
-	assert(r.remaining>0)
 	t.ores[p+Vector3i.LEFT] = 53
 	t.protected_cells[p+Vector3i.RIGHT] = true
+	r.recheck(g,support)
+	assert(r.remaining>0 and r.anchor==p)
 	var before = g.stamina
 	r.tick(g,9)
+	assert(not g.haul.pending.is_empty())
 	assert(not t.solid(p) and t.solid(p+Vector3i.LEFT) and t.solid(p+Vector3i.RIGHT))
 	assert(g.stamina==before-16 and g.trail.current.rocks==1)
 	assert(not g.deposits.loose.has(p+Vector3i.LEFT))

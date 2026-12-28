@@ -183,10 +183,17 @@ func graded(kind,q):
 	obj.material_override = mat
 	return obj
 
+func grams(kind,q):
+	return Assay.sample(world_seed,kind,q).x if Assay.FEED.has(kind) else 0
+
 func release(key,kind,obj,pos,q=0):
 	var body = DroppedItem.new()
 	body.grade = q
 	body.pickup_key = key
+	var weight = grams(kind,q)
+	if weight>0:
+		body.mass = weight*0.001
+		obj.scale *= pow(weight/900.0,1.0/3.0)
 	body.setup(kind,obj,pos)
 	# One picking mesh per type and size. Only the sphere participates in movement.
 	var shape_id = kind+q*Catalog.VALUES.size()

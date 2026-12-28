@@ -31,12 +31,43 @@ func units(v):
 func load_ratio():
 	return clampf((0.59*cargo.x+cargo.y)/float(LIMIT),0,1)
 
+var weight_key = Vector3i.ZERO
+var ore_grams = 0
+
+func ore_weight():
+	var key = Vector3i(game.deposits.world_seed,game.bag.hash(),game.quality.bag.hash())
+	if key!=weight_key:
+		weight_key = key
+		ore_grams = 0
+		var grades = game.quality.bag
+		for kind in game.bag:
+			ore_grams += game.deposits.grams(kind,0)
+		for kind in grades:
+			for q in grades[kind]:
+				ore_grams += game.deposits.grams(kind,q)-game.deposits.grams(kind,0)
+	return ore_grams*0.001
+
+func cart_target():
+	var rail = game.rail
+	if game.equipped!=0 or not rail.parked or units(cargo)>=LIMIT: return null
+	var center = rail.barrow.body.global_position+Vector3.UP*0.92
+	if game.player.to_local(center).z>0.1 or not rail.in_reach(): return null
+	return center
+
+func catch_load(dest,amount,fallback):
+	var rail = game.rail
+	if rail.parked and (rail.barrow.body.global_position+Vector3.UP*0.92).distance_to(dest)<0.12:
+		var soil = mini(amount.x,LIMIT-units(cargo))
+		cargo.x += soil
+		amount.x -= soil
+	if units(amount)>0: pending.append([fallback,amount])
+
 func value():
 	return cargo.x+2*cargo.y
 
 func state():
 	var entries = pending+ready_to_settle
-	for flight in airborne: entries.append([flight.target,flight.amount])
+	for flight in airborne: entries.append([flight.fallback,flight.amount])
 	for load in carried: entries.append([load[0],load[1]])
 	for pos in piles: entries.append([pos,piles[pos]])
 	return {"cargo":cargo,"entries":entries}
@@ -67,15 +98,23 @@ func release_load(origin=Vector3.ZERO,velocity=Vector3.ZERO,tint=Color.WHITE):
 			var floor_hit = space.intersect_ray(down)
 			if floor_hit and floor_hit.collider==game.terrain and floor_hit.normal.y>0.58:
 				point = floor_hit.position
+		var dest = load[4]
+		var current = cart_target() if dest!=null else null
+		var into_cart = current!=null and dest.distance_to(current)<0.12
+		var fallback = point
+		if into_cart and game.tool.reduced:
+			catch_load(dest,load[1],fallback)
+			continue
+		if into_cart: point = current
 		if velocity==Vector3.ZERO or origin.distance_to(point)>5.0:
-			pending.append([point,load[1]])
+			pending.append([fallback,load[1]])
 			continue
 		# Aim for the selected floor, then sweep each step in case a wall
 		# or a newly exposed ledge intercepts the load.
 		var time = clampf(origin.distance_to(point)/3.8,0.39,0.82)
 		var launch = (point-origin)/time+Vector3.UP*4.905*time
-		airborne.append({"pos":origin,"velocity":launch,"target":point,"amount":load[1],"left":time})
-		game.mining.dump_soil(origin,launch,tint,true,game.tool.mud)
+		airborne.append({"pos":origin,"velocity":launch,"target":point,"amount":load[1],"left":time,"cart":into_cart,"fallback":fallback})
+		game.mining.dump_soil(origin,launch,tint,true,game.tool.mud,time if into_cart else 0.0)
 	carried.clear()
 
 func advance_soil(dt):
@@ -90,7 +129,8 @@ func advance_soil(dt):
 		f.pos = end
 		if not hit and f.left>0.00001: continue
 		var landing = hit.position+hit.normal*0.035 if hit else f.target
-		pending.append([landing,f.amount])
+		if f.cart and not hit: catch_load(f.target,f.amount,f.fallback)
+		else: pending.append([landing,f.amount])
 		airborne.remove_at(i)
 		game.sound.players.earth_fall.pitch_scale = clampf(1.12-0.025*units(f.amount),0.76,1.1)
 		game.sound.play("earth_fall")
@@ -109,7 +149,9 @@ func collect_cut(cells,hit,by_hand=false):
 		# Prefer a pile to the left of the cut, but never throw through a wall.
 		var from = game.camera.global_position
 		var to = hit-game.player.basis.x*1.04+Vector3.UP*0.82
-		carried.append([Vector3(origin)+offset,amount,from,to])
+		var dest = cart_target() if amount.x>0 else null
+		game.tool.cart_side = 0.0 if dest==null else (1.0 if game.player.to_local(dest).x>0 else -1.0)
+		carried.append([Vector3(origin)+offset,amount,from,to,dest])
 		dump_left = 0.0 if game.tool.reduced else game.stroke_time*0.45
 		return
 	pending.append([Vector3(origin)+offset,amount])

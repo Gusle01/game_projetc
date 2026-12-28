@@ -261,6 +261,7 @@ func dismantle():
 	var i = placed[selected].kind
 	kits[i] = kits.get(i,0)+1
 	remove_model(selected)
+	if i==6: game.trail.roof.recheck(game,selected)
 	game.menu.dismiss()
 	game.message(NAMES[i]+Loc.t(" 회수   ·   G에서 다시 설치"))
 	game.SaveData.write(game)

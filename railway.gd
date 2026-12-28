@@ -634,6 +634,8 @@ func draw_hud(h):
 			var offset = game.player.to_local(barrow.body.position)
 			var arrow = ["↑","↗","→","↘","↓","↙","←","↖"][posmod(roundi(atan2(offset.x,-offset.z)*4/PI),8)]
 			text = arrow+"  "+Loc.t("손수레 %.0fm")%offset.length()
+		elif game.haul.cart_target()!=null:
+			text = Loc.t("삽질하면 손수레에 바로 싣기")+"   ["+game.keys.key(KEY_F2)+"] "+Loc.t("손수레 밀기")
 		else: text = "["+game.keys.key(KEY_F2)+"] "+Loc.t("손수레 밀기")+"   "+key+Loc.t("레일 설치")
 	if text.is_empty(): return
 	var width = minf(660,h.font.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x+34)
