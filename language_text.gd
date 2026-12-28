@@ -2,6 +2,18 @@ extends RefCounted
 
 # Korean source text → English, Japanese
 const TEXT = {
+	"판매 %d개   ·   보관 %d개   ·   매입소 실수령 %s": ["Sell %d   ·   Held %d   ·   Market payout %s","売却 %d個   ·   保護 %d個   ·   買取受取額 %s"],
+	"%s 수리비 %s   ·   지상 공방에서 장비 정비 선택": ["%s repair %s   ·   Choose maintenance at the surface workshop","%sの修理費 %s   ·   地上の工房で装備整備を選択"],
+	"현재 구조 비용 %s   ·   탐험 준비에서 요청 전 비용 확인": ["Rescue fee %s   ·   Review before requesting in Trip prep","現在の救助費用 %s   ·   探検準備で要請前に確認"],
+	"판매할 광물과 남겨 둘 재료를 구분하세요.": ["Choose which minerals to sell and which materials to keep.","売る鉱物と残す素材を選べます。"],
+	"강화 재료를 추적하고 다음 단계의 외형을 비교하세요.": ["Track upgrade materials and preview the next gear level.","強化素材を追跡し、次の段階の外見を比較できます。"],
+	"도구를 수리하거나 광석을 가공하고 창고를 관리하세요.": ["Repair tools, process ore and manage storage.","道具の修理、鉱石の加工、倉庫の管理ができます。"],
+	"탐험한 갱도와 승강기 위치를 확인하세요.": ["Check explored tunnels and elevator locations.","探索した坑道とエレベーターの位置を確認できます。"],
+	"사다리 제작, 승강기 노선과 구조 비용을 확인하세요.": ["Check ladder crafting, elevator routes and rescue costs.","はしごの製作、エレベーターの路線、救助費用を確認できます。"],
+	"위험 구역별 보호 장비와 조사 보상을 확인하세요.": ["Review protective gear and survey rewards for each hazard.","危険区域ごとの防具と調査報酬を確認できます。"],
+	"아직 찾지 못한 광물의 발견 단서를 확인하세요.": ["Check clues for minerals you have yet to find.","未発見の鉱物の手がかりを確認できます。"],
+	"주민별 호감도와 오늘 줄 수 있는 선물을 확인하세요.": ["Check friendships and gifts you can give today.","住民の好感度と今日贈れるプレゼントを確認できます。"],
+	"마을 시설을 관리하거나 광산 사무실을 여세요.": ["Manage village facilities or open the mine office.","村の施設を管理したり、鉱山事務所を開いたりできます。"],
 	"빠른 메뉴": ["Quick menu","クイックメニュー"],
 	"전체 조작표": ["All controls","操作一覧"],
 	"남은 공간 %d칸": ["%d slots free","空き %d枠"],

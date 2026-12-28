@@ -206,6 +206,8 @@ func help(m):
 		var toggle = m.choice(Loc.t("빠른 메뉴" if m.controls_only else "전체 조작표"),m.toggle_controls,bar)
 		toggle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	m.choice(Loc.t("조작키 설정"),open.bind(m),bar).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if not m.controls_only:
+		preload("res://field_menu.gd").navigation(m)
 
 func control_table(m):
 	m.title.text = Loc.t("탐험 조작법")

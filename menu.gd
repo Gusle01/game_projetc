@@ -56,6 +56,10 @@ var workbench = preload("res://workshop_panel.gd").new()
 var previous_page = -5
 var help_from_settings = false
 var controls_only = false
+var field_index = 0
+var field_link = Button.new()
+var book_link = Button.new()
+var book_panel = VBoxContainer.new()
 var paused_here = false
 var panel = VBoxContainer.new()
 var game
@@ -220,8 +224,11 @@ func _ready():
 	var layout = HBoxContainer.new()
 	layout.add_theme_constant_override("separation",24)
 	center.add_child(layout)
-	layout.add_child(book)
+	layout.add_child(book_panel)
+	book_panel.add_child(book)
 	book.setup(self)
+	book_panel.add_child(book_link)
+	book_panel.hide()
 	layout.add_child(journey)
 	journey.setup(self)
 	journey.hide()
@@ -293,7 +300,19 @@ func _ready():
 	close.add_theme_color_override("font_color",Color(Palette.MUTED))
 	close.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	close.pressed.connect(dismiss)
-	panel.add_child(close)
+	var footer = HBoxContainer.new()
+	panel.add_child(footer)
+	footer.add_child(field_link)
+	footer.add_child(close)
+	close.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for link in [field_link,book_link]:
+		link.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		link.add_theme_color_override("font_color",Color(Palette.MINT))
+		link.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		link.pressed.connect(return_to_field)
+	field_link.flat = true
+	book_link.add_theme_stylebox_override("normal",style(Palette.ROW))
+	book_link.add_theme_stylebox_override("hover",style(Palette.HOVER))
 	add_child(tip)
 	hide()
 
@@ -369,6 +388,39 @@ func show_page(index):
 	refresh()
 	enter_motion(opening)
 
+# Same order as the nine cells in FieldMenu.IDS.
+func field_destination():
+	match shop:
+		-1: return 0
+		BOOK: return 1
+		WORKSHOP: return 2
+		MAP: return 3
+		TRAVEL: return 4
+		RISK: return 5
+		-2: return 6
+		LIFE: return 7 if game.social.panel.origin==-1 else -1
+		TOWN,OFFICE: return 8
+	return -1
+
+func can_return_to_field():
+	if not game.started or field_destination()<0: return false
+	if shop==BOOK and (book.confirming or book.etching or book.inspecting): return false
+	if shop==TRAVEL and game.travel.confirming: return false
+	return true
+
+func update_field_links():
+	var available = can_return_to_field()
+	field_link.visible = available and shop!=BOOK
+	book_link.visible = available and shop==BOOK
+	if available:
+		var link = book_link if shop==BOOK else field_link
+		link.text = Loc.t("빠른 메뉴")+"   ["+game.keys.key(KEY_F1)+"]"
+
+func return_to_field():
+	if not can_return_to_field(): return
+	field_index = field_destination()
+	show_page(HELP)
+
 func toggle_controls():
 	controls_only = not controls_only
 	refresh()
@@ -435,6 +487,7 @@ func refresh():
 	# A rapid page change can grow CenterContainer without changing its final minimum.
 	fit_menu.call_deferred()
 	refresh_content()
+	update_field_links()
 	if shop!=KEYS and shop!=DEEP:
 		for row in rows:
 			if row.visible and shop!=HELP: row.text = game.keys.text(row.text)
@@ -491,6 +544,7 @@ func refresh_content():
 	panel.add_theme_constant_override("separation",4 if shop in [0,-2] else 6)
 	options.add_theme_constant_override("separation",6 if shop in [0,-2,WORKSHOP] else 10)
 	card.visible = shop!=BOOK
+	book_panel.visible = shop==BOOK
 	book.visible = shop==BOOK
 	for icon in icons: icon.set_kind(-1)
 	for row in rows:

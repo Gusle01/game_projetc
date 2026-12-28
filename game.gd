@@ -409,6 +409,8 @@ func _input(event):
 			elif code==KEY_L and menu.shop==-4:
 				atmosphere.toggle()
 				menu.settings.refresh()
+			elif code==KEY_F1 and menu.can_return_to_field():
+				menu.return_to_field()
 			elif code==KEY_F1 and menu.shop==-4:
 				menu.show_page(menu.HELP)
 			elif code==KEY_F1 and menu.shop==menu.HELP:

@@ -104,3 +104,50 @@ func _draw():
 func label(font,area,value,px,color,align=HORIZONTAL_ALIGNMENT_LEFT):
 	while px>11 and font.get_string_size(value,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x>area.size.x: px -= 1
 	draw_string(font,area.position,value,align,area.size.x,px,color)
+
+const TIPS = [
+	"판매할 광물과 남겨 둘 재료를 구분하세요.",
+	"강화 재료를 추적하고 다음 단계의 외형을 비교하세요.",
+	"도구를 수리하거나 광석을 가공하고 창고를 관리하세요.",
+	"탐험한 갱도와 승강기 위치를 확인하세요.",
+	"사다리 제작, 승강기 노선과 구조 비용을 확인하세요.",
+	"위험 구역별 보호 장비와 조사 보상을 확인하세요.",
+	"아직 찾지 못한 광물의 발견 단서를 확인하세요.",
+	"주민별 호감도와 오늘 줄 수 있는 선물을 확인하세요.",
+	"마을 시설을 관리하거나 광산 사무실을 여세요."
+]
+
+static func summary(g,i):
+	var note = Loc.t(TIPS[i])
+	match IDS[i]:
+		KEY_TAB:
+			if not g.bag.is_empty():
+				note = Loc.t("판매 %d개   ·   보관 %d개   ·   매입소 실수령 %s")%[g.bag.size()-g.reserved_count(),g.reserved_count(),g.hud.money(g.net_sale())]
+		KEY_K,KEY_U:
+			var cost = g.forge.service.price(g.equipped)
+			if cost>0:
+				note = Loc.t("%s 수리비 %s   ·   지상 공방에서 장비 정비 선택")%[g.engraving.title(g.equipped),g.hud.money(cost)]
+		KEY_V:
+			if g.travel.underground():
+				note = Loc.t("현재 구조 비용 %s   ·   탐험 준비에서 요청 전 비용 확인")%g.hud.money(g.travel.fee())
+	return Loc.t(NAMES[i])+"   ·   "+note
+
+static func navigation(m):
+	var grid = m.options.get_node("Destinations")
+	var hint = Label.new()
+	hint.name = "FieldHint"
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hint.add_theme_font_size_override("font_size",17)
+	hint.add_theme_color_override("font_color",Color(Palette.MINT))
+	m.options.add_child(hint)
+	for i in IDS.size():
+		var b = grid.get_child(i)
+		var note = summary(m.game,i)
+		b.focus_entered.connect(func():
+			m.field_index = i
+			hint.text = note)
+		b.mouse_entered.connect(func(): hint.text = note)
+		b.mouse_exited.connect(func():
+			hint.text = summary(m.game,m.field_index))
+	# Keep arrow-key navigation on the last visited cell.
+	grid.get_child(m.field_index).grab_focus()

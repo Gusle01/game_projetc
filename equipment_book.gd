@@ -87,6 +87,7 @@ func cancel():
 	refresh()
 
 func refresh():
+	menu.update_field_links()
 	menu.tip.clear()
 	ingredients.clear()
 	feedback.clear()
