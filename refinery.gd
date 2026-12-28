@@ -38,7 +38,7 @@ func weigh(g,kind):
 	var raw = g.assay.quote(g,kind,0)
 	if raw.is_empty(): return {}
 	return {"kind":kind,"count":raw.count,"mass":raw.mass,"metal":raw.valuable,
-		"initial":raw.valuable,"base":g.quality.sell_amount(kind,raw.count),"stage":0,"spent":0}
+		"initial":raw.valuable,"base":g.quality.sell_amount(kind,raw.count,false),"stage":0,"spent":0}
 
 # The scale is a preview. Only crushing transfers the lot out of the bag.
 func process_quote(lot,precision=false):
@@ -75,14 +75,14 @@ func price(g,lot):
 	var purity = float(lot.metal)/lot.mass
 	var recovery = float(lot.metal)/lot.initial
 	var day = g.social.day
-	var market = 92+posmod(hash([g.deposits.world_seed,day,lot.kind]),17)
+	var market = g.office.rate(g.deposits.world_seed,day,lot.kind)
 	var factor = [1.0,1.08,1.27,1.66][lot.stage]
 	var bonus = 0.0
 	if lot.stage>=2:
 		bonus = purity*0.18
 		if purity>=0.995: bonus += 0.32
 		elif purity>=0.90: bonus += 0.16
-	if lot.stage<2: market = 100
+	if lot.stage<2 and not g.office.level: market = 100
 	var gross = g.social.sale(roundi(lot.base*recovery*(factor+bonus)*market/100.0))
 	var debt = mini(g.travel.debt,gross)
 	return {"kind":lot.kind,"stage":lot.stage,"day":day,"mass":lot.mass,"purity":purity,

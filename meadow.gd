@@ -2,6 +2,7 @@ extends MultiMeshInstance3D
 
 var ground
 var density = 1.0
+var office_built = false
 var roots = []
 var terrain_cells = []
 
@@ -47,6 +48,7 @@ func refresh():
 					cleared[Vector3i(i,0,j)] = true
 	for i in roots.size():
 		if cleared.has(terrain_cells[i]): continue
+		if office_built and roots[i].origin.x>7.7 and absf(roots[i].origin.z-4.6)<1.85: continue
 		multimesh.set_instance_transform(count,roots[i])
 		count += 1
 	multimesh.visible_instance_count = roundi(count*density)

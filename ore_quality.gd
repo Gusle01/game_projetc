@@ -66,13 +66,18 @@ func take(items,kind,highest=false,store=bag):
 	items.erase(kind)
 	return pop_grade(kind,q,store)
 
-func sell_amount(kind,count):
+var rates = {}
+
+func market(kind,amount):
+	return roundi(amount*rates[kind]/100.0) if rates.has(kind) else amount
+
+func sell_amount(kind,count,apply_market=true):
 	var total = count*Catalog.VALUES[kind]
 	if bag.has(kind):
 		var list = bag[kind]
 		for i in mini(count,list.size()):
 			total += value(kind,list[-1-i])-Catalog.VALUES[kind]
-	return total
+	return market(kind,total) if apply_market else total
 
 func settle(sold):
 	for kind in bag.keys():
@@ -81,10 +86,13 @@ func settle(sold):
 		if list.is_empty(): bag.erase(kind)
 
 func cargo_value(items,kind=-1):
-	var total = 0
+	var grouped = {}
 	for i in items.size():
 		if kind<0 or kind==items[i]:
-			total += value(items[i],cargo[i] if i<cargo.size() else 0)
+			var k = items[i]
+			grouped[k] = grouped.get(k,0)+value(k,cargo[i] if i<cargo.size() else 0)
+	var total = 0
+	for k in grouped: total += market(k,grouped[k])
 	return total
 
 func receive(items,i):

@@ -111,7 +111,7 @@ func bench_quote(g,kind,mask):
 	var purity = float(kept.y)/kept.x
 	var recovery = float(kept.y)/lot.raw.y
 	var raw = float(lot.raw.y)/lot.raw.x
-	var base = g.quality.value(kind,lot.grade)
+	var base = g.quality.market(kind,g.quality.value(kind,lot.grade))
 	var weight = clampf(1.0+(lot.raw.x-860-85*lot.grade)*0.00028,0.90,1.10)
 	var premium = 0.08+0.22*purity+0.50*(purity-raw)
 	if purity>=0.8: premium += 0.09

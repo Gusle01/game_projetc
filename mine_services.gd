@@ -7,7 +7,7 @@ const PIPE = 10
 const FAN = 11
 const LAMP = 12
 const DRAW = {PUMP:2,FAN:1,LAMP:1}
-const OUTPUT = 4
+var load_kw = 0
 const SUPPLY = 8.0
 const SPAN = 4.0
 var power = {}
@@ -49,6 +49,7 @@ func rebuild():
 	check_time = 0
 	b.refresh_time = 0
 	used.clear()
+	load_kw = 0
 	power.clear()
 	status.clear()
 	outlets.clear()
@@ -60,7 +61,8 @@ func rebuild():
 		if item.get("off",false):
 			status[p] = "전원 꺼짐"
 		elif item.kind==GENERATOR:
-			generators[p] = OUTPUT
+			if b.game.office.fuel<=0: status[p] = "연료 부족"
+			else: generators[p] = b.game.office.output()
 		elif item.kind==PIPE:
 			pipes.append(p)
 			status[p] = "펌프 미연결"
@@ -95,7 +97,8 @@ func rebuild():
 			link(p+port,source+port,false)
 			if kind==PUMP: queue.append(p)
 	for gen in generators:
-		power[gen] = OUTPUT-generators[gen]
+		power[gen] = b.game.office.output()-generators[gen]
+		load_kw += power[gen]
 		status[gen] = "가동 중"
 	# Each pipe belongs to a single connected intake network.
 	var cursor = 0
@@ -123,7 +126,7 @@ func rebuild():
 
 func label(p):
 	var text = Loc.t(status.get(p,"전원 꺼짐"))
-	if b.placed[p].kind==GENERATOR and power.has(p): text += "  %d/%d kW"%[power[p],OUTPUT]
+	if b.placed[p].kind==GENERATOR and power.has(p): text += "  %d/%d kW"%[power[p],b.game.office.output()]
 	return text
 
 func toggle():
@@ -134,7 +137,7 @@ func toggle():
 	b.game.menu.refresh()
 
 func placement_hint(kind,pos):
-	if kind==GENERATOR: return Loc.t("4 kW 공급 · 반경 8m")
+	if kind==GENERATOR: return b.generator_desc()
 	var port = Vector3.UP*0.23
 	if kind==PIPE:
 		for p in b.placed:
@@ -144,12 +147,13 @@ func placement_hint(kind,pos):
 	var capacity = -1
 	for p in power:
 		if b.placed[p].kind==GENERATOR and clear_path(p+port,pos+port,SUPPLY):
-			capacity = maxi(capacity,OUTPUT-power[p])
+			capacity = maxi(capacity,b.game.office.output()-power[p])
 	if capacity<0: return Loc.t("발전기 필요 · 8m 이내")
 	return Loc.t("여유 %d kW · 필요 %d kW")%[capacity,DRAW[kind]]
 
 func tick(dt):
 	var game = b.game
+	game.office.consume(dt,load_kw)
 	if revision!=game.terrain.revision and not status.is_empty(): rebuild()
 	check_time -= dt
 	if check_time<=0:

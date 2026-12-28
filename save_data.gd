@@ -25,7 +25,7 @@ static func write(game):
 		"risk": game.risk.state(),
 		"travel": game.travel.state(),
 		"atlas":game.atlas.state(),"building":game.building.state(),
-		"town": game.town.state(),
+		"town": game.town.state(),"office":game.office.state(),
 		"engraving": game.engraving.state(),
 		"version": 8, "charges": game.blasting.stock, "sites": game.sites.state(), "forge": game.forge.state(), "workshop": game.workshop.state(), "orders": game.orders.state(), "held": game.held, "lodge": game.lodge.state(), "sold": game.guide.sold, "guide": game.guide.enabled,
 		"encounters": game.guide.completed, "levels": game.progress.levels, "events": game.progress.events,
@@ -131,6 +131,7 @@ static func restore(game):
 	game.deposits.migrate_seams(data)
 	game.deposits.collected = data.collected
 	game.social.restore(data.get("social",{}))
+	game.office.restore(data.get("office",{}))
 	game.town.restore(data.get("town",{}))
 	game.workshop.restore(data.get("workshop",{}))
 	game.engraving.restore(data.get("engraving",{}))

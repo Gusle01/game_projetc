@@ -69,11 +69,17 @@ func run():
 	assert(s.ventilated and b.lights[points[4]].visible and not b.lights[points[5]].visible)
 	b.selected = points[0]
 	m.show_page(m.FACILITY)
+	assert(s.load_kw==4 and g.office.fuel==2879.0)
+	s.tick(720)
+	assert(g.office.fuel==0 and s.power.is_empty() and s.load_kw==0)
+	assert(s.status[b.selected]=="연료 부족")
+	g.office.refill()
+	assert(g.office.fuel==1440 and g.cash==2230 and s.load_kw==4)
 	s.toggle()
 	assert(s.power.is_empty() and s.outlets.is_empty())
 	m.dismiss()
 	s.tick(0.25)
-	assert(not s.ventilated)
+	assert(not s.ventilated and g.office.fuel==1440)
 	# A wet cut feeds the actual seepage simulation, including in low FX mode.
 	var water = g.atmosphere.seepage
 	g.tool.reduced = true
@@ -96,6 +102,7 @@ func run():
 	b = g.building
 	s = b.services
 	assert(g.resumed and s.power.is_empty() and b.floods.has(pos))
+	assert(g.office.fuel==1440 and g.office.report.upkeep==20)
 	b.selected = points[0]
 	g.menu.show_page(g.menu.FACILITY)
 	s.toggle()

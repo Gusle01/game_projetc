@@ -30,6 +30,7 @@ var batches = 1
 const PAGE_SIZE = 6
 const KEYS = -23
 const MAP = -25
+const OFFICE = -35
 const BUILD = -26
 const FACILITY = -27
 const TRAVEL = -24
@@ -469,7 +470,7 @@ func refresh_content():
 	workbench.overview.visible = shop==WORKSHOP and workbench.tab==0
 	card.custom_minimum_size.x = 728 if shop==-1 else (640 if shop>=0 else 570)
 	if shop in [-2,-7,-5,ORDERS]: card.custom_minimum_size.x = 690
-	if shop in [WORKSHOP,TOWN,REPORT,LIFE,RISK,TRAVEL,KEYS,HELP,MAP,BUILD,FACILITY]: card.custom_minimum_size.x = 760
+	if shop in [WORKSHOP,TOWN,REPORT,LIFE,RISK,TRAVEL,KEYS,HELP,MAP,BUILD,FACILITY,OFFICE]: card.custom_minimum_size.x = 760
 	panel.add_theme_constant_override("separation",4 if shop in [0,-2] else 6)
 	options.add_theme_constant_override("separation",6 if shop in [0,-2,WORKSHOP] else 10)
 	card.visible = shop!=BOOK
@@ -480,7 +481,7 @@ func refresh_content():
 		row.reset()
 		row.add_theme_color_override("font_color",Color("def1f3"))
 	dialogue.visible = shop>=0 or shop in [-8,ORDERS]
-	shade.material = backdrop if dialogue.visible or shop in [-1,-2,-4,-5,-7,BOOK,WORKSHOP,SITE,TOWN,REPORT,LIFE,RISK,TRAVEL,KEYS,HELP,MAP,BUILD,FACILITY] else null
+	shade.material = backdrop if dialogue.visible or shop in [-1,-2,-4,-5,-7,BOOK,WORKSHOP,SITE,TOWN,REPORT,LIFE,RISK,TRAVEL,KEYS,HELP,MAP,BUILD,FACILITY,OFFICE] else null
 	alternate = false
 	close.text = Loc.t("대화 마치기   [Esc]") if dialogue.visible else Loc.t("돌아가기   [Esc]")
 	close.visible = shop!=-3
@@ -562,6 +563,10 @@ func refresh_content():
 	if shop==REPORT:
 		action.hide()
 		game.trail.report(self)
+		return
+	if shop==OFFICE:
+		action.hide()
+		game.office.panel(self)
 		return
 	if shop==TOWN:
 		action.hide()

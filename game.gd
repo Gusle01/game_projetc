@@ -51,7 +51,11 @@ var assay = preload("res://assay.gd").new()
 var refinery = preload("res://refinery.gd").new()
 var held = {}
 var orders = preload("res://orders.gd").new()
-var cash = 0
+var office = preload("res://mine_office.gd").new()
+var cash = 0:
+	set(value):
+		office.record(value-cash)
+		cash = value
 var stamina = 100.0
 var maximum = 100
 var bread = 0
@@ -318,6 +322,7 @@ func _ready():
 	workshop.setup()
 	add_child(town)
 	town.setup(self)
+	office.setup(self)
 	social.setup()
 	tool.visible = not lodge.inside and not rail.driver.line
 	village.update(day_time)
@@ -420,7 +425,7 @@ func _input(event):
 					or (code==KEY_I and menu.shop==menu.RISK)
 					or (code==KEY_N and menu.shop==menu.LIFE)
 					or (code==KEY_Y and menu.shop==menu.REPORT)
-					or (code==KEY_P and menu.shop==menu.TOWN)
+					or (code==KEY_P and menu.shop in [menu.TOWN,menu.OFFICE])
 					or (code==KEY_U and menu.shop==menu.WORKSHOP)
 					or (code==KEY_K and menu.shop==menu.BOOK)):
 				menu.dismiss()
@@ -485,6 +490,7 @@ func _input(event):
 				elif guide.nearby()>=0: menu.show_page(-8)
 				elif expedition.nearby()>=0: expedition.unlock()
 				elif expedition.at_clock(): menu.show_page(-6)
+				elif office.nearby(): office.open()
 				elif town.nearby(): town.open()
 				elif workshop.at_crane(): menu.workbench.open(menu,2)
 				elif nearby()>=0: menu.show_page(nearby())
@@ -551,7 +557,7 @@ func sale_offer():
 	return (Loc.t("보관분 제외 판매") if reserved_count()>0 else Loc.t("전부 판매"))+Loc.t("  +%d원") % maxi(0,amount-travel.debt)
 
 func reserve_limit(kind):
-	return capacity if held.has(kind) else lodge.required(kind)+orders.required(kind)+forge.required(kind)
+	return capacity if held.has(kind) else lodge.required(kind)+orders.required(kind)+forge.required(kind)+office.required(kind)
 
 func reserved(kind):
 	return mini(bag.count(kind),reserve_limit(kind))
@@ -820,6 +826,9 @@ func dig(hit,normal=Vector3.UP,blast=false,focused=false):
 	haul.collect_cut(removed,hit,focused and equipped==0 and not blast)
 	risk.chain(removed,fallen,power)
 	hollows.chain(removed,fallen,power)
+	for mined in removed:
+		if terrain.ores.get(mined,-1) in quality.MINERALS and not deposits.collected.has(mined):
+			office.report.mined += 1
 	var ore = deposits.reveal(removed,not tool.reduced and not blast,Vector3.ZERO if blast else normal,cell if faces>=2 else null)
 	if faces>=2 and cell in removed and deposits.loose.has(cell):
 		var piece = deposits.loose[cell]
@@ -1022,6 +1031,8 @@ func step_player(dt):
 		hud.interaction = expedition.deep.prompt(room) if room in [5,6] else Loc.t("보물상자 열기")
 	elif expedition.at_clock():
 		hud.interaction = Loc.t("멈춘 시계 조사하기")
+	elif office.nearby():
+		hud.interaction = Loc.t("광산 사무실")
 	elif town.nearby():
 		hud.interaction = Loc.t("마을 관리   ·   생산과 정산")
 	elif workshop.at_crane():

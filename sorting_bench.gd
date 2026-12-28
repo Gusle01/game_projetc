@@ -173,7 +173,7 @@ func update_scale():
 	action.visible = stage<3
 	guide.visible = stage<3
 	if stage<3:
-		guide.text = Loc.t("원석 판매가 %s   ·   선별비 무료") % game.hud.money(game.social.sale(game.quality.value(kind,lot.grade)))
+		guide.text = Loc.t("원석 판매가 %s   ·   선별비 무료") % game.hud.money(game.social.sale(game.quality.market(kind,game.quality.value(kind,lot.grade))))
 		guide.text += "\n"+Loc.t("무게와 순도가 가격에 반영됩니다.")
 		action.text = [Loc.t("물로 씻기"),Loc.t("망치로 치기")+"   1 / 2",Loc.t("망치로 치기")+"   2 / 2"][stage]
 		summary.text = Loc.t("유효 성분 %d g   ·   불순물 %d g") % [metal,grams-metal]

@@ -297,10 +297,13 @@ func write_note():
 	game.SaveData.write(game)
 	game.menu.dismiss()
 
+func generator_desc():
+	return Loc.t("%d kW 공급 · 반경 8m")%game.office.output()
+
 func manage(m):
 	var item = placed[selected]
 	m.title.text = NAMES[item.kind]
-	m.balance.text = DESC[item.kind]
+	m.balance.text = generator_desc() if item.kind==8 else DESC[item.kind]
 	if item.kind==3:
 		m.balance.text = Loc.t("가방 %d / %d     ·     보관함 %d / 20") % [game.bag.size(),game.capacity,item.items.size()]
 		var scroll = ScrollContainer.new()
@@ -331,6 +334,7 @@ func manage(m):
 		m.info.text = Loc.t("최대 10자   ·   지도에도 표시됩니다")
 	elif item.kind>=8:
 		m.info.text = services.label(selected)
+		if item.kind==8: game.office.fuel_row(m,true)
 		if item.kind!=10:
 			m.choice(Loc.t("전원 켜기" if item.get("off",false) else "전원 끄기"),services.toggle)
 	var remove = m.choice(Loc.t("철거 후 회수") if item.items.is_empty() else Loc.t("보관함을 비우면 철거할 수 있어요"),dismantle)
@@ -354,7 +358,7 @@ func panel(m):
 		if WOOD[i]: parts.append(Loc.t("목재 %d")%WOOD[i])
 		for id in NEED[i]: parts.append("%s %d/%d"%[game.LOOT[id],game.social.free_count(id),NEED[i][id]])
 		if cost(i): parts.append(game.hud.money(cost(i)))
-		var label = NAMES[i]+"    ·    "+DESC[i]
+		var label = NAMES[i]+"    ·    "+(generator_desc() if i==8 else DESC[i])
 		var price = Loc.t("보유 %d개")%kits[i] if kits.get(i,0)>0 else "   ".join(parts)
 		var b = m.choice("",choose.bind(i))
 		preload("res://shop_offer.gd").new().summary(b,game,label,price,Loc.t("설치") if enough(i) else Loc.t("재료 부족"),"")
