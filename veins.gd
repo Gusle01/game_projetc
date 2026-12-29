@@ -66,7 +66,7 @@ func exposed(g,cell):
 func next_cell(t,cell):
 	for d in DIRECTIONS:
 		var p = cell+d
-		if t.solid(p) and not t.protected_cells.has(p) and t.ores.get(p,-1)==members[cell]:
+		if members.get(p,-1)==members[cell] and t.solid(p) and not t.protected_cells.has(p) and t.ores.get(p,-1)==members[cell]:
 			return p
 	return null
 

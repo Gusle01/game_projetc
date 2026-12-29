@@ -9,6 +9,7 @@ uniform bool rejected = false;
 uniform float crack = 0.0;
 uniform float water = 0.0;
 uniform float cleaned = 0.0;
+instance uniform float brushed = -1.0;
 uniform float glow = 0.0;
 uniform float grade = 0.0;
 uniform bool copper = false;
@@ -83,10 +84,11 @@ void fragment() {
 	if (purity>=0.0) {
 		vec4 grit = texture(geology,sample_at*8.7);
 		float pocket = grain.r*0.57+grain.g*0.24+grit.b*0.19+grain.a*0.19;
-		float threshold = 0.48+purity*0.15+cleaned*0.28+height*0.074;
-		clay = smoothstep(threshold-0.05,threshold+0.04,pocket)*(1.0-cleaned);
+		float clear_coat = max(cleaned,brushed);
+		float threshold = 0.48+purity*0.15+clear_coat*0.28+height*0.074;
+		clay = smoothstep(threshold-0.05,threshold+0.04,pocket)*(1.0-clear_coat);
 		vec3 earth = mix(vec3(0.069,0.034,0.017),vec3(0.36,0.24,0.14),grit.g);
-		body = mix(body*(0.85+0.19*purity+0.16*cleaned),earth*(0.5+grain.r),clay);
+		body = mix(body*(0.85+0.19*purity+0.16*clear_coat),earth*(0.5+grain.r),clay);
 		lustre *= (1.0-clay)*(0.78+0.53*purity);
 		if (crystal) {
 			float inclusion = smoothstep(0.61,0.76,pocket)*(1.0-purity);
@@ -124,6 +126,18 @@ void fragment() {
 	if (crack>0.0) {
 		float line = abs(local.x+0.018*sin(local.y*54.0)+0.035*(grain.r-0.5));
 		body *= 1.0-crack*(1.0-smoothstep(0.001,0.007,line));
+	}
+	// Loose host soil sits above the mineral finish. Field brushing only
+	// removes this coating, never changes the measured mineral fraction.
+	if (brushed>=0.0 && brushed<1.0) {
+		vec4 soil = texture(geology,sample_at*5.7);
+		float cover = 0.56*grain.g+0.32*soil.b+0.12*soil.r;
+		float soil_patch = cover+0.26*(grain.r-0.5)+0.18*sin(local.x*41.0+local.y*13.0+soil.a*3.0);
+		float mask = smoothstep(0.21,0.60,soil_patch-0.27*brushed)*(1.0-brushed*brushed);
+		vec3 loam = mix(vec3(0.055,0.025,0.014),vec3(0.37,0.206,0.087),soil.g);
+		body = mix(body,loam*(0.42+grain.r)*facet,mask);
+		lustre *= 1.0-mask;
+		clay = max(clay,mask);
 	}
 	if (rejected) {
 		body *= 0.16;

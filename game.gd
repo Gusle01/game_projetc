@@ -871,7 +871,8 @@ func dig(hit,normal=Vector3.UP,blast=false,focused=false):
 	for mined in removed:
 		if terrain.ores.get(mined,-1) in quality.MINERALS and not deposits.collected.has(mined):
 			office.report.mined += 1
-	var ore = deposits.reveal(removed,not tool.reduced and not blast,Vector3.ZERO if blast else normal,cell if faces>=2 else null)
+	var method = deposits.DroppedItem.CHIPPED if blast or equipped>=2 else deposits.DroppedItem.NORMAL
+	var ore = deposits.reveal(removed,not tool.reduced and not blast,Vector3.ZERO if blast else normal,cell if faces>=2 else null,method)
 	if faces>=2 and cell in removed and deposits.loose.has(cell):
 		var piece = deposits.loose[cell]
 		var result = Loc.t("정밀 채굴")+"  ·  "+quality.label(piece.grade)+" "+LOOT[piece.kind]

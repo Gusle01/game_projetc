@@ -12,6 +12,16 @@ func run():
 	var d = g.deposits
 	var v = d.veins
 	var t = g.terrain
+	# A separate nugget of the same mineral can sit next to a real seam.
+	var isolated = Vector3i(-4,-9,2)
+	var fixture = preload("res://veins.gd").new()
+	fixture.members = {isolated:0,isolated+Vector3i.RIGHT:0}
+	var wall = preload("res://terrain.gd").new()
+	wall.ores = {isolated:0,isolated+Vector3i.RIGHT:0,isolated+Vector3i.LEFT:0}
+	assert(fixture.next_cell(wall,isolated)==isolated+Vector3i.RIGHT)
+	wall.holes[isolated+Vector3i.RIGHT] = true
+	assert(fixture.next_cell(wall,isolated)==null)
+	wall.free()
 	var twin = preload("res://deposits.gd").new()
 	twin.generate(d.world_seed)
 	assert(v.extensions==twin.veins.extensions and v.extensions.size()>100)
@@ -35,12 +45,16 @@ func run():
 	g.equip(1)
 	var count = 0
 	var face
+	var tips = 0
 	for axis in v.DIRECTIONS:
 		var p = cell+axis
 		if p==next or t.protected_cells.has(p): continue
 		t.holes[p] = true
 		face = Vector3(axis)
 		d.reveal([p])
+		var total = d.clusters[cell].multimesh.instance_count
+		assert(total>tips)
+		tips = total
 		count += 1
 		assert(v.faces(t,cell)==count and v.exposed(g,cell))
 		assert(g.Rules.hint(g,cell).contains(g.LOOT[kind]))
@@ -52,6 +66,8 @@ func run():
 	g.dig(Vector3(cell),face,false,true)
 	assert(d.loose[cell].grade==mini(4,grade+1))
 	assert(d.loose[before].kind==kind and d.loose[before].grade==0)
+	assert(not d.clusters.has(cell) and d.loose[cell].cut==d.DroppedItem.INTACT)
+	d.loose[cell].clean_to(0.65)
 	assert(t.solid(next) and d.visible_ores.has(next))
 	assert(g.SaveData.write(g))
 	g.free()
@@ -61,7 +77,8 @@ func run():
 	d = g.deposits
 	assert(g.resumed and d.loose[cell].grade==mini(4,grade+1))
 	assert(d.loose[before].kind==kind and d.next_id==before+1)
-	assert(d.veins.exposed(g,next))
+	assert(d.veins.exposed(g,next) and d.clusters.has(next))
+	assert(d.loose[cell].cut==d.DroppedItem.INTACT and is_equal_approx(d.loose[cell].brushed,0.65))
 	g.set_physics_process(false)
 	g.drill = true
 	# Same mineral and a controlled wall. Only a pick on a prepared face
@@ -85,6 +102,8 @@ func run():
 		for i in 2:
 			if t.solid(c): g.dig(Vector3(c),Vector3.LEFT,false,true)
 		assert(d.loose[c].grade==expected and d.next_id==first_id)
+		var form = [d.DroppedItem.NORMAL,d.DroppedItem.INTACT,d.DroppedItem.CHIPPED][sample[0]-1]
+		assert(d.loose[c].cut==form and not d.clusters.has(c))
 		d.take(c)
 		d.collected.erase(c)
 	g.free()

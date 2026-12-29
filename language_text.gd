@@ -2,6 +2,11 @@ extends RefCounted
 
 # Korean source text → English, Japanese
 const TEXT = {
+	"흙 털기  ·  %d%%": ["Brush off soil  ·  %d%%","土を払う  ·  %d%%"],
+	"누르고 쓸기": ["Hold and sweep","押しながらなでる"],
+	"표면 확인 완료": ["Surface exposed","表面の確認完了"],
+	"온전한 원석": ["Intact","完全な原石"],
+	"깨진 원석": ["Chipped","欠けた原石"],
 	"가공 장비 개량": ["Equipment upgrades","加工設備の改良"],
 	"파쇄기 · 불순물 제거 18% → 30%": ["Crusher · Waste removal 18% → 30%","破砕機 · 不純物除去 18% → 30%"],
 	"세척기 · 유효 성분 손실 절반": ["Washer · Halve mineral loss","洗浄機 · 有価成分の損失を半減"],

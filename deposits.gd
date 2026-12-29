@@ -8,6 +8,49 @@ const COLORS = Catalog.COLORS
 var veins = preload("res://veins.gd").new()
 var ores := {}
 var visible_ores := {}
+var clusters = {}
+
+# A single instanced mesh per vein cell. Decorative crystals stay on the
+# rock, separate from the one collectible and its picking shape.
+func expose_cluster(cell):
+	if not terrain or not veins.members.has(cell) or not visible_ores.has(cell): return
+	var obj = visible_ores[cell]
+	var tips = []
+	var next = veins.next_cell(terrain,cell)
+	for side in veins.DIRECTIONS:
+		var air = cell+side
+		if terrain.solid(air): continue
+		var n = Vector3(side)
+		var center = exposed_position(air,cell)-Vector3(cell)
+		var axis = Vector3(next-cell).slide(n) if next!=null else Vector3.ZERO
+		if axis.length_squared()<0.5:
+			axis = Vector3.RIGHT if side.x==0 else Vector3.BACK
+		var across = n.cross(axis)
+		var rng = RandomNumberGenerator.new()
+		rng.seed = hash([world_seed,cell,side])
+		for j in range(-3,4):
+			if j==0 and center.distance_to(obj.position-Vector3(cell))<0.12: continue
+			var at = center+axis*(j*0.126)+across*rng.randf_range(-0.094,0.094)
+			var tilt = (n+axis*rng.randf_range(-0.46,0.46)+across*0.21).normalized()
+			var size = rng.randf_range(0.28,0.52)*(1.0-0.12*abs(j))
+			var basis = Basis(Quaternion(Vector3.UP,tilt)).rotated(tilt,rng.randf_range(0,TAU))
+			tips.append(Transform3D(basis*Basis.from_scale(Vector3(size,size*1.35,size)),at))
+	if tips.is_empty(): return
+	if not clusters.has(cell):
+		var group = MultiMeshInstance3D.new()
+		group.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		group.visibility_range_end = 12
+		group.position = Vector3(cell)
+		group.material_override = obj.material_override
+		group.multimesh = MultiMesh.new()
+		group.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+		group.multimesh.mesh = obj.mesh
+		add_child(group)
+		clusters[cell] = group
+	var batch = clusters[cell].multimesh
+	batch.instance_count = tips.size()
+	for i in tips.size(): batch.set_instance_transform(i,tips[i])
+
 # Fixed crystals only need checking near the camera's current depth.
 var crystal_layers := {}
 var sparkle_mesh: QuadMesh
@@ -121,7 +164,8 @@ func balance_starter():
 			break
 	ores[copper] = 2
 
-func reveal(removed,flash=false,impact_normal=Vector3.ZERO,precise=null):
+func reveal(removed,flash=false,impact_normal=Vector3.ZERO,precise=null,method=0):
+	var exposed = {}
 	var richest = -1
 	for cell in removed:
 		for offset in [Vector3i.ZERO,Vector3i.DOWN,Vector3i.UP,Vector3i.RIGHT,Vector3i.LEFT,Vector3i.FORWARD,Vector3i.BACK]:
@@ -129,6 +173,10 @@ func reveal(removed,flash=false,impact_normal=Vector3.ZERO,precise=null):
 			if not ores.has(p) or collected.has(p): continue
 			if loose.has(p): continue
 			if offset == Vector3i.ZERO:
+				if clusters.has(p):
+					clusters[p].hide()
+					clusters[p].queue_free()
+					clusters.erase(p)
 				var obj = visible_ores.get(p)
 				var start = Vector3(p)
 				var peel = obj!=null and impact_normal!=Vector3.ZERO
@@ -144,7 +192,8 @@ func reveal(removed,flash=false,impact_normal=Vector3.ZERO,precise=null):
 					grade += 1
 					obj.queue_free()
 					obj = graded(ores[p],grade)
-				var piece = release(p,ores[p],obj,start,grade)
+				var cut = (DroppedItem.INTACT if p==precise else method) if Assay.FEED.has(ores[p]) else 0
+				var piece = release(p,ores[p],obj,start,grade,cut)
 				if peel:
 					var outward = (start-Vector3(p)).normalized()
 					piece.linear_velocity = outward*0.53+impact_normal*0.23
@@ -161,6 +210,8 @@ func reveal(removed,flash=false,impact_normal=Vector3.ZERO,precise=null):
 					crystal_layers[p.y][p] = obj
 				obj.position = exposed_position(cell,p)
 				if flash: sparkle(obj.position - Vector3(offset)*0.17)
+			if visible_ores.has(p) and veins.members.has(p): exposed[p] = true
+	for p in exposed: expose_cluster(p)
 	# Rebuilding a chunk can remove the resting surface of a sleeping body.
 	if not removed.is_empty():
 		for body in loose.values():
@@ -195,17 +246,19 @@ func graded(kind,q):
 func grams(kind,q):
 	return Assay.sample(world_seed,kind,q).x if Assay.FEED.has(kind) else 0
 
-func release(key,kind,obj,pos,q=0):
+func release(key,kind,obj,pos,q=0,cut=0):
 	var body = DroppedItem.new()
 	body.grade = q
+	body.cut = cut
 	body.pickup_key = key
 	var weight = grams(kind,q)
 	if weight>0:
 		body.mass = weight*0.001
-		obj.scale *= pow(weight/900.0,1.0/3.0)
+		obj.scale *= pow(weight/900.0,1.0/3.0)*body.size_factor()
 	body.setup(kind,obj,pos)
+	if weight>0: body.clean_to(0.0)
 	# One picking mesh per type and size. Only the sphere participates in movement.
-	var shape_id = kind+q*Catalog.VALUES.size()
+	var shape_id = kind+(q+cut*5)*Catalog.VALUES.size()
 	if not aim_shapes.has(shape_id):
 		var faces = obj.transform * obj.mesh.get_faces()
 		for part in obj.get_children():
@@ -247,7 +300,8 @@ func restore_drops(saved):
 		if key is int: next_id = maxi(next_id,key+1)
 		elif not ores.has(key) or collected.has(key): continue
 		var q = data[4] if data.size()>4 else 0
-		var body = release(key,data[0],graded(data[0],q),data[1].origin,q)
+		var cut = clampi(data[5],0,DroppedItem.INTACT) if data.size()>5 else 0
+		var body = release(key,data[0],graded(data[0],q),data[1].origin,q,cut)
 		body.restore(data)
 
 func location(cell):

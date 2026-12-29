@@ -54,6 +54,43 @@ func run():
 	press(g,KEY_F10)
 	assert(g.bag==[0] and not g.deposits.loose.has(key) and not paused)
 	assert(g.quality.bag[0]==[2])
+	# Field brushing must follow the remapped action and stay per drop.
+	g.keys.restore({g.keys.DIG:KEY_F8,g.keys.CANCEL:KEY_F9,KEY_F:KEY_F10})
+	var first = g.deposits.drop(2,pos)
+	first.freeze = true
+	var other = g.deposits.drop(2,pos+Vector3.RIGHT*2)
+	other.freeze = true
+	for i in 3: await physics_frame
+	press(g,KEY_F9)
+	assert(field.visible and field.key==first.pickup_key)
+	var sample_lot = field.lot
+	press(g,KEY_F8)
+	motion.relative = Vector2(180,0)
+	g._input(motion)
+	assert(field.brush.visible and field.yaw==0 and first.brushed==0.25 and other.brushed==0)
+	var release = InputEventKey.new()
+	release.keycode = KEY_F8
+	release.pressed = false
+	g._input(release)
+	g._input(motion)
+	assert(not field.brush.visible and field.yaw>0 and first.brushed==0.25)
+	press(g,KEY_ESCAPE)
+	var saved = first.state()
+	var id = first.pickup_key
+	g.deposits.take(id)
+	g.deposits.restore_drops({id:saved})
+	first = g.deposits.loose[id]
+	first.freeze = true
+	for i in 3: await physics_frame
+	press(g,KEY_F9)
+	assert(field.visible and first.brushed==0.25)
+	press(g,KEY_F8)
+	for i in 4: g._input(motion)
+	assert(first.brushed==1.0 and not field.brush.visible and other.brushed==0)
+	assert(field.lot==sample_lot and first.grade==0 and g.bag==[0])
+	press(g,KEY_ESCAPE)
+	g.deposits.take(id)
+	g.deposits.take(other.pickup_key)
 	var count = 0
 	for kind in g.assay.FEED:
 		var sample = g.deposits.drop(kind,pos,3)
