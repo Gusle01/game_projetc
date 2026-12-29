@@ -75,25 +75,13 @@ func open(m,id):
 	view.tooltip_text = ""
 	view.custom_minimum_size = Vector2(314,290)
 	view.vp.size = Vector2i(628,580)
-	view.extent = 1.04
-	view.pivot.position.y = 0.085
-	# The glove stays still while the player turns the stone.
-	var hand = MeshInstance3D.new()
-	hand.mesh = g.tool.GRIPS[1]
-	hand.material_override = g.tool.workwear(true)
-	hand.material_override.set_shader_parameter("wrist",g.tool.WRIST)
-	hand.material_override.set_shader_parameter("bend",Basis.IDENTITY)
-	hand.position = Vector3(0.034,-0.21,-0.022)
-	hand.rotation = Vector3(0.64,0.64,0.09)
-	hand.scale = Vector3.ONE*2.2
-	view.vp.add_child(hand)
-	var cuff = g.tool.tube(hand,g.tool.WRIST+Vector3.BACK*0.044,0.114,0.073,0.078,"493529")
-	cuff.rotation.x = PI/2
-	cuff.material_override = g.tool.LEATHER
-	var sleeve = g.tool.tube(hand,g.tool.WRIST+Vector3.BACK*0.18,0.2,0.087,0.075,"354d50")
-	sleeve.rotation.x = PI/2
-	sleeve.material_override = g.tool.workwear(false)
-	for segment in [cuff,sleeve]: segment.layers = 1
+	# Keep the entire sample centered, including satellite crystals.
+	var sample = view.pivot.get_child(0)
+	var bounds = sample.transform*sample.get_aabb()
+	for child in sample.get_children():
+		bounds = bounds.merge(sample.transform*child.transform*child.get_aabb())
+	sample.position -= bounds.get_center()
+	view.extent = maxf(bounds.size.length()*1.03,0.5)
 	view.reset()
 	label(column,Loc.t("드래그로 회전 · 휠로 확대 · 더블 클릭으로 초기화"),14,"c5d9dc")
 	if mineral:

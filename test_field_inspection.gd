@@ -26,6 +26,9 @@ func run():
 	click.pressed = true
 	g._input(click)
 	assert(field.visible)
+	assert(not g.lower_body.visible)
+	for part in field.rig.find_children("*","MeshInstance3D",true,false):
+		assert(part.mesh not in g.tool.GRIPS and part.mesh!=g.tool.canvas_shape())
 	g._input(click)
 	assert(not field.visible and not paused)
 	g.keys.restore({g.keys.CANCEL:KEY_F9,KEY_F:KEY_F10})
@@ -102,6 +105,15 @@ func run():
 		var visual = field.pivot.get_child(0)
 		for part in [visual]+visual.get_children():
 			assert(part.visibility_range_begin==0)
+		for i in 6: g._input(scroll)
+		var frame = -field.pivot.position.z*tan(deg_to_rad(g.camera.fov)*0.5)
+		for part in [visual]+visual.get_children():
+			var xform = field.pivot.transform*visual.transform
+			if part!=visual: xform *= part.transform
+			for v in part.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+				var point = xform*v
+				assert(-point.z*field.rig.scale.z>g.camera.near)
+				assert(absf(point.y/point.z)<0.61*frame/-field.pivot.position.z)
 		press(g,KEY_ESCAPE)
 		assert(sample.visible and g.bag==[0])
 		g.deposits.take(sample.pickup_key)

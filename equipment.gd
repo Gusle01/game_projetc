@@ -55,8 +55,11 @@ var abrasion = 0.0
 var momentum = Vector2.ZERO
 var last_aim = Vector2.ZERO
 var tracking = false
+var lowered = 0.0
 
 func follow_aim(dt,yaw,pitch):
+	# Let the idle shaft clear the view of items at the player's feet.
+	lowered = smoothstep(0.57,1.37,-pitch)
 	var target = Vector2(yaw,pitch)
 	var turn = target-last_aim
 	last_aim = target
@@ -245,7 +248,8 @@ const DENIM = preload("res://workshop/denim.res")
 const LEATHER = preload("res://workshop/brown_leather.res")
 const PAINT = preload("res://workshop/rusty_painted_metal.res")
 const SPADE = preload("res://workshop/spade.res")
-const GRIPS = [preload("res://workshop/spade_glove.res"),preload("res://workshop/drill_glove.res")]
+const GRIP_BY_TOOL = [0,2,1,1]
+const GRIPS = [preload("res://workshop/spade_glove.res"),preload("res://workshop/drill_glove.res"),preload("res://workshop/pick_glove.res")]
 const WRIST = Vector3(0.069,-0.014,0.116)
 
 func contact(color,water=0.0):
@@ -350,7 +354,7 @@ func hands():
 	left_cuff = make_hand(support,left_glove)
 
 func make_hand(parent,material):
-	var glove = part(parent,Vector3.ZERO,GRIPS[int(kind>=2)],"70442e")
+	var glove = part(parent,Vector3.ZERO,GRIPS[GRIP_BY_TOOL[kind]],"70442e")
 	material.set_shader_parameter("wrist",WRIST)
 	glove.material_override = material
 	var strap = Node3D.new()
@@ -654,7 +658,8 @@ func elbow_for(wrist,side=1):
 	var distance = minf(shoulder.distance_to(wrist),UPPER_ARM+FOREARM-0.001)
 	var along = (FOREARM*FOREARM-UPPER_ARM*UPPER_ARM+distance*distance)/(2*distance)
 	var spread = 0.68+transfer*0.13*side+brace*(0.29 if side>0 else -0.16)
-	var pole = Vector3(spread*side,-1,-0.18*brace).slide(axis).normalized()
+	var swing_weight = 0.0 if reduced else stride_weight*cos(stride_phase)*0.076
+	var pole = Vector3(spread*side+swing_weight,-1.0-0.10*transfer*side,-0.18*brace-0.12*transfer).slide(axis).normalized()
 	return wrist+axis*along+pole*sqrt(maxf(0,FOREARM*FOREARM-along*along))
 
 # The hands are camera-scaled. Project the selected point onto the
@@ -722,7 +727,7 @@ func animate(dt, swing, speed):
 	var effort = (0.63*load_back+hit*resistance-0.41*lift) if kind<2 else feed*0.47
 	transfer = 0.0 if reduced else lerpf(transfer,effort,1.0-exp(-dt*15.0))
 	torso = 0.0 if reduced else lerpf(torso,burden,1.0-exp(-dt*5.0))
-	var gait = 0.0 if reduced else stride_weight*(1.0-hit)*(1.0-windup)
+	var gait = 0.0 if reduced else stride_weight*(1.0-hit)*(1.0-windup)*(1.0-feed)
 	var breath = 0.0 if reduced else (1.0-hit)*(1.0-windup)*(1.0-feed)
 	breath_phase = fmod(breath_phase+dt*(1.72+1.55*fatigue),TAU)
 	var sway = breath*((0.005+0.012*fatigue)*sin(breath_phase)-0.026*fatigue)+gait*0.009*sin(stride_phase*2)
@@ -771,6 +776,13 @@ func animate(dt, swing, speed):
 	grip.position.x += 0.015*gait*sin(stride_phase)+0.004*breath*sin(age*1.72-0.83)
 	grip.rotation.x += 0.016*gait*sin(stride_phase*2-0.58)
 	grip.rotation.z += 0.028*gait*cos(stride_phase)
+	var clearance = lowered*(1.0-smoothstep(0.0,0.40,maxf(windup,maxf(feed,swing))))
+	grip.position += Vector3(0.31,-0.09,0.0)*clearance
+	grip.rotation.z -= 0.15*clearance
+	# The heavier head trails the shoulder as weight crosses to the other boot.
+	var inertia = gait*[0.74,0.94,1.18,1.23][kind]
+	grip.position.z += 0.021*inertia*cos(stride_phase*2.0-0.55)
+	grip.rotation.y += 0.022*inertia*sin(stride_phase-0.45)
 	var shift = (1.0-hit)*(1.0-feed)
 	grip.position += Vector3(-0.045*transfer,-0.055*torso-0.031*transfer,0.038*torso)*shift
 	grip.rotation.z += shift*(0.065*transfer-0.052*torso)
@@ -818,9 +830,9 @@ func animate(dt, swing, speed):
 		# The palm turns under the shaft once the blade is bearing weight.
 		roll += 0.23*lift-0.17*sin(PI*smoothstep(0.0,0.48,t))*resistance
 	elif kind==1 and not reduced:
-		roll += 0.13*load_back-0.09*rebound
+		roll += 0.13*load_back-0.09*rebound-0.045*transfer
 	elif kind>=2 and not reduced:
-		roll += 0.08*spin*feed
+		roll += 0.08*spin*feed+0.012*pressure*sin(percussion)
 	support.basis = Basis(Vector3.UP,roll-flex*0.65)*Basis.FLIP_X
 	solve_arm(grip.transform,cuff,glove_material,sleeve,1)
 	solve_arm(grip.transform*support.transform,left_cuff,left_glove,left_sleeve,-1)

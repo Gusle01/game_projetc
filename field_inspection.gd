@@ -6,10 +6,6 @@ var game
 var key
 var rig
 var pivot
-var hand
-var sleeve
-var cuff
-var leather
 var zoom = 1.0
 var lot = Vector2i.ZERO
 var previous = []
@@ -18,27 +14,16 @@ var pitch = 0.0
 var brush
 var brushing = false
 var sweep = 0.0
+var radius = 0.0
 var tip = Vector2.ZERO
 
 func make_brush(tool):
 	brush = Node3D.new()
 	rig.add_child(brush)
 	brush.hide()
-	tool.tube(brush,Vector3(0,-0.165,0),0.31,0.019,0.025,"754227")
+	tool.tube(brush,Vector3(0,-0.455,0),0.88,0.019,0.025,"754227")
 	for y in [-0.065,-0.076,-0.26]:
 		tool.tube(brush,Vector3(0,y,0),0.006,0.023,0.023,"b78d49")
-	var grip = Node3D.new()
-	brush.add_child(grip)
-	grip.position = Vector3(0,-0.193,0)
-	grip.rotation = Vector3(-0.28,-1.06,0.03)
-	grip.scale.x = -1
-	var hide_mat = tool.workwear(true)
-	var strap = tool.make_hand(grip,hide_mat)
-	grip.get_child(0).mesh = tool.GRIPS[1]
-	var arm = Node3D.new()
-	brush.add_child(arm)
-	tool.part(arm,Vector3.ZERO,tool.canvas_shape(),"34463e").material_override = tool.workwear(false)
-	tool.bind_elbow(grip.transform,strap,hide_mat,arm,Vector3(0.20,-0.77,0.02))
 	tool.block(brush,Vector3(0,-0.011,0),Vector3(0.079,0.043,0.027),"86745b")
 	for i in 14:
 		var x = (i-6.5)*0.0053
@@ -83,7 +68,7 @@ func examine():
 	key = item.pickup_key
 	lot = Assay.sample(game.deposits.world_seed,item.kind,item.grade)
 	previous.clear()
-	for node in [item,game.tool,game.hud,game.hint,game.notice]:
+	for node in [item,game.tool,game.lower_body,game.hud,game.hint,game.notice]:
 		if node.visible:
 			previous.append(node)
 			node.hide()
@@ -91,7 +76,7 @@ func examine():
 	get_tree().paused = true
 	rig = Node3D.new()
 	game.camera.add_child(rig)
-	# Separate the sample from a busy mine wall without dimming the hand.
+	# Separate the sample from a busy mine wall without changing the stone’s lighting.
 	var shade = MeshInstance3D.new()
 	shade.mesh = QuadMesh.new()
 	shade.mesh.size = Vector2(8,5)
@@ -100,7 +85,7 @@ func examine():
 	var mat = StandardMaterial3D.new()
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.albedo_color = Color(0.025,0.051,0.069,0.58)
+	mat.albedo_color = Color(0.016,0.036,0.055,0.80)
 	shade.material_override = mat
 	rig.add_child(shade)
 	pivot = Node3D.new()
@@ -115,18 +100,19 @@ func examine():
 		part.visibility_range_begin = 0.0
 		part.visibility_range_begin_margin = 0.0
 		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var factor = 0.46*item.size_factor()/maxf(bounds.size.length(),0.01)
-	stone.position = (stone.position-bounds.get_center())*factor
+	# Rotate about the actual specimen bounds. A fixed tool grip cannot fit
+	# every crystal silhouette or keep contact as the player turns it.
+	var center = bounds.get_center()
+	var reach = 0.0
+	for part in [stone]+stone.get_children():
+		var pose_in_pivot = stone.transform if part==stone else stone.transform*part.transform
+		for v in part.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+			reach = maxf(reach,center.distance_to(pose_in_pivot*v))
+	radius = 0.19*item.size_factor()
+	var factor = radius/maxf(reach,0.001)
+	stone.position = (stone.position-center)*factor
 	stone.scale *= factor
 	var tool = game.tool
-	hand = Node3D.new()
-	rig.add_child(hand)
-	leather = tool.workwear(true)
-	cuff = tool.make_hand(hand,leather)
-	hand.get_child(0).mesh = tool.GRIPS[1]
-	sleeve = Node3D.new()
-	rig.add_child(sleeve)
-	tool.part(sleeve,Vector3.ZERO,tool.canvas_shape(),"34463e").material_override = tool.workwear(false)
 	var light = OmniLight3D.new()
 	light.light_cull_mask = 2
 	light.omni_range = 0.62
@@ -146,15 +132,19 @@ func examine():
 
 func pose():
 	rig.scale = Vector3.ONE*0.25
-	pivot.position = Vector3(0,0.03,-0.69/zoom)
+	# Size the model in screen space so zoom does not push it through
+	# the near plane. Leave the name and controls clear at maximum zoom.
+	var half_fov = tan(deg_to_rad(game.camera.fov)*0.5)
+	var frame = 0.69*half_fov
+	var size_ratio = 0.36*zoom*radius/0.19
+	var scale_factor = frame*size_ratio/sqrt(1.0+pow(half_fov*size_ratio,2))/radius
+	pivot.position = Vector3(0,0.036*frame,-0.69)
+	pivot.scale = Vector3.ONE*scale_factor
 	pivot.rotation = Vector3(pitch,yaw,0)
 	if brush.visible:
-		brush.position = pivot.position+Vector3(tip.x-0.031,tip.y-0.035,0.102)
-		brush.rotation = Vector3(-0.42,0.08,-0.79+tip.x)
-		brush.scale = Vector3.ONE*0.80
-	hand.position = pivot.position+Vector3(0.024,-0.105,0.038)
-	hand.rotation = Vector3(0.64+pitch*0.09,0.64+sin(yaw)*0.14,0.09)
-	game.tool.bind_elbow(hand.transform,cuff,leather,sleeve,Vector3(0.44,-0.61,-0.14))
+		brush.position = pivot.position+Vector3(tip.x-0.026,tip.y-0.026,radius*0.93)*scale_factor
+		brush.rotation = Vector3(-0.08,0.08,-0.79+tip.x)
+		brush.scale = Vector3.ONE*0.74*scale_factor
 
 func handle(event,code):
 	if code in [KEY_ESCAPE,game.keys.CANCEL,KEY_F]:

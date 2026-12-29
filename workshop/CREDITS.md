@@ -4,7 +4,7 @@
 
 [MPFB 2의 인체 메시 및 관절 가중치](https://github.com/makehumancommunity/mpfb2/tree/232321450cb8f1090efb30dd70465c6749dc94d6/src/mpfb/data)는 [MakeHuman CC0 코어 자료](https://static.makehumancommunity.org/mpfb/faq/use_in_closed_source.html)다. 원본 메시의 제작자는 Data Collection AB, Joel Palmius, Jonas Hauquier로 표기되어 있다.
 
-`base.obj`의 성인 오른손에 `weights.game_engine.json`의 손가락 가중치를 적용했다. 손가락을 손잡이에 맞게 구부리고 손목에서 자른 뒤 표면을 세분화하고 두께를 더해 삽과 드릴에 맞는 장갑 메시 두 개를 만들었다. 손목의 굽힘과 봉제선은 workwear.gdshader에서 처리한다.
+`base.obj`의 성인 오른손에 `weights.game_engine.json`의 손가락 가중치를 적용했다. 손가락을 손잡이에 맞게 구부리고 손목에서 자른 뒤 표면을 세분화하고 두께를 더해 삽, 곡괭이, 드릴에 맞는 장갑 메시 세 개를 만들었다. 곡괭이용 장갑은 타원형 자루를 따라 검지를 높이고 나머지 손가락을 더 안으로 굽혔다. 손목의 굽힘과 봉제선은 workwear.gdshader에서 처리한다.
 
 ## 장비와 재질
 

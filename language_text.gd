@@ -208,7 +208,7 @@ const TEXT = {
 	"구조비 %s": ["Rescue fee %s","救助費 %s"],
 	"%s 길게 눌러 집광": ["Hold %s to focus","%s 長押しで集光"],
 	"감정 / 집광 / 발파 취소": ["Inspect / Focus / Cancel blast","鑑定・集光・発破中止"],
-	"손에 들고 감정": ["Inspect in hand","手に取って鑑定"],
+	"원석 살펴보기": ["Inspect ore","原石を調べる"],
 	"마우스 회전  ·  휠 확대": ["Mouse to rotate  ·  Scroll to zoom","マウスで回転  ·  ホイールで拡大"],
 	"강화 기준 %.2f → %.2f초": ["Rank %.2f → %.2f s","強化時 %.2f → %.2f秒"],
 	"강화 기준 %.2f초   ·   반경 +0.20m": ["Rank %.2f s · Radius +0.20m","強化時 %.2f秒 · 半径 +0.20m"],

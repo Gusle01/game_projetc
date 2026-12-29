@@ -21,6 +21,9 @@ func run():
 	assert(m.inventory[0].kind==2 and not g.held.has(2))
 	m.examine(0)
 	var sample = m.field_sample
+	for part in sample.view.vp.find_children("*","MeshInstance3D",true,false):
+		assert(part.mesh not in g.tool.GRIPS)
+	assert(sample.view.pivot.position==Vector3.ZERO)
 	assert(sample.view.finish.get_shader_parameter("grade")==4.0)
 	var mass = sample.reading.text
 	sample.cycle(1)

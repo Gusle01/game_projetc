@@ -36,6 +36,7 @@ var terrain = preload("res://terrain.gd").new()
 var player = CharacterBody3D.new()
 var camera = Camera3D.new()
 var atmosphere = preload("res://atmosphere.gd").new()
+var lower_body = preload("res://miner_legs.gd").new()
 var lamp = OmniLight3D.new()
 var tool = preload("res://equipment.gd").new()
 var village = preload("res://village.gd").new()
@@ -286,6 +287,8 @@ func _ready():
 	camera.add_child(lamp)
 	lamp.omni_range = 6
 	lamp.light_energy = 0.0
+	player.add_child(lower_body)
+	lower_body.setup(tool)
 	camera.add_child(tool)
 	equip(0)
 	add_child(hud)
@@ -938,6 +941,7 @@ func _physics_process(dt):
 	tool.fatigue = lerpf(tool.fatigue,maxf(exertion,work_load*0.8),1.0-exp(-dt*2.5))
 	tool.follow_aim(dt,player.rotation.y,camera.rotation.x)
 	tool.animate(dt,swing,Vector2(player.velocity.x,player.velocity.z).length())
+	lower_body.update_pose(self,dt)
 
 func step_player(dt):
 	hud.interaction = ""
