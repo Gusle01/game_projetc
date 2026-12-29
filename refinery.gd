@@ -2,15 +2,18 @@ extends RefCounted
 
 const COST = [150,400,850,1600]
 const METALS = [0,9,10]
+const MOD_COST = [650,1200]
+var modified = [false,false]
 var installed = 0
 var batch = {}
 var last = {}
 var art = preload("res://refinery_art.gd").new()
 
 func state():
-	return {"installed":installed,"batch":batch,"last":last}
+	return {"modified":modified,"installed":installed,"batch":batch,"last":last}
 
 func restore(data):
+	modified = data.get("modified",[false,false])
 	installed = data.get("installed",0)
 	batch = data.get("batch",{})
 	last = data.get("last",{})
@@ -33,12 +36,25 @@ func install(g):
 	installed += 1
 	return commit(g,"steel")
 
+func upgrade(g,index):
+	if index not in [0,1] or modified[index] or installed<index+2: return false
+	if not g.lodge.inside or g.cash<MOD_COST[index] or art.showpiece.stage>=0: return false
+	g.cash -= MOD_COST[index]
+	modified[index] = true
+	return commit(g,"steel")
+
+func raw_value(g,lot):
+	return g.social.sale(g.quality.market(lot.kind,lot.base))
+
+func margin(g,lot):
+	return price(g,lot).gross-lot.spent-raw_value(g,lot)
+
 func weigh(g,kind):
 	if installed==0 or not batch.is_empty(): return {}
 	var raw = g.assay.quote(g,kind,0)
 	if raw.is_empty(): return {}
 	return {"kind":kind,"count":raw.count,"mass":raw.mass,"metal":raw.valuable,
-		"initial":raw.valuable,"base":g.quality.sell_amount(kind,raw.count,false),"stage":0,"spent":0}
+		"raw_mass":raw.mass,"initial":raw.valuable,"base":g.quality.sell_amount(kind,raw.count,false),"stage":0,"spent":0}
 
 # The scale is a preview. Only crushing transfers the lot out of the bag.
 func process_quote(lot,precision=false):
@@ -49,6 +65,8 @@ func process_quote(lot,precision=false):
 	var gangue = lot.mass-lot.metal
 	var yield_factor = [0.996,0.91 if precision else 0.976,0.975][stage]
 	var residue = [0.82,0.014 if precision else 0.075,0.023][stage]
+	if stage==0 and modified[0]: residue = 0.70
+	if stage==1 and modified[1]: yield_factor = 1.0-(1.0-yield_factor)*0.5
 	result.metal = maxi(1,roundi(lot.metal*yield_factor))
 	result.mass = result.metal+ceili(gangue*residue)
 	result.spent += lot.count*[1,5 if precision else 2,6][stage]

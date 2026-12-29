@@ -2,11 +2,17 @@ extends RefCounted
 
 const Loc = preload("res://locales.gd")
 var selected = -1
-var washed_from = -1.0
+
+func show_scale(w,lot):
+	var m = w.menu
+	m.scale_panel = preload("res://scale_panel.gd").new()
+	var layout = m.plan.get_parent()
+	layout.add_child(m.scale_panel)
+	layout.move_child(m.scale_panel,m.plan.get_index()+1)
+	m.scale_panel.setup(w,lot)
 
 func process(g,lot,precise):
 	if g.refinery.process(g,lot,precise):
-		if lot.stage==1: washed_from = float(lot.metal)/lot.mass
 		g.refinery.art.showpiece.play(lot,precise)
 
 func cycle(m,kinds,delta):
@@ -53,6 +59,7 @@ func draw(w):
 			return
 		var kinds = g.assay.available(g)
 		if kinds.is_empty():
+			show_scale(w,{})
 			line(m.options,Loc.t("감정할 원석이 없어요. 보관 중인 광석과 가공품은 제외돼요."))
 			return
 		if selected not in kinds: selected = kinds[0]
@@ -62,28 +69,20 @@ func draw(w):
 		m.choice("◀",cycle.bind(m,kinds,-1),row).disabled = kinds.size()==1
 		line(row,"%s ×%d   ·   %d / %d" % [g.LOOT[selected],lot.count,kinds.find(selected)+1,kinds.size()],"ffda8c",22).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		m.choice("▶",cycle.bind(m,kinds,1),row).disabled = kinds.size()==1
+	show_scale(w,lot)
 	var p = r.price(g,lot)
 	var card = PanelContainer.new()
 	card.add_theme_stylebox_override("panel",m.style("112e38"))
 	m.options.add_child(card)
-	var report = HBoxContainer.new()
-	card.add_child(report)
-	var specimen = preload("res://specimen.gd").new()
-	report.add_child(specimen)
-	specimen.setup(g,lot.kind,lot.stage)
-	if lot.stage==2 and washed_from>=0.0:
-		specimen.set_finish(washed_from,0.18)
-		specimen.set_finish(p.purity,0.98,true)
-		washed_from = -1.0
-	else:
-		specimen.set_finish(p.purity,[0.0,0.18,0.98,1.0][lot.stage])
 	var box = VBoxContainer.new()
-	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	box.alignment = BoxContainer.ALIGNMENT_CENTER
-	report.add_child(box)
+	box.add_theme_constant_override("separation",7)
+	card.add_child(box)
 	line(box,"%s   ·   %s     %d g     %.2f%%" % [g.LOOT[lot.kind],steps[lot.stage],lot.mass,100*p.purity],"ffdb93",24)
 	line(box,Loc.t("유효 성분 %d g   ·   회수율 %.1f%%   ·   누적 가공비 %s") % [lot.metal,100.0*lot.metal/lot.initial,cash.call(lot.spent)])
 	line(box,Loc.t("시세 %d%%   ·   평가액 %s   ·   미납 구조비 차감 %s") % [p.market,cash.call(p.gross),cash.call(p.debt)],"8de9c2")
+	if lot.has("raw_mass"):
+		line(box,Loc.t("원석 순도 %.2f%%   →   현재 %.2f%%") % [100.0*lot.initial/lot.raw_mass,100*p.purity],"a3cddd",17)
+	line(box,Loc.t("원석 시세 %s   ·   가공비 차감 후 %s") % [cash.call(r.raw_value(g,lot)),cash.call(p.gross-lot.spent)],"ffdb93",17)
 	if lot.stage==0:
 		line(m.options,Loc.t("파쇄 시 선택한 원석 전량을 가방에서 작업장으로 옮깁니다."),"ffce94")
 	for precise in ([false,true] if lot.stage==1 else [false]):
@@ -92,11 +91,13 @@ func draw(w):
 		var fee = next.spent-lot.spent
 		var q = r.price(g,next)
 		var label = [Loc.t("파쇄"),Loc.t("정밀 세척") if precise else Loc.t("일반 세척"),Loc.t("제련")][lot.stage]
-		var text = Loc.t("%s  −%s    →    %d g   ·   %.2f%%   ·   평가액 %s") % [label,cash.call(fee),next.mass,100*q.purity,cash.call(q.gross)]
+		var delta = r.margin(g,next)
+		var diff = ("+" if delta>=0 else "−")+cash.call(absi(delta))
+		var text = Loc.t("%s  −%s    →    %d g   ·   %.2f%%   ·   원석 대비 %s") % [label,cash.call(fee),next.mass,100*q.purity,diff]
 		w.button(text,process.bind(g,lot,precise),not home or r.installed<lot.stage+2 or g.cash<fee)
 	if lot.stage>0:
 		line(m.options,Loc.t("정광·주괴 순도 할증   ·   90% 이상 / 99.5% 이상"),"afc5ca",16)
-		var gain = p.gross-lot.spent-g.social.sale(lot.base)
+		var gain = r.margin(g,lot)
 		var payout = Loc.t("%s 판매   ·   실수령 %s") % [steps[lot.stage],cash.call(p.cash)]
 		var difference = Loc.t("원석 대비 손익 %s") % (("+" if gain>=0 else "−")+cash.call(absi(gain)))
 		var sell = w.button(payout+"    ·    "+difference,r.sell.bind(g,p),not g.workshop.surface())

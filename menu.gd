@@ -510,8 +510,13 @@ func refresh():
 			label.text = game.keys.text(label.text)
 
 var field_sample
+var scale_panel
 
 func clear_sample():
+	if scale_panel:
+		scale_panel.get_parent().remove_child(scale_panel)
+		scale_panel.queue_free()
+		scale_panel = null
 	if field_sample:
 		field_sample.get_parent().remove_child(field_sample)
 		field_sample.queue_free()

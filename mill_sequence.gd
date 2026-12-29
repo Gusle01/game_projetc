@@ -10,6 +10,8 @@ var light = OmniLight3D.new()
 var pieces = []
 var spray = []
 var raw_purity = 0.0
+var removed = 0
+var lost = 0
 var next_impact = 0
 var motor = AudioStreamPlayer.new()
 var elapsed = 0.0
@@ -54,6 +56,8 @@ func setup(game):
 func play(lot,fine):
 	if g.tool.reduced or not g.lodge.inside or stage>=0: return
 	var output = g.refinery.batch
+	lost = lot.metal-output.metal
+	removed = lot.mass-output.mass-lost
 	stage = lot.stage
 	precise = fine
 	elapsed = 0.0
@@ -74,7 +78,7 @@ func play(lot,fine):
 	for i in [16,16,8][stage]:
 		var chip = MeshInstance3D.new()
 		chip.mesh = ore.mesh
-		chip.material_override = mat
+		chip.material_override = mat.duplicate() if stage==0 and i<3 else mat
 		unit.add_child(chip)
 		pieces.append(chip)
 	ore.free()
@@ -163,6 +167,7 @@ func crush(t):
 			piece.visible = bite<1
 			piece.position = Vector3(maxf(0,1.09-age*0.88),2.204-5.2*drop*drop,0.25+0.105*bite)
 			piece.scale = Vector3.ONE*maxf(0.001,0.43*(1-bite))
+			piece.material_override.set_shader_parameter("crack",bite)
 			piece.rotation = Vector3(i*0.84,0.54+i,drop*5.0)
 		else:
 			var fall = age-1.29-0.019*(i%5)
@@ -254,6 +259,12 @@ func splash(t):
 
 func _draw():
 	if stage<0: return
+	var t = smoothstep([1.28,0.56,1.72][stage],[2.32,3.29,3.77][stage],elapsed)
+	var caption = Loc.t("제거한 불순물 %d g   ·   유효 성분 손실 %d g") % [roundi(removed*t),roundi(lost*t)]
+	var font = ThemeDB.fallback_font
+	var width = font.get_string_size(caption,HORIZONTAL_ALIGNMENT_LEFT,-1,18).x
+	draw_rect(Rect2(28,24,width+32,44),Color("081820ed"))
+	draw_string(font,Vector2(44,53),caption,HORIZONTAL_ALIGNMENT_LEFT,-1,18,Color("94efd2"))
 	draw_rect(Rect2(0,608,1280,112),Color("081820f5"))
 	draw_rect(Rect2(0,606,1280,3),Color("36484a"))
 	draw_rect(Rect2(0,606,1280*elapsed/LENGTH[stage],3),Color("eaba69"))

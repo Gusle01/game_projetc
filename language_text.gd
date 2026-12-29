@@ -2,6 +2,17 @@ extends RefCounted
 
 # Korean source text → English, Japanese
 const TEXT = {
+	"가공 장비 개량": ["Equipment upgrades","加工設備の改良"],
+	"파쇄기 · 불순물 제거 18% → 30%": ["Crusher · Waste removal 18% → 30%","破砕機 · 不純物除去 18% → 30%"],
+	"세척기 · 유효 성분 손실 절반": ["Washer · Halve mineral loss","洗浄機 · 有価成分の損失を半減"],
+	"개량 완료": ["Upgraded","改良済み"],
+	"설치 필요": ["Install first","設置が必要"],
+	"개량  −%s": ["Upgrade  −%s","改良  −%s"],
+	"원석 시세 %s   ·   가공비 차감 후 %s": ["Raw %s   ·   After processing costs %s","原石相場 %s   ·   加工費差引後 %s"],
+	"묶음 중량   ·   %d개": ["Batch weight   ·   ×%d","合計重量   ·   %d個"],
+	"드래그 회전 · 휠 확대 · 어두운 부분은 불순물": ["Drag to turn · Scroll to zoom · Dark gangue","ドラッグで回転 · ホイールで拡大 · 暗部は不純物"],
+	"원석 순도 %.2f%%   →   현재 %.2f%%": ["Raw %.2f%%   →   Current %.2f%%","原石純度 %.2f%%   →   現在 %.2f%%"],
+	"%s  −%s    →    %d g   ·   %.2f%%   ·   원석 대비 %s": ["%s  −%s   →   %d g   ·   %.2f%%   ·   vs raw %s","%s  −%s    →    %d g   ·   %.2f%%   ·   原石比 %s"],
 	"즐겨찾기 해제": ["Remove favorite","お気に入り解除"],
 	"즐겨찾기 · 기본 순서에서 먼저 표시": ["Favorite · Show first in default order","お気に入り · 標準順で先頭に表示"],
 	"품질 %s ×%d": ["Grade %s ×%d","品質 %s ×%d"],
