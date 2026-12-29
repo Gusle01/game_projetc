@@ -6,10 +6,13 @@ var edge_part = 0
 const EDGE = ["000000","abd197","899fd9","c08a50","5de5ff"]
 var head_tier = 0
 var blades = []
+signal soil_sifted(origin,velocity,tint,water)
 signal soil_released(origin,velocity,tint)
 const SPADE_EDGE = Vector3(0,0.595,0.035)
 var spade_pivot = SPADE_EDGE
 var loaded_soil = false
+var sifted = false
+var ring_rate = 1.26
 var soil_color = Color.WHITE
 var scoop: Node3D
 var grip = Node3D.new()
@@ -231,6 +234,7 @@ func contact(color,water=0.0):
 	dust_color = color if dirt==0.0 else dust_color.lerp(color,0.38)
 	dirt = minf(1.0,dirt+0.16+0.17*water)
 	if scoop:
+		sifted = false
 		loaded_soil = not reduced
 		soil_color = color
 		for lump in scoop.get_children():
@@ -274,6 +278,7 @@ func equip(index,level=0,attachment=0,quality=0,head_level=0,fitting=0):
 	aim_offset = Vector3.ZERO
 	slope_roll = 0.0
 	cycle_scale = 1.0
+	ring_rate = 1.26
 	feed = 0.0
 	spin = 0.0
 	fins = null
@@ -746,6 +751,27 @@ func animate(dt, swing, speed):
 		var recovery = sin(PI*smoothstep(0.58,1.0,t))
 		grip.rotation.y += recovery*(-0.10)
 		grip.position.y -= recovery*0.029*resistance
+	# Pivot the handle around the contact instead of displacing the tip.
+	# This is evaluated in stroke time, so both hands agree at any frame rate.
+	var flex = 0.0
+	if not reduced and windup==0 and swing>0:
+		var mass = [0.86+mud*0.32,1.12+0.045*head_tier,1.32,1.46][kind]
+		var u = clampf(t*cycle_scale,0.0,1.0)
+		var pulse = sin(TAU*ring_rate*2.4*u)*exp(-8.0*u)*resistance/mass
+		if kind==1:
+			flex = pulse*0.105
+			var anchor = grip.transform*POINT
+			grip.rotation.x += flex
+			grip.position = anchor-grip.basis*POINT
+		elif kind==0:
+			var heave = sin(PI*smoothstep(0.29,release_phase,t))
+			flex = 0.072*mass*heave
+			grip.position.y -= 0.032*mass*heave
+			grip.rotation.z += flex
+		else:
+			flex = 0.036*pulse
+			grip.rotation.z += flex
+			grip.position.z += 0.016*pulse
 	# The rear hand drives the tool. The forward hand slides down the pick
 	# on impact, stays behind the shovel blade, or braces the side handle.
 	var slide = hit if not reduced else 0.0
@@ -764,7 +790,7 @@ func animate(dt, swing, speed):
 		roll += 0.13*load_back-0.09*rebound
 	elif kind>=2 and not reduced:
 		roll += 0.08*spin*feed
-	support.basis = Basis(Vector3.UP,roll)*Basis.FLIP_X
+	support.basis = Basis(Vector3.UP,roll-flex*0.65)*Basis.FLIP_X
 	solve_arm(grip.transform,cuff,glove_material,sleeve,1)
 	solve_arm(grip.transform*support.transform,left_cuff,left_glove,left_sleeve,-1)
 
@@ -815,8 +841,23 @@ func scoop_soil(t,hit,load_back,strength):
 	if reduced or windup>0: loaded_soil = false
 	scoop.visible = not reduced and windup==0 and t<release_phase and (loaded_soil or t>0.10)
 	if scoop.visible:
-		var tip = smoothstep(0.58,0.76,t)
-		scoop.position = Vector3(side*0.105*tip,0.046*(1.0-carry),0.028*tip)
+		var tip = smoothstep(0.53+0.1*mud,release_phase,t)
+		scoop.position = Vector3(side*0.085*tip,0.046*(1.0-carry),0.023*tip)
+		# The outside clumps slip first. Wet earth holds together longer.
+		for i in scoop.get_child_count():
+			var lump = scoop.get_child(i)
+			var outer = (i%2==0)==(side<0)
+			var slip = smoothstep(0.16 if outer else 0.54,1.0,tip)
+			var gather = smoothstep(0.025*(3-i),0.24,t)
+			lump.position.x = (i%2-0.5)*0.1+side*slip*0.049*(1.0-0.6*mud)
+			lump.position.y = 0.4+0.078*(i/2)+0.05*(1.0-gather)
+			lump.position.z = 0.042+0.016*gather-0.022*slip
+			lump.rotation.z = 0.46*i-side*slip*0.64
+			lump.scale = Vector3(1.15,1.22,0.74)*(0.38+0.62*gather)*(1.0-0.34*slip)
+		if loaded_soil and not sifted and tip>0.18:
+			sifted = true
+			var spill = scoop.global_transform*Vector3(side*0.092,0.49,0.055)
+			soil_sifted.emit(spill,global_basis.orthonormalized()*Vector3(side*0.86,-0.43,-0.68),soil_color,mud)
 		var fill = smoothstep(0.0,0.24,t)
 		scoop.scale = Vector3(0.86+0.14*fill,1.0,0.25+0.75*fill)
 	if mud>0 and not reduced and windup==0 and t>release_phase:

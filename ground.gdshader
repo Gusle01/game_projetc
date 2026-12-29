@@ -232,7 +232,8 @@ void fragment() {
 		}
 		if (amount<=0.0 || distance(world,site)>amount*1.12) continue;
 		vec3 offset = world-site;
-		float d = length(offset);
+		// A recessed face still shows the center of the chip.
+		float d = length(offset-axis_n*dot(offset,axis_n));
 		vec3 ref = abs(axis_n.y)>0.9 ? vec3(1,0,0) : vec3(0,1,0);
 		vec3 tangent = normalize(cross(axis_n,ref));
 		vec2 uv = vec2(dot(offset,tangent),dot(offset,cross(tangent,axis_n)));
@@ -242,16 +243,39 @@ void fragment() {
 		float fork = abs(sin(seam+max(d-0.13,0.0)*(3.3+2.7*noise2(uv*8.0))));
 		fork += 1.0-smoothstep(0.12,0.28,d);
 		float fissure = min(split_line,fork+0.036)*d;
+		// Join nearby impacts on the same face, never across a corner.
+		if (amount>0.35 && scar_count>1) {
+			for (int k=0; k<scar_count; k++) {
+				if (k<=j) continue;
+				vec3 link = scars[k].xyz-site;
+				float len2 = dot(link,link);
+				if (len2<0.01 || len2>0.55 || dot(axis_n,scar_normals[k])<0.84 || abs(dot(link,axis_n))>0.19) continue;
+				vec2 end_uv = vec2(dot(link,tangent),dot(link,cross(tangent,axis_n)));
+				float along = clamp(dot(uv,end_uv)/max(dot(end_uv,end_uv),0.001),0.0,1.0);
+				vec2 lateral = vec2(-end_uv.y,end_uv.x);
+				float bend = noise2(vec2(along*7.0,site.y))-0.5;
+				bend += 0.32*(noise2(vec2(along*25.0,site.x))-0.5);
+				vec2 path = end_uv*along+lateral*bend*0.24*sin(along*3.14159);
+				fissure = min(fissure,length(uv-path)*1.65);
+			}
+		}
 		float extent = amount*(0.65+0.39*noise2(uv*4.0));
 		if (distance(site,split_origin)<0.01) extent = min(extent,split_front);
 		float lip = smoothstep(0.006,0.023,fissure)*(1.0-smoothstep(0.023,0.061,fissure));
 		NORMAL = normalize(NORMAL+mat3(VIEW_MATRIX)*offset*lip*max(0.0,extent-d)*1.8);
 		float mask = (1.0-smoothstep(extent*0.6,extent,d))*smoothstep(0.1,0.7,dot(n,axis_n));
 		float opening = 0.68+0.53*smoothstep(0.35,1.14,amount);
-		float core = 1.0-smoothstep(0.013,0.038,fissure/opening);
-		float fresh = (1.0-smoothstep(0.034,0.055,fissure))*(1.0-core);
+		// The windup only marks the aim. Open the rock on contact.
+		if (amount<0.18) {
+			base += vec3(0.11,0.085,0.054)*mask*(1.0-smoothstep(0.0,0.02,abs(d-0.06)));
+			continue;
+		}
+		float core = 1.0-smoothstep(0.018,0.052,fissure/opening);
+		float fresh = (1.0-smoothstep(0.044,0.071,fissure))*(1.0-core);
+		float pit = (1.0-smoothstep(0.012,0.087*opening,d)) * mask;
+		base *= 1.0-0.62*pit;
 		base = mix(base,base*0.06,mask*core);
-		base += vec3(0.14,0.11,0.075)*fresh*mask;
+		base += vec3(0.19,0.15,0.104)*fresh*mask;
 	}
 	// A focused reflector inside a wider pool of light. Use view angle so
 	// changing FOV or aspect ratio does not change the physical beam width.

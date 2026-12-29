@@ -241,6 +241,7 @@ func _ready():
 	forge.game = self
 	forge.rng.randomize()
 	add_child(mining)
+	tool.soil_sifted.connect(mining.sift)
 	add_child(blasting)
 	add_child(workshop)
 	workshop.game = self
@@ -811,6 +812,7 @@ func strike_feedback(hit,normal,required,ore,removed,burst,partial,cell):
 	var layer = mining.surface(hit.y) if bed==terrain.ROCK else (0 if bed==terrain.SAND else 3)
 	if required==Rules.SOFT: layer = 3 if bed==terrain.GRAVEL else 0
 	if required>=Rules.HARD: layer = 5 if required==Rules.HARD else 2
+	if required>Rules.SOFT: layer = mining.material_layer(terrain.ores.get(cell,-1),layer)
 	tool.resistance = mining.hardness(layer,ore>=0)+0.12*maxi(0,required-1)
 	if required==Rules.SOFT: tool.resistance *= Rules.ground_drag(self,cell)
 	sound.impact(equipped,hit.y,ore>=0,layer,guide.hit_tier,partial)
@@ -821,7 +823,7 @@ func strike_feedback(hit,normal,required,ore,removed,burst,partial,cell):
 	if deposits.veins.members.has(cell) and terrain.ores.has(cell):
 		debris = debris.lerp(Color(Catalog.COLORS[terrain.ores[cell]]),0.48)
 	tool.contact(debris,Rules.moisture(self,cell) if required==Rules.SOFT else 0.0)
-	strike.kick(tool,partial,ore>=0)
+	strike.kick(tool,partial,ore>=0,layer,normal)
 	mining.burst(hit,normal,layer,debris,equipped,ore,tool.reduced,partial,-camera.global_basis.z)
 
 func dig(hit,normal=Vector3.UP,blast=false,focused=false):

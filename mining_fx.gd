@@ -120,6 +120,16 @@ func spray(origin,normal,layer,tint,count,speed,fast,bright,partial=false):
 	add_child(p)
 	p.restart()
 
+# Exposed rock determines the contact, even before a partial strike
+# releases an item. Depth remains the fallback for bare strata.
+static func material_layer(kind,fallback):
+	match kind:
+		2,4,5,13,25,34,35,37,38,41,44,46,53: return 2
+		36,43,52: return 5
+		0,9,10,11,33,45,50,51: return 1
+		8: return 3
+	return fallback
+
 static func hardness(layer,has_ore):
 	return 1.15 if has_ore else [0.46,1.0,0.86,0.77,0.62,1.12,0.54,1.05][layer]
 
@@ -152,6 +162,10 @@ var ray = PhysicsRayQueryParameters3D.new()
 var last_revision = -1
 
 var skip_delay = 0.0
+
+func sift(origin,velocity,tint,mud):
+	if mud>=0.88 or DisplayServer.get_name()=="headless": return
+	spray(to_local(origin),velocity.normalized(),0,tint,roundi(7-6*mud),velocity.length(),false,false,true)
 
 func dump_soil(origin,velocity,tint,loaded=false,mud=0.0,catch_time=0.0):
 	# Reuse the capped physics pool. This material cannot be picked up.
@@ -263,6 +277,32 @@ func _physics_process(dt):
 		else:
 			node.global_position += step
 		node.rotate(chip.axis,chip.spin*dt)
+	collide_stones()
+
+# The pool holds at most 16 pieces. Skip soil, which follows the haulage
+# trajectory, and separating pairs (including newly emitted siblings).
+func collide_stones():
+	for i in chips.size():
+		var a = chips[i]
+		if a.life<=0 or a.earth: continue
+		for j in i:
+			var b = chips[j]
+			if b.life<=0 or b.earth or (a.resting and b.resting): continue
+			var delta = a.node.position-b.node.position
+			var span = 0.038*(a.size+b.size)
+			var d2 = delta.length_squared()
+			if d2>=span*span or d2<0.000001: continue
+			var n = delta/sqrt(d2)
+			var approach = (b.velocity-a.velocity).dot(n)
+			if approach<=0.02: continue
+			# Equal density. Share the impulse in inverse proportion to volume.
+			var ma = a.size*a.size*a.size
+			var mb = b.size*b.size*b.size
+			var impulse = n*(1.34*approach/(ma+mb))
+			a.velocity += impulse*mb
+			b.velocity -= impulse*ma
+			a.resting = false
+			b.resting = false
 
 static var mist_mesh: QuadMesh
 

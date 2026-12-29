@@ -456,12 +456,15 @@ func impact(tool_index,y,ore=false,layer_index=-1,tier=0,partial=false):
 	var surface = Mining.SURFACES[layer_id]
 	var pitch = 0.87+0.13*Mining.hardness(layer_id,ore)
 	var layers = [body,surface]
+	var resonance = [0.88,1.0,1.13,0.94,0.92,0.81,0.96,1.06][layer_id]
 	if not partial and y< -5 and layer_id in [1,2,5,7] and not players.fracture.playing:
-		players.fracture.pitch_scale = lerpf(1.16,0.68,clampf(-y/500.0,0,1))
+		players.fracture.pitch_scale = resonance*lerpf(1.16,0.68,clampf(-y/500.0,0,1))
 		play("fracture")
 	if ore: layers.append("ring")
 	for key in layers:
 		players[key].pitch_scale = pitch*randf_range(0.96,1.04)*(1.18 if partial else 1.0)
+		if key==surface: players[key].pitch_scale *= resonance
+		if key==body: players[key].pitch_scale *= lerpf(1.0,resonance,0.5)
 		# A rising major chord distinguishes valuable strikes from plain rock.
 		if key=="ring": players[key].pitch_scale *= [1.0,1.12246,1.25992,1.49831][tier]
 		base_db[key] = -11 if key==body else (-19+min(tier,2) if key=="ring" else -14)

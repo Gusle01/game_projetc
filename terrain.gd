@@ -25,14 +25,19 @@ func remember_cut(cell):
 	var normals = PackedVector3Array()
 	marks.resize(3)
 	normals.resize(3)
-	for i in recent_cuts.size():
-		var cut = fractures[recent_cuts[i]]
-		var p = cut.point
-		marks[i] = Vector4(p.x,p.y,p.z,0.35+0.96*cut.get("fraction",0.4))
-		normals[i] = cut.normal
+	var count = 0
+	for key in recent_cuts:
+		var cut = fractures[key]
+		for mark in [cut]+cut.get("history",[]):
+			var p = mark.point
+			marks[count] = Vector4(p.x,p.y,p.z,0.35+0.96*mark.get("fraction",0.4))
+			normals[count] = mark.normal
+			count += 1
+			if count==3: break
+		if count==3: break
 	mat.set_shader_parameter("scars",marks)
 	mat.set_shader_parameter("scar_normals",normals)
-	mat.set_shader_parameter("scar_count",recent_cuts.size())
+	mat.set_shader_parameter("scar_count",count)
 
 const LIMIT = 500
 const HEIGHT = 4
@@ -143,11 +148,15 @@ func dent_offset(cell,point):
 	for corner in CORNERS:
 		var cut = fractures.get(cell+corner)
 		if cut==null: continue
-		var delta = point-cut.point
-		if absf(delta.dot(cut.normal))>0.45: continue
-		var falloff = 1.0-smoothstep(0.25,1.12,delta.length())
-		offset -= cut.normal*falloff*0.22*cut.get("fraction",0.4)
+		offset += dent(cut,point)
+		for prior in cut.get("history",[]): offset += dent(prior,point)
 	return offset.limit_length(0.16)
+
+func dent(mark,point):
+	var delta = point-mark.point
+	if absf(delta.dot(mark.normal))>0.45: return Vector3.ZERO
+	var falloff = 1.0-smoothstep(0.25,1.12,delta.length())
+	return -mark.normal*falloff*0.22*mark.get("fraction",0.4)
 
 func section(y):
 	return maxi(0,floori(-y / float(HEIGHT)))

@@ -8,6 +8,8 @@ var point = Vector3.ZERO
 var normal = Vector3.UP
 var recoil = 0.0
 var force = 0.0
+var frequency = 1.26
+var lateral = 0.0
 var scooping = false
 var wave: Tween
 var planted = false
@@ -56,18 +58,35 @@ func chip(g,cell,level,hit,face):
 	var cuts = g.terrain.fractures
 	var damage = cuts.get(cell,{}).get("damage",0)+strength(g)
 	if damage>=1+level: return false
-	var first = cuts.get(cell)
-	cuts[cell] = {"damage":damage,"point":first.point if first else hit+face*0.35,
-		"normal":first.normal if first else face,"fraction":damage/float(1+level)}
+	# A dent can move the contact plane inward. Compare lateral distance
+	# so a second hit in the same notch deepens it instead of duplicating it.
+	var site = hit+face*0.35
+	var marks = []
+	if cuts.has(cell):
+		var prior = cuts[cell]
+		marks = prior.get("history",[]).duplicate()
+		marks.push_front({"point":prior.point,"normal":prior.normal,"fraction":prior.get("fraction",0.4)})
+	var previous = 0.0
+	for i in marks.size():
+		var mark = marks[i]
+		if mark.normal.dot(face)<0.84: continue
+		var offset = site-mark.point
+		if absf(offset.dot(face))<0.24 and offset.slide(face).length_squared()<0.0121:
+			site = mark.point
+			face = mark.normal
+			previous = mark.fraction
+			marks.remove_at(i)
+			break
+	if marks.size()>2: marks.resize(2)
+	cuts[cell] = {"damage":damage,"point":site,"normal":face,
+		"fraction":damage/float(1+level),"history":marks}
 	g.terrain.remember_cut(cell)
 	# Finish this physics tick before replacing the collider under the ray.
 	g.terrain.indent.call_deferred(cell)
 	var mat = g.terrain.mat
 	if wave and wave.is_valid(): wave.kill()
-	var site = cuts[cell].point
 	mat.set_shader_parameter("split_origin",site)
-	var previous = maxf(0.0,(damage-strength(g))/float(1+level))
-	var start = 0.35+0.96*previous if first else 0.08
+	var start = 0.35+0.96*previous if previous>0 else 0.08
 	mat.set_shader_parameter("split_front",2.0 if g.tool.reduced else start)
 	if not g.tool.reduced:
 		wave = g.terrain.create_tween()
@@ -163,9 +182,12 @@ func advance(g,dt,pressed):
 		if not g.haul.carried.is_empty(): g.haul.dump_left = g.stroke_time+dt
 		g.guide.strike_interval = g.cooldown
 
-func kick(tool,partial=false,ore=false):
+func kick(tool,partial=false,ore=false,layer=1,face=Vector3.UP):
 	if tool.reduced: return
 	scooping = tool.kind==0
+	frequency = [0.8,1.26,1.85,1.07,0.96,1.03,0.82,1.46][layer]
+	lateral = clampf(face.dot(tool.global_basis.x.normalized()),-0.8,0.8)
+	tool.ring_rate = frequency
 	recoil = 0.16
 	force = tool.resistance*[1.0,1.12,0.57,0.48][tool.kind]
 	force *= 0.58 if partial else (1.18 if ore else 1.0)
@@ -174,11 +196,11 @@ func settle(camera,dt,quiet):
 	if recoil<=0.0: return
 	recoil = 0.0 if quiet else maxf(0.0,recoil-dt)
 	var t = 1.0-recoil/0.16
-	var pulse = force*sin(t*TAU*1.26)*(1.0-t)*(1.0-t)
+	var pulse = force*sin(t*TAU*frequency)*(1.0-t)*(1.0-t)
 	# Optical offset only. Physics rays and mouse look retain their aim.
 	if scooping:
 		camera.v_offset = 0.005*sin(PI*t)*sin(PI*t) if recoil>0 else 0.0
 		camera.h_offset = 0.0
 		return
 	camera.v_offset = 0.019*pulse
-	camera.h_offset = -0.006*pulse
+	camera.h_offset = (-0.004+0.007*lateral)*pulse
