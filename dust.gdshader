@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, blend_add, cull_disabled, depth_draw_never;
+uniform vec4 shaft_tint : source_color = vec4(1.0);
 uniform float lamp_power = 0.0;
 uniform vec2 scatter = vec2(1.0,0.64);
 varying float fade;
@@ -13,6 +14,7 @@ void vertex() {
 }
 void fragment() {
 	float d = length(UV-vec2(0.5))*2.0;
-	ALBEDO = COLOR.rgb*vec3(1.0,0.94,0.83);
+	float glint = pow(max(0.0,1.0-d*2.2),3.0);
+	ALBEDO = COLOR.rgb*shaft_tint.rgb*(1.0+1.4*glint);
 	ALPHA = COLOR.a * fade * (1.0-smoothstep(0.08,1.0,d))*0.72;
 }

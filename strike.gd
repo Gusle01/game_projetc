@@ -94,9 +94,90 @@ func chip(g,cell,level,hit,face):
 	show_cut(g,cell)
 	return true
 
+var bore_cell = null
+var bore_start = Vector3.ZERO
+var rpm = 0.0
+var percussion = 0.0
+
+func stop_bore(g):
+	if g.tool.drilling or rpm>0:
+		g.sound.stop_motor()
+		g.mining.stop_cutting()
+		g.terrain.mat.set_shader_parameter("bore",Vector4.ZERO)
+		g.camera.h_offset = 0.0
+		g.camera.v_offset = 0.0
+	g.tool.drilling = false
+	g.tool.pressure = 0.0
+	bore_cell = null
+	rpm = 0.0
+	percussion = 0.0
+
+# Powered tools integrate time on one patch of the face. There is no
+# backswing and a released trigger cannot finish a pending cut.
+func advance_bore(g,dt,pressed):
+	if g.cooldown>0 and pressed: return
+	prompt = ""
+	var target = g.blasting.trace(4)
+	var cell = null
+	var required = 0
+	if target:
+		cell = target_cell(g.terrain,target.position,target.normal)
+		required = g.Rules.required(g.terrain,cell)
+		prompt = g.Rules.hint(g,cell)
+		if not g.terrain.solid(cell) or g.terrain.protected_cells.has(cell) or absi(cell.x)>6 or absi(cell.z)>6 or cell.y< -g.terrain.LIMIT:
+			prompt = preload("res://locales.gd").t("채굴 구역 끝입니다")
+			cell = null
+	if not pressed or cell==null or required>g.Rules.equipped(g):
+		stop_bore(g)
+		duration = 0.0
+		elapsed = 0.0
+		show_cut(g,cell)
+		return
+	prompt = ""
+	point = target.position
+	normal = target.normal
+	if bore_cell!=cell or point.distance_squared_to(bore_start)>0.32*0.32:
+		bore_cell = cell
+		bore_start = point
+		cycle = g.cut_interval(cell,required)
+		duration = cycle
+		elapsed = 0.0
+		g.tool.cycle_scale = clampf(g.DELAYS[g.equipped]/cycle,0.65,2.0)
+		show_cut(g,cell)
+	g.tool.drilling = true
+	rpm = move_toward(rpm,1.0,dt*7.5)
+	var load = smoothstep(0.44,1.0,rpm)
+	var solar = g.equipped==3
+	var layer = g.mining.material_layer(g.terrain.ores.get(cell,-1),g.mining.surface(point.y)) if required>0 else 0
+	var hardness = g.mining.hardness(layer,false)+0.12*maxi(0,required-1)
+	g.tool.pressure = load*hardness
+	percussion = fmod(percussion+dt*TAU*(13.0 if solar else 10.5)*rpm,TAU)
+	g.tool.percussion = percussion
+	g.sound.drive(rpm,g.tool.pressure,solar)
+	elapsed += dt*load
+	var fraction = minf(1.0,elapsed/duration)
+	if not g.tool.reduced and load>0.0:
+		var buzz = 0.0015*g.tool.pressure*(0.53 if solar else 1.0)
+		g.camera.h_offset = buzz*cos(percussion)
+		g.camera.v_offset = buzz*sin(percussion)
+		g.terrain.mat.set_shader_parameter("bore",Vector4(point.x,point.y,point.z,0.02+fraction*0.12))
+		g.mining.cutting(point,normal,layer,g.graphics.quality)
+	else:
+		g.mining.stop_cutting()
+		g.camera.h_offset = 0.0
+		g.camera.v_offset = 0.0
+		g.terrain.mat.set_shader_parameter("bore",Vector4.ZERO)
+	if elapsed<duration: return
+	g.dig(point-normal*0.35,normal,false,true)
+	# Wait for collision geometry to refresh before acquiring the next face.
+	# Keep the motor and brace loaded across completed cuts.
+	duration = 0.0
+	bore_cell = null
+	g.cooldown = 0.001
+
 func cancel(g):
 	clear_plant(g)
-	g.tool.drilling = false
+	stop_bore(g)
 	progress = 0.0
 	prompt = ""
 	duration = 0.0
@@ -110,7 +191,9 @@ func cancel(g):
 	g.camera.v_offset = 0.0
 
 func advance(g,dt,pressed):
-	g.tool.drilling = pressed and g.equipped>=2 and (duration>0 or (g.tool.drilling and g.cooldown>0))
+	if g.equipped>=2:
+		advance_bore(g,dt,pressed)
+		return
 	if duration<=0:
 		prompt = ""
 		if g.cooldown>0: return
@@ -124,7 +207,6 @@ func advance(g,dt,pressed):
 		prompt = g.Rules.hint(g,cell)
 		if not pressed or (g.terrain.solid(cell) and g.Rules.required(g.terrain,cell)>g.Rules.equipped(g)): return
 		prompt = ""
-		g.tool.drilling = g.equipped>=2
 		point = target.position
 		normal = target.normal
 		elapsed = 0.0

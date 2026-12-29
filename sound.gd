@@ -232,6 +232,8 @@ func _ready():
 	clips.blast = tone(92,0.6,true)
 	clips.dig = tool_voice(0)
 	clips.drill = tool_voice(2)
+	clips.rotary = rotary_motor()
+	clips.hammering = rotary_motor(true)
 	clips.thud = tone(74,0.16)
 	clips.steel = tool_voice(1)
 	clips.solar = tool_voice(3)
@@ -249,7 +251,7 @@ func _ready():
 	for key in clips:
 		var player = AudioStreamPlayer.new()
 		player.stream = clips[key]
-		if key in Mining.SURFACES or key in AMBIENT or key in ["earth_fall","stone_skip","fracture","drip","swing","foot","boot","dig","blast","steel","solar","drill","ring"]:
+		if key in Mining.SURFACES or key in AMBIENT or key in ["earth_fall","stone_skip","fracture","drip","swing","foot","boot","dig","blast","steel","solar","drill","ring","rotary","hammering"]:
 			player.bus = cave_bus
 		base_db[key] = -22 if key is int or key in AMBIENT else -10
 		if key is String and key=="swing": base_db[key] = -18
@@ -450,12 +452,60 @@ func ambience(dt,depth,daylight,rain=0.0):
 	players[key].pitch_scale = randf_range(0.87,1.1)
 	play(key)
 
-func impact(tool_index,y,ore=false,layer_index=-1,tier=0,partial=false):
+# Seamless motor whine and a separate pneumatic rattle. Only the
+# cutting layer follows pressure, so the motor never retriggers per cell.
+func rotary_motor(hammer=false):
+	var sample = AudioStreamWAV.new()
+	sample.mix_rate = RATE
+	sample.format = AudioStreamWAV.FORMAT_16_BITS
+	sample.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	sample.loop_end = RATE
+	var data = PackedByteArray()
+	data.resize(RATE*2)
+	var rng = RandomNumberGenerator.new()
+	rng.seed = 1523
+	var filtered = 0.0
+	for i in RATE:
+		var t = float(i)/RATE
+		var noise = rng.randf_range(-1,1)
+		filtered = lerpf(filtered,noise,0.32)
+		var turn = TAU*41*t+0.13*sin(TAU*7*t)
+		var wave = 0.41*sin(turn*2.0)+0.23*sin(turn*4.0)+0.11*sin(turn*17.0)+0.34*filtered
+		if hammer:
+			var age = fposmod(t*23.0+0.03*sin(TAU*5*t),1.0)
+			var strike = (1.0-exp(-85*age))*exp(-5.7*age)
+			var knock = sin(age*TAU*7.6)+0.46*sin(age*TAU*15.8)
+			wave = (knock+0.78*noise)*strike+0.45*filtered
+		var taper = minf(1.0,minf(t,1.0-t)*900)
+		data.encode_s16(i*2,clampi(roundi(wave*14600*taper),-28000,28000))
+	sample.data = data
+	return sample
+
+func drive(speed,pressure,solar):
+	for key in ["rotary","hammering"]:
+		var player = players[key]
+		if muted or effects<=0:
+			if player.playing: player.stop()
+			continue
+		if key=="rotary":
+			player.pitch_scale = (1.27 if solar else 1.0)*(0.58+0.53*speed-0.11*pressure)
+			base_db[key] = -24.0+speed*11
+		else:
+			player.pitch_scale = (1.32 if solar else 1.0)*(0.98+0.12*pressure)
+			base_db[key] = -46.0+minf(1.0,pressure*1.22)*(30 if solar else 37)
+		update_level(key)
+		if not player.playing: play(key)
+
+func stop_motor():
+	for key in ["rotary","hammering"]:
+		if players.has(key): players[key].stop()
+
+func impact(tool_index,y,ore=false,layer_index=-1,tier=0,partial=false,boring=false):
 	var body = ["dig","steel","drill","solar"][tool_index]
 	var layer_id = Mining.surface(y) if layer_index<0 else layer_index
 	var surface = Mining.SURFACES[layer_id]
 	var pitch = 0.87+0.13*Mining.hardness(layer_id,ore)
-	var layers = [body,surface]
+	var layers = [surface] if boring else [body,surface]
 	var resonance = [0.88,1.0,1.13,0.94,0.92,0.81,0.96,1.06][layer_id]
 	if not partial and y< -5 and layer_id in [1,2,5,7] and not players.fracture.playing:
 		players.fracture.pitch_scale = resonance*lerpf(1.16,0.68,clampf(-y/500.0,0,1))
@@ -470,6 +520,7 @@ func impact(tool_index,y,ore=false,layer_index=-1,tier=0,partial=false):
 		base_db[key] = -11 if key==body else (-19+min(tier,2) if key=="ring" else -14)
 		if partial: base_db[key] -= 3 if key==body else 6
 		elif key==surface and ore: base_db[key] -= 2
+		if boring and key==surface: base_db[key] -= 5
 		update_level(key)
 		play(key)
 
@@ -491,6 +542,8 @@ func space(amount,room,openness=0.0,depth=0.0):
 	reverb.predelay_msec = lerpf(19,61,size)
 	reverb.damping = lerpf(0.68,0.36,size)
 	reverb.room_size = lerpf(0.46,0.90,size)
+	reverb.spread = lerpf(0.42,1.0,size)
+	reverb.hipass = lerpf(0.18,0.04,size)
 	reverb.wet = wet
 	sync_echo()
 

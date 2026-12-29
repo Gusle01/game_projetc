@@ -2,6 +2,7 @@ extends RefCounted
 
 # Only one falling drop and one fresh splash are needed at this cadence.
 var drop = MeshInstance3D.new()
+var beads = []
 var game
 var index = 0
 var wait = 0.75
@@ -29,9 +30,17 @@ func setup(owner,parent):
 	drop.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	drop.hide()
 	parent.add_child(drop)
+	for i in 5:
+		var bead = MeshInstance3D.new()
+		bead.mesh = mesh
+		bead.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		bead.hide()
+		parent.add_child(bead)
+		beads.append(bead)
 
 func clear():
 	drop.hide()
+	for bead in beads: bead.hide()
 	if splash_age>=0:
 		splash_age = -1.0
 		game.terrain.mat.set_shader_parameter("splash",Vector4.ZERO)
@@ -97,6 +106,15 @@ func start(eye,p):
 	return true
 
 func mark():
+	for i in beads.size():
+		var t = splash_age
+		var rise = (0.72+0.12*i)*t-0.5*GRAVITY*t*t
+		var bead = beads[i]
+		bead.visible = game.graphics.quality==2 and rise>0.0
+		if bead.visible:
+			var angle = i*2.4+index
+			bead.global_position = ripple+Vector3(0.56*t*cos(angle),rise,0.56*t*sin(angle))
+			bead.scale = Vector3(0.016,0.022,0.016)
 	game.terrain.mat.set_shader_parameter("splash",Vector4(ripple.x,ripple.y,ripple.z,1.25-splash_age))
 
 # Six shallow basins near the player, represented by centre and radius.

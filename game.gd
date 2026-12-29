@@ -806,8 +806,10 @@ func strike_feedback(hit,normal,required,ore,removed,burst,partial,cell):
 	forge.service.strike(self,required)
 	if not partial: engraving.after_dig(removed,ore,burst)
 	stroke_time = cooldown
-	swing = 1.0
+	var boring = equipped>=2 and tool.drilling
+	swing = 0.0 if boring else 1.0
 	guide.strike(ore,cooldown)
+	if boring and ore<0: guide.impact = 0.0
 	if not partial: master_strike(hit,normal)
 	var layer = mining.surface(hit.y) if bed==terrain.ROCK else (0 if bed==terrain.SAND else 3)
 	if required==Rules.SOFT: layer = 3 if bed==terrain.GRAVEL else 0
@@ -815,7 +817,7 @@ func strike_feedback(hit,normal,required,ore,removed,burst,partial,cell):
 	if required>Rules.SOFT: layer = mining.material_layer(terrain.ores.get(cell,-1),layer)
 	tool.resistance = mining.hardness(layer,ore>=0)+0.12*maxi(0,required-1)
 	if required==Rules.SOFT: tool.resistance *= Rules.ground_drag(self,cell)
-	sound.impact(equipped,hit.y,ore>=0,layer,guide.hit_tier,partial)
+	sound.impact(equipped,hit.y,ore>=0,layer,guide.hit_tier,partial,boring)
 	var debris = terrain.strata(hit.y,normal.y)
 	if required==Rules.SOFT: debris = Color("905b36").darkened(0.32*Rules.moisture(self,cell))
 	work_load = minf(1.0,work_load+0.18*tool.resistance)
@@ -823,7 +825,7 @@ func strike_feedback(hit,normal,required,ore,removed,burst,partial,cell):
 	if deposits.veins.members.has(cell) and terrain.ores.has(cell):
 		debris = debris.lerp(Color(Catalog.COLORS[terrain.ores[cell]]),0.48)
 	tool.contact(debris,Rules.moisture(self,cell) if required==Rules.SOFT else 0.0)
-	strike.kick(tool,partial,ore>=0,layer,normal)
+	if not boring: strike.kick(tool,partial,ore>=0,layer,normal)
 	mining.burst(hit,normal,layer,debris,equipped,ore,tool.reduced,partial,-camera.global_basis.z)
 
 func dig(hit,normal=Vector3.UP,blast=false,focused=false):

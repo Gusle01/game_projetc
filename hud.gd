@@ -369,8 +369,9 @@ func draw_reticle():
 		draw_line(start,start+Vector2(42,0),ink,5,true)
 		draw_line(start,start+Vector2(42*game.strike.progress,0),gold,3,true)
 	if game.strike.duration>0 and not game.tool.reduced and not game.blasting.armed and not compact:
-		draw_arc(center,15,-PI/2,TAU*game.tool.windup-PI/2,40,Color("ffd08d"),2,true)
-	if game.cooldown>0 and not game.tool.reduced and game.guide.strike_interval>0 and not game.blasting.armed and not compact and game.recall<=0:
+		var phase = game.strike.elapsed/game.strike.duration if game.tool.drilling else game.tool.windup
+		draw_arc(center,15,-PI/2,TAU*phase-PI/2,40,Color("80e9da" if game.tool.drilling else "ffd08d"),2,true)
+	if game.cooldown>0 and not game.tool.drilling and not game.tool.reduced and game.guide.strike_interval>0 and not game.blasting.armed and not compact and game.recall<=0:
 		var sweep = clampf(game.cooldown/game.guide.strike_interval,0,1)
 		var hue = Color("ffb17b" if game.stamina<=0 else "9ae7d2")
 		draw_arc(center,15,-PI/2,TAU*sweep-PI/2,40,ink,4,true)

@@ -223,14 +223,20 @@ func update(dt):
 	base_energy = blend*brightness*0.01*(1.15 if room>=0 or inside else 1.68)*lerpf(0.68,1.0,reach)
 	var can_focus = not game.menu.visible and not game.blasting.armed and game.building.selecting<0 and game.rail.start==null and not game.rail.pushing and not game.rail.driver.line
 	focus_lamp(dt,can_focus and game.keys.down(game.keys.CANCEL))
-	fill.light_energy = blend*0.31
+	var mineral_haze = Color("ffd9ac").lerp(Color("83abd1"),deep)
+	fill.light_color = mineral_haze.lerp(palette,0.22)
+	fill.light_energy = blend*lerpf(0.33,0.23,deep)
 	game.lamp.light_energy = blend*(0.22 if enabled else 0.12)*(1.0-deep*0.26)
 	var power = blend*brightness*0.01*lerpf(0.68,1.0,reach) if enabled else 0.0
 	game.terrain.mat.set_shader_parameter("lamp_power",power)
 	dust.mesh.material.set_shader_parameter("lamp_power",power)
 	var floating = quality>0 and blend>0.7 and not quiet and not inside and DisplayServer.get_name()!="headless"
+	var motes = 155 if quality==2 else 72
+	if dust.amount!=motes: dust.amount = motes
+	dust.mesh.material.set_shader_parameter("shaft_tint",mineral_haze)
 	var water = depth>8 and not inside and zone not in [6,8]
 	game.terrain.mat.set_shader_parameter("groundwater",water)
+	game.terrain.mat.set_shader_parameter("flowing",water and quality==2 and not quiet)
 	dust.mesh.material.set_shader_parameter("scatter",Vector2(lerpf(0.75,1.45,deep)*(0.28 if game.building.services.ventilated else 1.0),tan(deg_to_rad(beam.spot_angle))))
 	seepage.flow(dt,water)
 	if not (water and floating): seepage.basins(dt)

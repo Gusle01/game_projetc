@@ -13,6 +13,7 @@ uniform sampler2D gravel_surface : repeat_enable, filter_linear_mipmap_anisotrop
 uniform float spot_focus = 0.0;
 uniform int puddle_count = 0;
 uniform vec4 puddles[6];
+uniform bool flowing = false;
 uniform bool groundwater = false;
 uniform vec4 splash = vec4(0.0);
 uniform float rain = 0.0;
@@ -26,6 +27,7 @@ uniform float split_front = 2.0;
 uniform int scar_count = 0;
 uniform vec4 scars[3];
 uniform vec3 scar_normals[3];
+uniform vec4 bore = vec4(0.0);
 uniform vec4 spade_cut = vec4(0.0);
 uniform vec3 spade_normal;
 uniform vec3 spade_axis;
@@ -162,6 +164,12 @@ void fragment() {
 	float calcite = depth_mix*(1.0-smoothstep(0.012,0.09,abs(split-0.17)))*smoothstep(0.39,0.63,coarse.g)*close;
 	float seep = depth_mix*(1.0-abs(n.y))*smoothstep(0.62,0.86,noise2(vec2((world.x+world.z)*4.8,world.y*0.32))+grit*0.16);
 	wet = min(1.0,wet+0.58*seep);
+	if (flowing && seep>0.06 && dist<7.0) {
+		float trail = (world.x+world.z)*26.0+0.7*sin(world.y*4.0+chips.r);
+		float runnel = smoothstep(0.74,0.99,cos(trail));
+		float film = smoothstep(0.1,0.98,sin(world.y*6.0+TIME*2.2+trail*0.16));
+		wet = min(1.0,wet+runnel*film*seep*close*0.64);
+	}
 	base *= mix(vec3(1.0),vec3(1.15,0.92,0.76),depth_mix*smoothstep(0.1,0.83,sin(bedding*2.35)));
 	base = base*(1.0-0.54*crack)+vec3(0.21,0.185,0.14)*calcite;
 	// Iron oxide collects under damp ledges. Keep true ore veins distinct.
@@ -183,7 +191,11 @@ void fragment() {
 		base = mix(base,mineral*(0.24+0.68*chips.r+0.3*grit),inclusion*0.79);
 		float crystal_face = smoothstep(0.36,0.68,chips.b+coarse.g*0.14);
 		mineral_height = inclusion*close*(0.005+0.009*crystal_face);
-		rough = mix(rough,mix(0.56,0.24,crystal_face),inclusion);
+		float cool = smoothstep(0.06,0.38,mineral.b-mineral.r);
+		float facets = smoothstep(0.54,0.78,coarse.b+0.26*chips.g);
+		rough = mix(rough,mix(0.58,0.23-0.10*cool,crystal_face),inclusion);
+		mineral_height += facets*inclusion*close*(0.003+0.005*cool);
+		base += mineral*inclusion*facets*0.12;
 		AO *= 1.0-0.35*inclusion*(1.0-crystal_face);
 	}
 	METALLIC = inclusion*0.29;
@@ -276,6 +288,13 @@ void fragment() {
 		base *= 1.0-0.62*pit;
 		base = mix(base,base*0.06,mask*core);
 		base += vec3(0.19,0.15,0.104)*fresh*mask;
+	}
+	if (bore.w>0.0 && distance(world,bore.xyz)<0.23) {
+		float depth = length(world-bore.xyz);
+		float rim = 1.0-smoothstep(0.0,0.038,abs(depth-bore.w));
+		float groove = smoothstep(0.38,0.98,abs(sin(depth*195.0+grit*2.8)));
+		base *= 0.15+0.85*smoothstep(0.0,bore.w,depth);
+		base += rim*vec3(0.19,0.16,0.105)*(0.42+0.58*groove);
 	}
 	// A focused reflector inside a wider pool of light. Use view angle so
 	// changing FOV or aspect ratio does not change the physical beam width.

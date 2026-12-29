@@ -20,13 +20,16 @@ var support: Node3D
 var left_sleeve: Node3D
 var left_cuff: Node3D
 var left_glove: ShaderMaterial
-const SIDE_HANDLE = Vector3(-0.225,0.047,-0.235)
+const SIDE_HANDLE = Vector3(-0.225,0.047,-0.16)
 var sleeve = Node3D.new()
 var cuff: Node3D
 var glove_material: ShaderMaterial
 var bit: Node3D
 var fins: Node3D
 var drilling = false
+var pressure = 0.0
+var percussion = 0.0
+const BIT_TIP = Vector3(0,0.18,-0.615)
 var feed = 0.0
 var spin = 0.0
 var age = 0.0
@@ -880,7 +883,7 @@ func bore(dt,swing,hit,strength):
 		spin = move_toward(spin,1.0 if active and not reduced else 0.0,dt*(10.0 if active else 4.0))
 	var push = feed*strength if dt>0 else hit
 	var phase = 1.0-swing
-	var kick = 0.0 if reduced else sin(PI*smoothstep(0.0,0.81,phase))*resistance
+	var kick = 0.0 if reduced or drilling else sin(PI*smoothstep(0.0,0.81,phase))*resistance
 	grip.position += Vector3(0.04,0.055,-0.066)
 	grip.rotation = Vector3(-0.17,0.63,0)
 	if solar:
@@ -899,7 +902,16 @@ func bore(dt,swing,hit,strength):
 	if not reduced:
 		var torque = spin*(1.0-feed)*0.075
 		grip.rotation.z += torque if solar else -torque
-		bit.rotate_y(dt*spin*sqrt(cycle_scale)*(58 if solar else 32))
+		# Keep the rotating point on the reticle. Motor torque twists the
+		# handles about that point instead of swinging the whole tool back.
+		grip.rotation.x += (0.30 if solar else 0.36)*feed
+		var hammer_load = pressure*(0.44 if solar else 1.0)
+		var ripple = sin(percussion)+0.28*sin(2.0*percussion)
+		grip.rotation.z += 0.021*hammer_load*ripple
+		grip.rotation.x += 0.009*hammer_load*cos(percussion)
+		var depth = -1.35-0.026*pressure+0.009*hammer_load*ripple
+		grip.position = grip.position.lerp(Vector3(0,0,depth)-grip.basis*BIT_TIP,smoothstep(0.05,1.0,feed))
+		bit.rotate_y(dt*spin*sqrt(cycle_scale)*(53 if solar else 39)*(1.0-0.14*pressure))
 
 func solve_arm(hand,strap,material,arm,side):
 	# Solve in tool space, including the reflected left palm, so the fingers

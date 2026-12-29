@@ -162,6 +162,42 @@ var ray = PhysicsRayQueryParameters3D.new()
 var last_revision = -1
 
 var skip_delay = 0.0
+var swarf: CPUParticles3D
+var swarf_layer = -1
+
+func stop_cutting():
+	if swarf and swarf.emitting: swarf.emitting = false
+
+func cutting(at,normal,layer,quality):
+	if quality==0 or DisplayServer.get_name()=="headless":
+		stop_cutting()
+		return
+	if not swarf:
+		swarf = CPUParticles3D.new()
+		swarf.emitting = false
+		swarf.local_coords = false
+		swarf.lifetime = 0.34
+		swarf.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+		swarf.emission_sphere_radius = 0.042
+		swarf.spread = 78
+		swarf.gravity = Vector3.DOWN*9.81
+		swarf.initial_velocity_min = 0.58
+		swarf.initial_velocity_max = 2.0
+		swarf.angular_velocity_max = 720
+		swarf.scale_amount_min = 0.08
+		swarf.scale_amount_max = 0.29
+		swarf.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(swarf)
+	var budget = 20 if quality==2 else 10
+	if swarf.amount!=budget: swarf.amount = budget
+	if layer!=swarf_layer:
+		swarf_layer = layer
+		swarf.mesh = shard(layer)
+		swarf.scale_amount_curve = taper
+		swarf.color = Color("c39663" if layer==0 else ("a9ddff" if layer==2 else "c4b9a5"))
+	swarf.position = at+normal*0.048
+	swarf.direction = normal
+	if not swarf.emitting: swarf.emitting = true
 
 func sift(origin,velocity,tint,mud):
 	if mud>=0.88 or DisplayServer.get_name()=="headless": return
