@@ -85,10 +85,10 @@ func settle(sold):
 		list.resize(maxi(0,list.size()-sold.get(kind,0)))
 		if list.is_empty(): bag.erase(kind)
 
-func cargo_value(items,kind=-1):
+func cargo_value(items,kind=-1,excluded={}):
 	var grouped = {}
 	for i in items.size():
-		if kind<0 or kind==items[i]:
+		if not excluded.has(items[i]) and (kind<0 or kind==items[i]):
 			var k = items[i]
 			grouped[k] = grouped.get(k,0)+value(k,cargo[i] if i<cargo.size() else 0)
 	var total = 0

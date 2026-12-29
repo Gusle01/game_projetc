@@ -40,9 +40,11 @@ func setup(g,kind,stage=-1):
 	# Only the preview owns this finish. Selecting a quote must never
 	# polish loose items or the next raw sample of the same mineral.
 	var sample = g.deposits.loot_model(kind)
-	finish = sample.material_override.duplicate()
+	var original = sample.material_override
+	finish = original.duplicate()
 	sample.material_override = finish
-	for shard in sample.get_children(): shard.material_override = finish
+	for shard in sample.get_children():
+		if shard.material_override==original: shard.material_override = finish
 	sample.rotation = Vector3.ZERO
 	pivot.add_child(sample)
 	extent = 0.97 if sample.mesh.get_aabb().size.y>0.55 else 0.71

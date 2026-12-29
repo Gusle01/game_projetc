@@ -5,6 +5,7 @@ const Loc = preload("res://locales.gd")
 var menu
 var w
 var tab = 0
+var transfer = preload("res://stock_transfer.gd").new()
 var service_slot = 0
 var forging = false
 
@@ -22,6 +23,7 @@ func open(m,index=0):
 	menu = m
 	w = m.game.workshop
 	if index==5: service_slot = m.game.equipped
+	transfer.reset()
 	tab = index
 	menu.show_page(menu.WORKSHOP)
 
@@ -77,6 +79,7 @@ func draw():
 			if not w.robot:
 				Offer.new().attach(button("",w.buy.bind(1)),g,Loc.t("루미 구입"),Loc.t("가장 가까운 미수집 광맥을 찾아요."),w.ROBOT,-1,false,blocked)
 		2:
+			if transfer.visible: transfer.refresh(menu)
 			var kinds = []
 			for k in w.cargo:
 				if k not in kinds: kinds.append(k)
@@ -90,8 +93,8 @@ func draw():
 				var k = kinds[index]
 				menu.icons[j].set_kind(k)
 				var n = w.cargo.count(k)
-				menu.rows[j].present(g.LOOT[k],Loc.t("%d개") % n,g.hud.money(g.quality.cargo_value(w.cargo,k)),g.Catalog.TINTS[g.Catalog.TIERS[k]])
-			menu.info.text = Loc.t("창고 전체 판매가   ")+g.hud.money(w.quote())+Loc.t("   ·   매입소에서 판매")
+				menu.rows[j].present(g.LOOT[k],Loc.t("%d개") % n,Loc.t("잠금") if g.held.has(k) else g.hud.money(g.quality.cargo_value(w.cargo,k)),g.Catalog.TINTS[g.Catalog.TIERS[k]])
+			menu.info.text = Loc.t("창고 판매 가능액   ")+g.hud.money(w.quote())+Loc.t("   ·   매입소에서 판매")
 			if g.social.premium()>0: menu.info.text += Loc.t("   ·   보너스 %d%% 포함") % g.social.premium()
 			if pages>1:
 				menu.reserve_rows(5)
@@ -101,7 +104,7 @@ func draw():
 				var label = Loc.t("가방에 옮기기   ·   먼저 보낸 %d개") % count if count>0 else (Loc.t("창고에 물건이 없어요") if kinds.is_empty() else Loc.t("가방에 빈칸이 없어요"))
 				button(label,w.withdraw,count<=0)
 				if g.nearby()==0:
-					var sale = button(Loc.t("창고 전부 판매   +")+g.hud.money(w.quote()),w.sell,kinds.is_empty())
+					var sale = button(Loc.t("잠금 제외 판매   +")+g.hud.money(w.quote()),w.sell,w.quote()<=0)
 					sale.add_theme_stylebox_override("normal",menu.style("197463"))
 			else:
 				var count = w.send(true)

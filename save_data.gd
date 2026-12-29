@@ -27,7 +27,7 @@ static func write(game):
 		"atlas":game.atlas.state(),"building":game.building.state(),
 		"town": game.town.state(),"office":game.office.state(),
 		"engraving": game.engraving.state(),
-		"version": 8, "charges": game.blasting.stock, "sites": game.sites.state(), "forge": game.forge.state(), "workshop": game.workshop.state(), "orders": game.orders.state(), "held": game.held, "lodge": game.lodge.state(), "sold": game.guide.sold, "guide": game.guide.enabled,
+		"version": 8, "charges": game.blasting.stock, "sites": game.sites.state(), "forge": game.forge.state(), "workshop": game.workshop.state(), "orders": game.orders.state(), "held": game.held, "favorites": game.favorites, "lodge": game.lodge.state(), "sold": game.guide.sold, "guide": game.guide.enabled,
 		"encounters": game.guide.completed, "levels": game.progress.levels, "events": game.progress.events,
 		"appraisals": game.progress.appraisals, "record": game.progress.record,
 		"weather_cycle": game.village.weather.cycle, "day_time": game.day_time, "steel": game.steel, "equipped": game.equipped,
@@ -113,6 +113,7 @@ static func restore(game):
 	game.progress.appraisals = data.get("appraisals",0)
 	game.lodge.restore(data.get("lodge",{}))
 	game.held = data.get("held",{})
+	game.favorites = data.get("favorites",{})
 	game.orders.restore(data.get("orders",{}))
 	game.quality.restore(data.get("quality",{}))
 	game.tool.abrasion = clampf(data.get("workwear",0.0),0,1)

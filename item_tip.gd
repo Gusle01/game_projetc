@@ -127,6 +127,7 @@ func item_at(point):
 	if menu.shop in [-1,0]:
 		for row in menu.inventory:
 			if not row.visible or row.kind<0: continue
+			if row.star.get_global_rect().has_point(point): return -1
 			if row.get_global_rect().has_point(point) and point.y<row.hold.global_position.y: return row.kind
 	else:
 		for i in menu.rows.size():

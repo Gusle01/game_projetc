@@ -50,6 +50,7 @@ var quality = preload("res://ore_quality.gd").new()
 var assay = preload("res://assay.gd").new()
 var refinery = preload("res://refinery.gd").new()
 var held = {}
+var favorites = {}
 var orders = preload("res://orders.gd").new()
 var office = preload("res://mine_office.gd").new()
 var cash = 0:

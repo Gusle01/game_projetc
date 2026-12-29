@@ -219,7 +219,7 @@ func send(preview=false):
 	var counts = {}
 	var shipment = []
 	for kind in game.bag:
-		var protected_item = kind==game.Catalog.SEALED or kind in game.Catalog.CHESTS or game.Catalog.TIERS[kind]==3
+		var protected_item = protected(kind)
 		if protected_item or cargo.size()+shipment.size()>=CAPACITY[freight] or counts.get(kind,0)<game.reserve_limit(kind):
 			kept.append(kind)
 			counts[kind] = counts.get(kind,0)+1
@@ -236,14 +236,42 @@ func send(preview=false):
 		finish(Loc.t("지상으로 %d개 발송   ·   창고 %d / %d") % [sent,cargo.size(),CAPACITY[freight]])
 	return sent
 
+# Surface transfers use the same reserve and protection rules as freight.
+func transferable(kind,to_bag):
+	if not surface() or freight==0: return 0
+	if to_bag: return maxi(0,mini(cargo.count(kind),game.capacity-game.bag.size()))
+	if protected(kind): return 0
+	return maxi(0,mini(game.bag.count(kind)-game.reserved(kind),CAPACITY[freight]-cargo.size()))
+
+func protected(kind):
+	return kind==game.Catalog.SEALED or kind in game.Catalog.CHESTS or game.Catalog.TIERS[kind]==3
+
+func transfer(kind,to_bag,all_available):
+	var count = transferable(kind,to_bag)
+	if not all_available: count = mini(count,1)
+	if count<=0: return 0
+	if to_bag:
+		for i in count:
+			game.bag.append(game.quality.receive(cargo,cargo.find(kind)))
+	else:
+		while game.quality.cargo.size()<cargo.size(): game.quality.cargo.append(0)
+		for i in count:
+			game.quality.cargo.append(game.quality.take(game.bag,kind,true))
+			cargo.append(kind)
+	finish((Loc.t("가방으로 %d개 옮겼어요") if to_bag else Loc.t("창고로 %d개 옮겼어요")) % count)
+	return count
+
 func quote():
-	return game.social.sale(game.quality.cargo_value(cargo))
+	return game.social.sale(game.quality.cargo_value(cargo,-1,game.held))
 
 func sell():
 	if game.nearby()!=0 or cargo.is_empty(): return
 	var amount = quote()
-	cargo.clear()
-	game.quality.cargo.clear()
+	if amount<=0: return
+	for i in range(cargo.size()-1,-1,-1):
+		if game.held.has(cargo[i]): continue
+		cargo.remove_at(i)
+		if i<game.quality.cargo.size(): game.quality.cargo.remove_at(i)
 	game.cash += amount
 	game.guide.sold = true
 	finish(Loc.t("창고 판매 완료   +%d원") % amount)

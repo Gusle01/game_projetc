@@ -235,6 +235,8 @@ func _ready():
 	layout.add_child(journey)
 	journey.setup(self)
 	journey.hide()
+	layout.add_child(workbench.transfer)
+	workbench.transfer.hide()
 	layout.add_child(plan)
 	plan.setup(self)
 	plan.hide()
@@ -516,7 +518,7 @@ func clear_sample():
 		field_sample = null
 
 func examine(kind):
-	if shop!=-1 or not game.bag.has(kind) or not preload("res://assay.gd").FEED.has(kind): return
+	if shop!=-1 or not game.bag.has(kind): return
 	tip.clear()
 	clear_sample()
 	plan.hide()
@@ -551,6 +553,7 @@ func refresh_content():
 			select_tab(sort_button,sort_mode==i)
 	list_space.hide()
 	filter_bar.visible = shop==-2
+	workbench.transfer.visible = shop==WORKSHOP and workbench.tab==2 and game.workshop.surface() and game.workshop.freight>0
 	workbench.overview.visible = shop==WORKSHOP and workbench.tab==0
 	card.custom_minimum_size.x = 728 if shop==-1 else (640 if shop>=0 else 570)
 	if shop in [-2,-7,-5,ORDERS]: card.custom_minimum_size.x = 690
@@ -842,7 +845,10 @@ func refresh_content():
 	if shop==0 and not game.workshop.cargo.is_empty() and not game.bag.has(game.Catalog.SEALED):
 		info.text = Loc.t("가방과 창고는 따로 판매해요.")
 	if shop==-1:
-		choice(Loc.t("탐험 준비"),game.travel.open.bind(0,true))
+		var links = HBoxContainer.new()
+		options.add_child(links)
+		choice(Loc.t("탐험 준비"),game.travel.open.bind(0,true),links).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		choice(Loc.t("창고 관리"),workbench.open.bind(self,2),links).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		info.text = Loc.t("체력 %d / %d     ·     빵 %d개     ·     판매 예정  %s") % [game.stamina,game.maximum,game.bread,game.hud.money(gross)]
 	if shop in [-1,0] and game.social.premium()>0 and gross>0:
 		info.text += Loc.t("   ·   매입 보너스 %d%% 포함") % game.social.premium()
@@ -1122,7 +1128,10 @@ func list_items(journal):
 	if sale_only and ids.is_empty() and not journal and not game.bag.is_empty():
 		rows[0].show()
 		rows[0].text = Loc.t("판매 가능한 품목이 없어요. 전체 보기에서 보관 상태를 확인하세요.")
-	if not journal and sort_mode: order_stacks(ids)
+	if not journal:
+		if sort_mode: order_stacks(ids)
+		elif not game.favorites.is_empty():
+			ids = ids.filter(func(k): return game.favorites.has(k))+ids.filter(func(k): return not game.favorites.has(k))
 	if journal and ids.is_empty():
 		rows[0].show()
 		rows[0].custom_minimum_size.y = 48

@@ -2,7 +2,7 @@ extends Control
 
 const Loc = preload("res://locales.gd")
 const Palette = preload("res://ui_skin.gd")
-const Assay = preload("res://assay.gd")
+var star: Button
 
 var menu
 var kind = -1
@@ -70,6 +70,11 @@ func setup(owner,header=false):
 		sale_caption.add_theme_color_override("font_color",Color(Palette.MUTED))
 		label(selling,15)
 		label(price,16,true)
+		star = menu.choice("",toggle_favorite,self)
+		star.flat = true
+		star.add_theme_font_size_override("font_size",21)
+		for state in ["normal","hover","pressed"]:
+			star.add_theme_stylebox_override(state,StyleBoxEmpty.new())
 		hold = menu.choice("",toggle_hold,self)
 		drop = menu.choice("",drop_one,self)
 		for b in [hold,drop]:
@@ -104,8 +109,9 @@ func arrange():
 	var height = maxf(33,maxf(hold.get_combined_minimum_size().y,drop.get_combined_minimum_size().y))
 	custom_minimum_size.y = button_y+height+8
 	place(slot,-9,(rule-59)*0.5,78,42)
-	place(item,70,6,size.x-81,top)
-	place(grade,70,6+top,size.x-134,meta)
+	place(item,66,6,size.x-101,top)
+	place(star,size.x-34,4,30,30)
+	place(grade,66,6+top,size.x-121,meta)
 	place(count,size.x-64,6+top,52,meta)
 	place(sale_caption,12,rule+2,36,line)
 	place(selling,51,rule+2,60,line)
@@ -148,15 +154,26 @@ func display(id):
 	stripe.border_color = tint
 	stripe.bg_color = Color("142f3c").lerp(tint,0.065)
 	icon.set_kind(kind)
-	var inspectable = menu.shop==-1 and Assay.FEED.has(kind)
+	var inspectable = menu.shop==-1
+	star.text = "★" if g.favorites.has(kind) else "☆"
+	star.add_theme_color_override("font_color",Color(Palette.GOLD if g.favorites.has(kind) else "91afba"))
+	star.tooltip_text = Loc.t("즐겨찾기 해제") if g.favorites.has(kind) else Loc.t("즐겨찾기 · 기본 순서에서 먼저 표시")
 	item.text = g.LOOT[kind]+("  ⤢" if inspectable else "")
 	var px = 18
-	while px>11 and item.get_theme_font("font").get_string_size(item.text,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x>150: px -= 1
+	while px>11 and item.get_theme_font("font").get_string_size(item.text,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x>131: px -= 1
 	item.add_theme_font_size_override("font_size",px)
 	item.mouse_default_cursor_shape = CURSOR_POINTING_HAND if inspectable else CURSOR_ARROW
 	mouse_default_cursor_shape = item.mouse_default_cursor_shape
 	count.text = "× %d"%n
-	grade.text = g.Catalog.LABELS[tier]+("  ✦" if g.quality.bag.has(kind) else "")
+	grade.text = g.Catalog.LABELS[tier]
+	if g.quality.bag.has(kind):
+		var q = g.quality.bag[kind].back()
+		grade.text += "  ✦ "+g.quality.label(q)
+		tint = Color(g.quality.COLORS[q])
+		stripe.bg_color = Color("142f3c").lerp(tint,0.13)
+	var grade_px = 14
+	while grade_px>10 and grade.get_theme_font("font").get_string_size(grade.text,HORIZONTAL_ALIGNMENT_LEFT,-1,grade_px).x>111: grade_px -= 1
+	grade.add_theme_font_size_override("font_size",grade_px)
 	grade.add_theme_color_override("font_color",tint)
 	sale_caption.text = Loc.t("판매")
 	selling.text = Loc.t("%d개") % (n-kept)
@@ -180,6 +197,14 @@ func inspect_item(event):
 	if kind<0 or not event is InputEventMouseButton or not event.pressed: return
 	if event.button_index==MOUSE_BUTTON_LEFT: menu.examine(kind)
 	elif event.button_index==MOUSE_BUTTON_RIGHT and not hold.disabled: toggle_hold()
+
+func toggle_favorite():
+	if kind<0: return
+	var g = menu.game
+	if g.favorites.has(kind): g.favorites.erase(kind)
+	else: g.favorites[kind] = true
+	g.SaveData.write(g)
+	menu.refresh()
 
 func toggle_hold():
 	if kind<0: return
