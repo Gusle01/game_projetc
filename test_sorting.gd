@@ -91,6 +91,18 @@ func run():
 	root.add_child(saved)
 	assert(saved.assay.last==final and saved.assay.count_sold==1)
 	assert(saved.bag==[0,0] and saved.cash==funds+final.cash)
+	var manual = saved.assay
+	assert(manual.hand_sales==1 and manual.skill()==0)
+	var novice = manual.bench_quote(saved,0,1)
+	manual.hand_sales = 15
+	var expert = manual.bench_quote(saved,0,1)
+	assert(manual.skill()==5 and expert.reclaimed>0)
+	assert(expert.recovered==novice.recovered+expert.reclaimed)
+	assert(expert.output==novice.output+expert.reclaimed)
+	assert(expert.recovered<=expert.valuable and not manual.sell_sample(saved,novice))
+	assert(manual.bench_quote(saved,0,15).reclaimed==0)
+	manual.restore({"count_sold":12})
+	assert(manual.skill()==0 and manual.hand_sales==0)
 	saved.free()
 	DirAccess.remove_absolute(path)
 	print("SORTING PASS")

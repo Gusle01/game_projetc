@@ -39,6 +39,7 @@ func setup(m,id):
 	left.add_child(view)
 	view.prepare(game,kind,lot)
 	view.piece_chosen.connect(toggle_piece)
+	view.placed.connect(on_placed)
 	view.set_finish(float(lot.raw.y)/lot.raw.x,0)
 	lens = m.choice(Loc.t("확대경")+"   ×2.4",toggle_lens,left)
 	lens.toggle_mode = true
@@ -68,6 +69,10 @@ func setup(m,id):
 		b.add_theme_font_size_override("font_size",17)
 		b.hide()
 		rows.append(b)
+	update_scale()
+
+func on_placed():
+	game.sound.play("thud")
 	update_scale()
 
 func toggle_lens():
@@ -106,6 +111,7 @@ func advance():
 	action.disabled = true
 	view.begin_motion()
 	if stage==0:
+		if not view.seated: view.place()
 		if view.quiet:
 			wash_finish()
 			finish_action()
@@ -174,10 +180,12 @@ func update_scale():
 	guide.visible = stage<3
 	if stage<3:
 		guide.text = Loc.t("원석 판매가 %s   ·   선별비 무료") % game.hud.money(game.social.sale(game.quality.market(kind,game.quality.value(kind,lot.grade))))
-		guide.text += "\n"+Loc.t("무게와 순도가 가격에 반영됩니다.")
-		action.text = [Loc.t("물로 씻기"),Loc.t("망치로 치기")+"   1 / 2",Loc.t("망치로 치기")+"   2 / 2"][stage]
+		guide.text += "\n"+Loc.t("정밀 선별 Lv.%d  ·  손실분 %d%% 회수") % [game.assay.skill(),3*game.assay.skill()]
+		if game.assay.skill()<5: guide.text += "\n"+Loc.t("다음 단계까지 %d개 판매") % (3-game.assay.hand_sales%3)
+		action.text = [Loc.t("물과 솔로 씻기"),Loc.t("정 내리치기")+"   1 / 2",Loc.t("정 내리치기")+"   2 / 2"][stage]
 		summary.text = Loc.t("유효 성분 %d g   ·   불순물 %d g") % [metal,grams-metal]
 		hint.text = Loc.t("드래그 회전 · 휠 확대") if stage==0 else Loc.t("흙 %d g 제거   ·   눌렀다 놓으면 타격") % lot.mud
+		if not view.seated: hint.text = Loc.t("원석을 가운데로 끌어 놓기")
 	else:
 		if lot!=game.assay.split(game,kind):
 			offer = {}
@@ -203,6 +211,8 @@ func update_scale():
 			summary.text = Loc.t("조각을 한 개 이상 선택하세요.")
 			menu.action.text = summary.text
 		else:
+			if offer.reclaimed>0:
+				scale_label.text = Loc.t("숙련 회수 +%d g 포함") % offer.reclaimed
 			var diff = offer.net-offer.unworked
 			summary.text = Loc.t("원석 대비 손익 %s") % (("+" if diff>=0 else "−")+game.hud.money(absi(diff)))+"   ·   "+Loc.t("회수율 %.1f%%") % (100*offer.recovery)
 			menu.action.text = Loc.t("선별 후 판매")+"   ·   "+Loc.t("실수령 %s") % game.hud.money(offer.cash)

@@ -6,13 +6,18 @@ const FEED = {0:0.19,2:0.53,4:0.38,5:0.44,8:0.61,9:0.32,10:0.08,11:0.27,13:0.24,
 const STEPS = 4
 var last = {}
 var count_sold = 0
+var hand_sales = 0
+
+func skill():
+	return mini(5,int(hand_sales/3))
 
 func state():
-	return {"last":last,"count_sold":count_sold}
+	return {"last":last,"count_sold":count_sold,"hand_sales":hand_sales}
 
 func restore(data):
 	last = data.get("last",{})
 	count_sold = data.get("count_sold",0)
+	hand_sales = maxi(0,data.get("hand_sales",0))
 
 func available(g):
 	var kinds = []
@@ -68,6 +73,7 @@ func complete_sale(g,offer):
 	g.guide.sold = true
 	last = offer.duplicate()
 	count_sold += offer.count
+	if offer.has("mask"): hand_sales += 1
 	g.sound.play("sale")
 	g.SaveData.write(g)
 	return true
@@ -108,6 +114,10 @@ func bench_quote(g,kind,mask):
 	var kept = Vector2i.ZERO
 	for i in 4:
 		if mask & (1<<i): kept += lot.parts[i]
+	# Skilled trimming recovers mineral from the rejected matrix. It
+	# cannot increase the starting mineral mass or create a fifth piece.
+	var reclaimed = floori((lot.raw.y-kept.y)*skill()*0.03)
+	kept += Vector2i(reclaimed,reclaimed)
 	var purity = float(kept.y)/kept.x
 	var recovery = float(kept.y)/lot.raw.y
 	var raw = float(lot.raw.y)/lot.raw.x
@@ -120,7 +130,7 @@ func bench_quote(g,kind,mask):
 	return {"kind":kind,"count":1,"grade":lot.grade,"mask":mask,"mass":lot.raw.x,
 		"valuable":lot.raw.y,"recovered":kept.y,"output":kept.x,"purity":purity,"raw":raw,
 		"recovery":recovery,"fee":0,"gross":gross,"net":gross,"debt":debt,"cash":gross-debt,
-		"serial":count_sold,"unworked":g.social.sale(base)}
+		"serial":count_sold,"unworked":g.social.sale(base),"reclaimed":reclaimed,"skill":skill()}
 
 func sell_sample(g,offer):
 	if offer.is_empty() or bench_quote(g,offer.kind,offer.mask)!=offer: return false

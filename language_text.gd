@@ -2,6 +2,12 @@ extends RefCounted
 
 # Korean source text → English, Japanese
 const TEXT = {
+	"정밀 선별 Lv.%d  ·  손실분 %d%% 회수": ["Sorting Lv.%d  ·  Recover %d%% of losses","選別 Lv.%d  ·  損失分の%d%%を回収"],
+	"다음 단계까지 %d개 판매": ["Sales to next level  %d","次のレベルまであと%d個販売"],
+	"물과 솔로 씻기": ["Wash and brush","水とブラシで洗う"],
+	"정 내리치기": ["Strike chisel","たがねを打つ"],
+	"원석을 가운데로 끌어 놓기": ["Drag the stone onto the center pad","原石を中央にドラッグ"],
+	"숙련 회수 +%d g 포함": ["Includes +%d g from skill","熟練回収 +%d g 込み"],
 	"흙 털기  ·  %d%%": ["Brush off soil  ·  %d%%","土を払う  ·  %d%%"],
 	"누르고 쓸기": ["Hold and sweep","押しながらなでる"],
 	"표면 확인 완료": ["Surface exposed","表面の確認完了"],

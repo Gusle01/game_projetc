@@ -108,7 +108,8 @@ func hold(hand,p,basis):
 	palm.transform = Transform3D(basis*(Basis.FLIP_X if side<0 else Basis.IDENTITY),p)
 	palm.scale *= 0.72
 	var wrist = palm.transform*tool.WRIST
-	var elbow = wrist+(Vector3(side*0.405,0.12,0.72)-wrist).normalized()*0.47
+	# Carry the forearm past the lower edge even on a cross-body reach.
+	var elbow = Vector3(lerpf(wrist.x,side*0.42,0.60),0.06,0.81)
 	tool.bind_elbow(palm.transform,hand[1],hand[2],hand[3],elbow)
 	var cloth = hand[3].get_child(0).material_override
 	for mat in [hand[2],cloth]:
@@ -147,7 +148,43 @@ func wash(t,pivot):
 		grip.x += side*0.047*(smoothstep(0.65,0.70,t)-smoothstep(0.75,0.80,t))
 		hold(hand,Vector3(side*0.235,-0.025,0.31).lerp(grip,contact),Basis.from_euler(Vector3(0.42,side*0.64,side*0.36*contact)))
 
+	brush.visible = rub>0.05
+	if brush.visible:
+		brush.position = pos+Vector3(0.045*sin(t*TAU*16),depth-0.008,0.024)
+		brush.rotation = Vector3(0.07,0.24*sin(t*TAU*12),-0.14)
+		var palm = hands[1][0]
+		var target = brush.position+Vector3(0.04,0.067,0.015)
+		hold(hands[1],palm.position.lerp(target,rub),Basis.from_euler(Vector3(0.55,0.78,-0.91*rub)))
+
 func hammer_hand(hammer):
 	var pose = hammer.transform
 	hold(hands[1],pose*Vector3(0.271,0.072,0),pose.basis*Basis(Vector3.BACK,-PI/2))
-	hold(hands[0],Vector3(-0.232,-0.02,0.237),Basis.from_euler(Vector3(0.42,-0.54,0.2)))
+	var target = chisel.transform*Vector3.UP*0.098
+	hold(hands[0],target,chisel.basis*Basis.from_euler(Vector3(0,-0.98,0)))
+
+var chisel = Node3D.new()
+var brush = Node3D.new()
+
+func make_tools():
+	add_child(chisel)
+	add_child(brush)
+	chisel.hide()
+	brush.hide()
+	# Origin at the cutting edge. Align the hammer with the steel cap.
+	tool.tube(chisel,Vector3.UP*0.04,0.08,0.014,0.003,"bed0d8")
+	tool.tube(chisel,Vector3.UP*0.116,0.095,0.021,0.021,"282b29")
+	tool.tube(chisel,Vector3.UP*0.174,0.028,0.019,0.015,"57718b")
+	tool.tube(chisel,Vector3.UP*0.192,0.012,0.024,0.023,"bed0d8")
+	tool.tube(chisel,Vector3.UP*0.149,0.014,0.046,0.049,"b78d49")
+	for j in 4: tool.tube(chisel,Vector3.UP*(0.076+j*0.018),0.004,0.023,0.023,"493630")
+	block(brush,Vector3(0,0.043,0),Vector3(0.142,0.025,0.064),"9d6038",0.0)
+	for i in 12:
+		block(brush,Vector3((i-5.5)*0.011,0.016,0),Vector3(0.010,0.033,0.06),"cc9955" if i%3 else "865534",0.0)
+
+func set_chisel(t,active):
+	chisel.visible = active
+	var press = smoothstep(0.53,0.61,t)*(1.0-smoothstep(0.61,0.75,t))
+	chisel.position = Vector3(0,2*depth-0.10-0.014*press,0)
+	chisel.position += Vector3(-0.19,-0.06,0.22)*(1.0-smoothstep(0.0,0.19,t)+smoothstep(0.76,1.0,t))
+	chisel.rotation.z = 0.36
+	return chisel.transform*Vector3.UP*0.198

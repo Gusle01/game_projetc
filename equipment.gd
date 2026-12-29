@@ -181,24 +181,31 @@ static func canvas_shape():
 	var st = SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var previous = []
-	for row in 41:
-		var u = row/40.0
+	for row in 49:
+		var u = row/48.0
 		var ring = []
-		for j in 20:
-			var a = j*TAU/20.0
+		for j in 32:
+			var a = j*TAU/32.0
 			var tuck = 0.5+0.5*cos(2.0*a+u*4.0)
 			var crease = cos(u*46+sin(a*2+u*8)*1.85+2.6*cos(a))
 			var radius = 0.074+0.029*u+0.012*sin(u*PI)
 			radius += smoothstep(0,0.12,u)*(0.008*crease*(0.35+tuck)+0.003*sin(5*a+8*u))
 			radius -= 0.008*exp(-pow((u-0.09)/0.034,2))
+			radius += 0.0035*exp(-pow((u-0.14)/0.03,2))
+			radius += 0.002*cos(7.0*a+u*3.0)*smoothstep(0.0,0.15,u)
 			ring.append(Vector3(sin(a)*radius,0.5-u,cos(a)*radius*0.96))
 		if row>0:
-			for j in 20:
-				var k = (j+1)%20
-				for point in [previous[j],previous[k],ring[k],previous[j],ring[k],ring[j]]:
-					st.add_vertex(point)
+			for j in 32:
+				# Duplicate only the seam. Each fold carries the weave around
+				# the forearm rather than projecting through both sides.
+				for corner in [0,1,3,0,3,2]:
+					var col = j+(corner&1)
+					var source = previous if corner<2 else ring
+					st.set_uv(Vector2(col/32.0,(row-int(corner<2))/48.0))
+					st.add_vertex(source[col%32])
 		previous = ring
 	st.generate_normals()
+	st.generate_tangents()
 	st.index()
 	canvas_mesh = st.commit()
 	return canvas_mesh
@@ -219,13 +226,22 @@ func workwear(is_glove):
 	var mat = ShaderMaterial.new()
 	mat.shader = preload("res://workwear.gdshader")
 	mat.set_shader_parameter("grain_map",preload("res://geology.res"))
-	mat.set_shader_parameter("hide",LEATHER.albedo_texture)
+	if is_glove:
+		mat.set_shader_parameter("hide",LEATHER.albedo_texture)
+		mat.set_shader_parameter("leather_normal",LEATHER.normal_texture)
+		mat.set_shader_parameter("leather_rough",LEATHER.roughness_texture)
+	else:
+		mat.set_shader_parameter("denim",DENIM.albedo_texture)
+		mat.set_shader_parameter("denim_normal",DENIM.normal_texture)
+		mat.set_shader_parameter("denim_arm",DENIM.orm_texture)
+	mat.set_shader_parameter("smear",glove_mud)
 	mat.set_shader_parameter("glove",is_glove)
 	mat.set_shader_parameter("abrasion",abrasion)
 	mat.set_shader_parameter("residue",cloth_tint)
 	mat.set_shader_parameter("buildup",cloth_dust)
 	return mat
 
+const DENIM = preload("res://workshop/denim.res")
 const LEATHER = preload("res://workshop/brown_leather.res")
 const PAINT = preload("res://workshop/rusty_painted_metal.res")
 const SPADE = preload("res://workshop/spade.res")
@@ -352,7 +368,13 @@ func make_hand(parent,material):
 	for y in [-0.017,0.066]:
 		var radius = 0.069 if y<0 else 0.079
 		tube(strap,Vector3.UP*y,0.005,radius,radius,"c19759")
-	tube(strap,Vector3.UP*0.03,0.038,0.079,0.078,"302925")
+	var band = tube(strap,Vector3.UP*0.03,0.038,0.079,0.078,"302925")
+	band.material_override = LEATHER.duplicate()
+	band.material_override.albedo_color = Color("755f52")
+	band.material_override.uv1_scale = Vector3(1.65,0.16,1.0)
+	for side in [-1,1]:
+		var stud = tube(strap,Vector3(0.0,0.03,side*0.079),0.006,0.009,0.010,"b78d49")
+		stud.rotation.x = PI*0.5
 	block(strap,Vector3(-0.071,0.031,0),Vector3(0.018,0.047,0.064),"86745b")
 	block(strap,Vector3(-0.081,0.031,0),Vector3(0.004,0.026,0.044),"392c23")
 

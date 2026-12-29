@@ -1,6 +1,25 @@
 extends "res://specimen.gd"
 
 signal piece_chosen(index)
+signal placed
+var seated = false
+var placing = false
+
+func place():
+	placing = false
+	seated = true
+	pivot.position = Vector3.UP*(station.depth-0.097)
+	station.rest()
+	refresh()
+	placed.emit()
+
+func carry(pos):
+	pivot.position = pos
+	for hand in station.hands:
+		var side = hand[4]
+		station.hold(hand,pos+Vector3(side*0.102,-0.013,0.025),Basis.from_euler(Vector3(0.48,side*0.66,side*0.25)))
+	refresh()
+
 var press_point = Vector2.INF
 var markers = []
 var lens = ShaderMaterial.new()
@@ -26,11 +45,14 @@ func prepare(g,kind,lot):
 	station = preload("res://bench_station.gd").new()
 	vp.add_child(station)
 	station.build(g,lot.raw)
+	station.make_tools()
 	station.grams -= lot.mud
 	var scale_factor = 0.206/rock.mesh.get_aabb().get_longest_axis_size()
 	pivot.scale = Vector3.ONE*scale_factor
 	station.depth = clampf(rock.mesh.get_aabb().size.y*scale_factor*0.5,0.085,0.115)
-	pivot.position.y = station.depth-0.097
+	seated = quiet
+	if seated: pivot.position.y = station.depth-0.097
+	else: carry(Vector3(0.145,0.082,0.20))
 	for light in vp.get_children():
 		if light is DirectionalLight3D and light.light_energy>1.0:
 			light.shadow_enabled = not quiet and g.graphics.quality>0
@@ -56,19 +78,22 @@ func prepare(g,kind,lot):
 	vp.add_child(hammer)
 	hammer.hide()
 	# Local origin is the bottom face of the striking head.
-	for spec in [[Vector3(0,0.071,0),Vector3(0.094,0.126,0.10),"495359"],
-			[Vector3(0,0.012,0),Vector3(0.108,0.024,0.113),"bac8c9"],
-			[Vector3(0,0.136,0),Vector3(0.086,0.019,0.092),"a4a6a3"],
-			[Vector3(0.21,0.072,0),Vector3(0.345,0.039,0.043),"995832"],
-			[Vector3(0.067,0.072,0),Vector3(0.043,0.052,0.055),"c09058"]]:
-		var obj = MeshInstance3D.new()
-		obj.mesh = BoxMesh.new()
-		obj.mesh.size = spec[1]
-		obj.position = spec[0]
-		hammer.add_child(obj)
-		obj.material_override = StandardMaterial3D.new()
-		obj.material_override.albedo_color = Color(spec[2])
-		g.refinery.art.finish(obj,0.08 if spec[2]=="995832" else 0.8,spec[1]*0.5)
+	for spec in [[0.073,0.11,0.052,0.054,"495359"],
+			[0.012,0.024,0.054,0.046,"bac8c9"],
+			[0.134,0.018,0.044,0.052,"a4a6a3"]]:
+		var head = g.tool.tube(hammer,Vector3.UP*spec[0],spec[1],spec[2],spec[3],spec[4])
+		head.mesh.radial_segments = 8
+		g.refinery.art.finish(head,0.84,Vector3(0.053,spec[1]*0.5,0.053))
+	var shaft = g.tool.tube(hammer,Vector3(0.205,0.072,0),0.368,0.020,0.024,"995832")
+	shaft.rotation.z = -PI/2
+	var oak = preload("res://nature/weathered_brown_planks.res").duplicate()
+	oak.uv1_triplanar = false
+	oak.uv1_scale = Vector3(0.22,0.56,1)
+	oak.albedo_color = Color("cd975e")
+	shaft.material_override = oak
+	for end in [0.066,0.355,0.376]:
+		var band = g.tool.tube(hammer,Vector3(end,0.072,0),0.014,0.025,0.025,"86745b")
+		band.rotation.z = -PI/2
 	refresh()
 
 func piece_at(point):
@@ -104,6 +129,25 @@ func refresh():
 
 func _gui_input(event):
 	if moving: return
+	if not seated and event is InputEventMouseButton and event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]: return
+	if not seated and not lens.get_shader_parameter("active"):
+		if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
+			var center = camera.unproject_position(pivot.position)/Vector2(vp.size)*size
+			if event.pressed and center.distance_to(event.position)<65:
+				placing = true
+			elif not event.pressed and placing:
+				placing = false
+				var pad = camera.unproject_position(Vector3.UP*(station.depth-0.097))/Vector2(vp.size)*size
+				if pad.distance_to(event.position)<80: place()
+				else: carry(Vector3(0.145,0.082,0.20))
+			accept_event()
+			return
+		elif placing and event is InputEventMouseMotion:
+			var pt = event.position/size*Vector2(vp.size)
+			var hit = Plane(Vector3.UP,0.063).intersects_ray(camera.project_ray_origin(pt),camera.project_ray_normal(pt))
+			if hit!=null: carry(Vector3(clampf(hit.x,-0.22,0.22),0.063,clampf(hit.z,-0.12,0.25)))
+			accept_event()
+			return
 	if not fragments.is_empty() and event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
 		if event.pressed: press_point = Vector2.INF if event.double_click else event.position
 		elif press_point.distance_to(event.position)<4:
@@ -147,7 +191,8 @@ func strike_pose(t):
 	var up = lift-drive
 	hammer.visible = t>0.0 and t<1.0
 	hammer.rotation = Vector3(-0.12,-0.72,-0.15-0.71*up-0.29*recoil)
-	hammer.position = Vector3(0.026+0.12*up,station.depth*2-0.097+0.232*up+0.075*recoil,0.018+0.11*up)
+	var contact = station.set_chisel(t,hammer.visible)
+	hammer.position = contact+Vector3(0.12*up,0.19*up+0.075*recoil,0.11*up)
 	hammer.position += Vector3(0.07,-0.09,0.28)*(1.0-lift+lower)
 	station.hammer_hand(hammer)
 	if t>=1.0: station.rest()

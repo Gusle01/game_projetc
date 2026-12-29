@@ -32,9 +32,20 @@ func run():
 	var view = b.view
 	var desk = view.station
 	assert(desk.hands.size()==2 and view.camera.projection==Camera3D.PROJECTION_PERSPECTIVE)
+	assert(not view.seated and tool.DENIM.normal_texture.get_width()==1024)
+	var click = InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.position = view.camera.unproject_position(view.pivot.position)/Vector2(view.vp.size)*view.size
+	click.pressed = true
+	view._gui_input(click)
+	assert(view.placing)
+	click.position = view.size*0.5
+	click.pressed = false
+	view._gui_input(click)
+	assert(view.seated and not view.placing and view.pivot.position.x==0)
 	b.advance()
 	for i in 57: await process_frame
-	assert(view.stream.visible and view.pivot.position.x< -0.32)
+	assert(desk.brush.visible and view.stream.visible and view.pivot.position.x< -0.32)
 	for i in 68: await process_frame
 	assert(b.readout.text.begins_with(desk.display.text))
 	assert(desk.display.text=="%d g"%(b.lot.raw.x-b.lot.mud))
@@ -42,7 +53,7 @@ func run():
 	assert(b.stage==1 and not b.busy and not view.stream.visible)
 	b.action.button_down.emit()
 	for i in 30: await process_frame
-	assert(view.hammer.visible and b.raised>0.30)
+	assert(desk.chisel.visible and view.hammer.visible and b.raised>0.30)
 	b.action.button_up.emit()
 	for i in 2: await process_frame
 	assert(not view.hammer.visible and b.stage==1)
