@@ -28,6 +28,8 @@ var bit: Node3D
 var fins: Node3D
 var drilling = false
 var pressure = 0.0
+var penetration = 0.0
+var surge = 0.0
 var percussion = 0.0
 const BIT_TIP = Vector3(0,0.18,-0.615)
 var feed = 0.0
@@ -909,7 +911,11 @@ func bore(dt,swing,hit,strength):
 		var ripple = sin(percussion)+0.28*sin(2.0*percussion)
 		grip.rotation.z += 0.021*hammer_load*ripple
 		grip.rotation.x += 0.009*hammer_load*cos(percussion)
-		var depth = -1.35-0.026*pressure+0.009*hammer_load*ripple
+		# Brace under load, then let the hands follow the bit through the rock.
+		var travel = 0.075*penetration+0.14*surge
+		grip.rotation.z += (-0.035 if solar else 0.062)*surge
+		grip.rotation.x -= 0.042*surge
+		var depth = -1.35-travel-0.026*pressure+0.009*hammer_load*ripple
 		grip.position = grip.position.lerp(Vector3(0,0,depth)-grip.basis*BIT_TIP,smoothstep(0.05,1.0,feed))
 		bit.rotate_y(dt*spin*sqrt(cycle_scale)*(53 if solar else 39)*(1.0-0.14*pressure))
 

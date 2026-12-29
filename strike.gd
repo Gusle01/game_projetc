@@ -98,6 +98,9 @@ var bore_cell = null
 var bore_start = Vector3.ZERO
 var rpm = 0.0
 var percussion = 0.0
+# One short free-running interval after the rock actually gives way.
+const RELEASE_TIME = 0.15
+var release_left = 0.0
 
 func stop_bore(g):
 	if g.tool.drilling or rpm>0:
@@ -108,6 +111,9 @@ func stop_bore(g):
 		g.camera.v_offset = 0.0
 	g.tool.drilling = false
 	g.tool.pressure = 0.0
+	g.tool.penetration = 0.0
+	g.tool.surge = 0.0
+	release_left = 0.0
 	bore_cell = null
 	rpm = 0.0
 	percussion = 0.0
@@ -150,17 +156,30 @@ func advance_bore(g,dt,pressed):
 	var solar = g.equipped==3
 	var layer = g.mining.material_layer(g.terrain.ores.get(cell,-1),g.mining.surface(point.y)) if required>0 else 0
 	var hardness = g.mining.hardness(layer,false)+0.12*maxi(0,required-1)
-	g.tool.pressure = load*hardness
-	percussion = fmod(percussion+dt*TAU*(13.0 if solar else 10.5)*rpm,TAU)
-	g.tool.percussion = percussion
-	g.sound.drive(rpm,g.tool.pressure,solar)
+	# Keep the cutting rate independent of the cosmetic load response.
 	elapsed += dt*load
 	var fraction = minf(1.0,elapsed/duration)
+	var bite = smoothstep(0.0,0.85,fraction)
+	release_left = maxf(0.0,release_left-dt)
+	var free_run = smoothstep(0.0,1.0,release_left/RELEASE_TIME)
+	# Keep pushing into a partially cut face between cycles.
+	var depth_target = load*lerpf(progress,1.0,bite)
+	g.tool.penetration = lerpf(g.tool.penetration,depth_target,1.0-exp(-dt*19.0))
+	g.tool.surge = sin(PI*release_left/RELEASE_TIME) if not g.tool.reduced else 0.0
+	g.tool.pressure = load*hardness*lerpf(0.72,1.16,bite)*(1.0-0.93*free_run)
+	percussion = fmod(percussion+dt*TAU*(13.0 if solar else 10.5)*rpm,TAU)
+	g.tool.percussion = percussion
+	g.sound.drive(rpm,g.tool.pressure,solar,free_run)
 	if not g.tool.reduced and load>0.0:
 		var buzz = 0.0015*g.tool.pressure*(0.53 if solar else 1.0)
 		g.camera.h_offset = buzz*cos(percussion)
 		g.camera.v_offset = buzz*sin(percussion)
 		g.terrain.mat.set_shader_parameter("bore",Vector4(point.x,point.y,point.z,0.02+fraction*0.12))
+		if required>g.Rules.SOFT and fraction>0.38:
+			# Preview stress on the surface only. Save damage at chip time.
+			var extent = lerpf(0.18,0.78+0.46*progress,smoothstep(0.38,1.0,fraction))
+			if progress>0: extent = maxf(extent,0.35+0.96*progress)
+			g.blasting.cracks(point,normal,extent)
 		g.mining.cutting(point,normal,layer,g.graphics.quality)
 	else:
 		g.mining.stop_cutting()
@@ -169,6 +188,9 @@ func advance_bore(g,dt,pressed):
 		g.terrain.mat.set_shader_parameter("bore",Vector4.ZERO)
 	if elapsed<duration: return
 	g.dig(point-normal*0.35,normal,false,true)
+	if required>g.Rules.SOFT and not g.terrain.solid(cell):
+		release_left = RELEASE_TIME
+		g.blasting.clear_cracks()
 	# Wait for collision geometry to refresh before acquiring the next face.
 	# Keep the motor and brace loaded across completed cuts.
 	duration = 0.0

@@ -46,10 +46,11 @@ func run():
 	tick(false)
 	assert(not g.tool.drilling and g.strike.duration==0 and g.stamina==initial)
 	assert(not t.fractures.has(cell) and g.camera.h_offset==0)
-	for i in 14: tick()
+	for i in 20: tick()
+	assert(g.blasting.cracking and not t.fractures.has(cell))
 	g.camera.look_at(Vector3(0.39,-16,0.5))
 	tick()
-	assert(g.strike.bore_cell==cell and g.strike.elapsed<=DT)
+	assert(g.strike.bore_cell==cell and g.strike.elapsed<=DT and not g.blasting.cracking)
 	g.camera.look_at(g.camera.global_position+Vector3(1,0,1))
 	tick()
 	assert(not g.tool.drilling and g.strike.duration==0 and g.stamina==initial)
@@ -72,9 +73,21 @@ func run():
 		assert(Vector2(tip.x,tip.y).length()<0.025)
 		chipped = chipped or t.fractures.has(cell)
 		if not t.solid(cell): break
+		assert(g.strike.release_left==0 and g.tool.surge==0)
+		if chipped: assert(g.tool.penetration>0.5)
 		await physics_frame
 	assert(chipped and not t.solid(cell) and g.stamina<initial)
+	assert(g.strike.release_left>0)
+	var pitch = g.sound.players.rotary.pitch_scale
+	var held_pressure = g.tool.pressure
+	await physics_frame
+	tick()
+	assert(g.tool.pressure<held_pressure*0.3 and g.sound.players.rotary.pitch_scale>pitch)
+	assert(g.tool.surge>0 and g.tool.drilling and g.swing==0)
+	for i in 10: tick()
+	assert(g.tool.surge==0 and g.tool.pressure>held_pressure*0.5)
 	tick(false)
+	assert(g.tool.penetration==0 and g.strike.release_left==0)
 	assert(g.camera.h_offset==0 and g.camera.v_offset==0 and not g.tool.drilling)
 	assert(not g.sound.players.rotary.playing and not g.sound.players.hammering.playing)
 	g.equip(3)

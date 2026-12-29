@@ -481,18 +481,18 @@ func rotary_motor(hammer=false):
 	sample.data = data
 	return sample
 
-func drive(speed,pressure,solar):
+func drive(speed,pressure,solar,free_run=0.0):
 	for key in ["rotary","hammering"]:
 		var player = players[key]
 		if muted or effects<=0:
 			if player.playing: player.stop()
 			continue
 		if key=="rotary":
-			player.pitch_scale = (1.27 if solar else 1.0)*(0.58+0.53*speed-0.11*pressure)
+			player.pitch_scale = (1.27 if solar else 1.0)*(0.58+0.53*speed-0.14*pressure+0.13*free_run)
 			base_db[key] = -24.0+speed*11
 		else:
 			player.pitch_scale = (1.32 if solar else 1.0)*(0.98+0.12*pressure)
-			base_db[key] = -46.0+minf(1.0,pressure*1.22)*(30 if solar else 37)
+			base_db[key] = -46.0+minf(1.0,pressure)*(30 if solar else 37)
 		update_level(key)
 		if not player.playing: play(key)
 
