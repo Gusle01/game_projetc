@@ -17,6 +17,7 @@ func apply(g):
 	g.village.surroundings.set_detail(quality)
 	g.village.update(g.day_time)
 	g.building.refresh_time = 0
+	g.mining.trim_rubble(g.mining.RUBBLE_LIMIT[quality])
 	g.atmosphere.last_quiet = null
 	g.atmosphere.update(0)
 	g.hud.queue_redraw()

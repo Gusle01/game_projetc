@@ -27,6 +27,7 @@ uniform float split_front = 2.0;
 uniform int scar_count = 0;
 uniform vec4 scars[3];
 uniform vec3 scar_normals[3];
+uniform vec3 bore_axis = vec3(0.0,1.0,0.0);
 uniform vec4 bore = vec4(0.0);
 uniform vec4 spade_cut = vec4(0.0);
 uniform vec3 spade_normal;
@@ -290,11 +291,28 @@ void fragment() {
 		base += vec3(0.19,0.15,0.104)*fresh*mask;
 	}
 	if (bore.w>0.0 && distance(world,bore.xyz)<0.23) {
-		float depth = length(world-bore.xyz);
-		float rim = 1.0-smoothstep(0.0,0.038,abs(depth-bore.w));
-		float groove = smoothstep(0.38,0.98,abs(sin(depth*195.0+grit*2.8)));
-		base *= 0.15+0.85*smoothstep(0.0,bore.w,depth);
-		base += rim*vec3(0.19,0.16,0.105)*(0.42+0.58*groove);
+		// Intersect the view ray with the bit's barrel and the advancing floor.
+		// The physics mesh takes over once the cut is committed.
+		vec3 delta = world-bore.xyz;
+		vec3 radial = delta-bore_axis*dot(delta,bore_axis);
+		float r = length(radial);
+		float feed = clamp((bore.w-0.02)/0.12,0.0,1.0);
+		float radius = mix(0.035,0.15,smoothstep(0.0,0.47,feed));
+		float rim = 1.0-smoothstep(0.0,0.029,abs(r-radius));
+		if (r<radius) {
+			vec3 ray = -(mat3(INV_VIEW_MATRIX)*VIEW);
+			float entry = max(0.08,-dot(ray,bore_axis));
+			vec3 drift = ray+bore_axis*entry;
+			float slope = max(dot(drift,drift),0.00001);
+			float along = dot(radial,drift);
+			float wall = (sqrt(max(0.0,along*along+slope*(radius*radius-r*r)))-along)/slope;
+			float depth = min(feed*0.19,wall*entry);
+			float ring = length(radial+drift*(depth/entry));
+			float flute = sin(235.0*depth+ring*160.0+grit*4.0);
+			base *= (0.95+0.18*flute)*exp(-10.0*depth);
+			rough = mix(rough,0.54,feed);
+		}
+		base += rim*vec3(0.19,0.16,0.105)*(0.66+grit);
 	}
 	// A focused reflector inside a wider pool of light. Use view angle so
 	// changing FOV or aspect ratio does not change the physical beam width.

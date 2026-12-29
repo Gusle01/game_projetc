@@ -315,6 +315,12 @@ func rebuild_section(index):
 			var id = quad[corner]
 			indices.append(id)
 			collision.append(vertices[id])
+	if not fractures.is_empty():
+		var detail = preload("res://cut_detail.gd").new()
+		indices = detail.refine(fractures,index,self,vertices,normals,colors,seams,indices)
+		if not detail.sites.is_empty():
+			collision.resize(indices.size())
+			for i in indices.size(): collision[i] = vertices[indices[i]]
 	var arrays = []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = vertices

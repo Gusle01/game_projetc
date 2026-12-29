@@ -49,6 +49,7 @@ var burden = 0.0
 var torso = 0.0
 var transfer = 0.0
 var cloth_dust = 0.0
+var glove_mud = 0.0
 var cloth_tint = Color.WHITE
 var abrasion = 0.0
 var momentum = Vector2.ZERO
@@ -74,6 +75,7 @@ var residue_by_tool = {}
 var release_phase = 0.71
 
 func clean():
+	glove_mud = 0.0
 	cloth_dust = 0.0
 	residue_by_tool.clear()
 	dirt = 0.0
@@ -234,6 +236,7 @@ func contact(color,water=0.0):
 	abrasion = minf(1.0,abrasion+0.0035+0.0015*resistance)
 	cloth_tint = color if cloth_dust==0 else cloth_tint.lerp(color,0.25)
 	cloth_dust = minf(1.0,cloth_dust+0.12+0.16*water)
+	glove_mud = maxf(water,glove_mud*0.85)
 	mud = maxf(water,mud*0.62)
 	release_phase = 0.71+water*0.075
 	dust_color = color if dirt==0.0 else dust_color.lerp(color,0.38)
@@ -260,6 +263,7 @@ func apply_dust():
 		mat.set_shader_parameter("abrasion",abrasion)
 		mat.set_shader_parameter("residue",cloth_tint)
 		mat.set_shader_parameter("buildup",cloth_dust)
+		mat.set_shader_parameter("smear",glove_mud)
 
 var cart_side = 0.0
 var last_buried = -1.0

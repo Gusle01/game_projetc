@@ -34,7 +34,9 @@ void fragment() {
 	METALLIC = mix(0.19,0.78,wear);
 	ROUGHNESS = clamp(packed_map.g*0.81+0.15,0.35,0.95);
 	float grit = buildup*smoothstep(0.33,0.76,packed_map.g+0.38*(1.0-packed_map.r))*0.71;
-	ALBEDO = mix(ALBEDO,residue*0.76,grit);
+	float trapped = clamp(joint+grip+0.32*(1.0-packed_map.r),0.0,1.0);
+	grit = max(grit,buildup*trapped*0.93);
+	ALBEDO = mix(ALBEDO,residue*(0.76+0.36*trapped),grit);
 	ROUGHNESS = mix(ROUGHNESS,0.96,grit);
 	METALLIC *= 1.0-grit;
 	NORMAL_MAP = texture(bump,uv).rgb;

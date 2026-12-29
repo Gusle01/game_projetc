@@ -46,12 +46,14 @@ static func ground_drag(g,cell):
 	var base = [1.0+0.18*smoothstep(1.0,4.0,-cell.y),0.79,1.12][t.bed(cell.y)]
 	return base*(1.0+0.26*moisture(g,cell))
 
-static func cut_frame(slot,normal,right):
+static func cut_frame(slot,normal,right,incoming=Vector3.ZERO):
 	# Transform offsets into blade width, travel and penetration coordinates.
 	var n = normal.normalized()
 	if n==Vector3.ZERO: n = Vector3.UP
 	var x = right.slide(n).normalized()
 	if x.length_squared()<0.5: x = n.cross(Vector3.UP if absf(n.y)<0.9 else Vector3.RIGHT).normalized()
+	if slot==1 and incoming.slide(n).length_squared()>0.01:
+		x = incoming.slide(n).normalized()
 	var scale = [Vector3(0.69,1.11,0.70),Vector3(0.97,0.82,0.89),
 		Vector3(0.72,0.72,1.18),Vector3(0.82,0.82,1.22)][slot]
 	return Basis(x*scale.x,n.cross(x)*scale.y,n*scale.z).inverse()

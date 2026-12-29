@@ -241,6 +241,7 @@ func _ready():
 	forge.game = self
 	forge.rng.randomize()
 	add_child(mining)
+	terrain.dug.connect(mining.check_floor)
 	tool.soil_sifted.connect(mining.sift)
 	add_child(blasting)
 	add_child(workshop)
@@ -852,7 +853,7 @@ func dig(hit,normal=Vector3.UP,blast=false,focused=false):
 	if burst: radius += 0.8
 	var fallen = []
 	var center = Vector3(cell) if focused and Vector3i(hit.round())!=cell else hit
-	var shape = Rules.cut_frame(equipped,normal,camera.global_basis.x) if focused and not blast else null
+	var shape = Rules.cut_frame(equipped,normal,camera.global_basis.x,-camera.global_basis.z) if focused and not blast else null
 	if shape!=null: center = Rules.cut_center(center,equipped,normal,-camera.global_basis.z)
 	# Count only faces already opened before this blow. A wide tool cannot
 	# earn a precision bonus by removing neighbouring rock in the same pass.

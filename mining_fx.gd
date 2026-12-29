@@ -158,6 +158,65 @@ func reflect_at(origin,tint):
 # during continuous drilling. These never participate in pickup queries.
 var chips = []
 var cursor = 0
+# Resting stones have no collision layer, pickup or inventory value.
+const RUBBLE_LIMIT = [0,18,36]
+var rubble = []
+var loose_floor = false
+
+func check_floor(_cells):
+	if rubble.is_empty(): return
+	loose_floor = true
+	set_physics_process(true)
+
+func trim_rubble(limit):
+	while rubble.size()>limit: rubble.pop_front().queue_free()
+
+func settle(chip):
+	var g = get_parent()
+	var limit = RUBBLE_LIMIT[g.graphics.quality]
+	if limit==0 or g.tool.reduced: return
+	trim_rubble(limit-1)
+	var stone = MeshInstance3D.new()
+	stone.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	stone.mesh = chip.node.mesh
+	stone.material_override = chip.node.material_override.duplicate()
+	add_child(stone)
+	stone.transform = chip.node.transform
+	stone.scale = Vector3.ONE*chip.size
+	rubble.append(stone)
+	chip.node.hide()
+	chip.life = 0.0
+
+func resettle(space):
+	loose_floor = false
+	ray.collision_mask = 1
+	for stone in rubble.duplicate():
+		ray.from = stone.global_position+Vector3.UP*0.08
+		ray.to = stone.global_position+Vector3.DOWN*0.18
+		var floor_hit = space.intersect_ray(ray)
+		if floor_hit and floor_hit.normal.y>0.65:
+			stone.global_position = floor_hit.position+floor_hit.normal*(0.038*stone.scale.x+0.001)
+			continue
+		# Reuse the bounded physical pool when a support is excavated.
+		for chip in chips:
+			if chip.life>0: continue
+			chip.node.mesh = stone.mesh
+			chip.node.material_override = stone.material_override
+			chip.node.transform = stone.transform
+			chip.node.show()
+			chip.size = stone.scale.x
+			chip.earth = false
+			chip.thrown = false
+			chip.velocity = Vector3.ZERO
+			chip.resting = false
+			chip.spin = 1.0
+			chip.life = 2.4
+			chip.fade = 0.38
+			set_process(true)
+			break
+		rubble.erase(stone)
+		stone.queue_free()
+
 var ray = PhysicsRayQueryParameters3D.new()
 var last_revision = -1
 
@@ -270,7 +329,7 @@ func _process(dt):
 		active = true
 		node.scale = Vector3.ONE*chip.size*smoothstep(0.0,chip.fade,chip.life)
 	set_process(active)
-	if not active: set_physics_process(false)
+	if not active and not loose_floor: set_physics_process(false)
 
 func _physics_process(dt):
 	skip_delay = maxf(0,skip_delay-dt)
@@ -278,6 +337,9 @@ func _physics_process(dt):
 	var moved = terrain.revision!=last_revision
 	last_revision = terrain.revision
 	var space = get_world_3d().direct_space_state
+	if loose_floor:
+		resettle(space)
+		if not is_processing(): set_physics_process(false)
 	for chip in chips:
 		if chip.life<=0 or (chip.resting and not moved): continue
 		chip.resting = false
@@ -314,6 +376,8 @@ func _physics_process(dt):
 			node.global_position += step
 		node.rotate(chip.axis,chip.spin*dt)
 	collide_stones()
+	for chip in chips:
+		if chip.life>0 and chip.resting and not chip.earth: settle(chip)
 
 # The pool holds at most 16 pieces. Skip soil, which follows the haulage
 # trajectory, and separating pairs (including newly emitted siblings).
@@ -373,15 +437,16 @@ func plume(origin,normal,tint,soft,partial=false,mud=0.0):
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	p.one_shot = true
 	p.amount = 3 if partial else (10 if soft else 6)
-	p.lifetime = 0.44 if partial else (1.18 if soft else 0.87)
+	var fine = not soft and not partial and get_parent().graphics.quality>0
+	p.lifetime = 1.72 if fine else (0.44 if partial else (1.18 if soft else 0.87))
 	p.explosiveness = 0.94
 	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
 	p.emission_sphere_radius = 0.1 if partial else 0.38
-	p.direction = normal
+	p.direction = (normal+Vector3.UP*0.45).normalized() if fine else normal
 	p.spread = 42 if partial else 64
-	p.gravity = Vector3.DOWN*0.49
-	p.damping_min = 1.2
-	p.damping_max = 2.3
+	p.gravity = Vector3.DOWN*(1.24 if fine else 0.49)
+	p.damping_min = 0.4 if fine else 1.2
+	p.damping_max = 0.85 if fine else 2.3
 	p.angle_max = 360
 	p.angular_velocity_min = -42
 	p.angular_velocity_max = 42
@@ -392,7 +457,10 @@ func plume(origin,normal,tint,soft,partial=false,mud=0.0):
 	p.color_ramp.colors = PackedColorArray([Color.WHITE,Color(1,1,1,0)])
 	p.scale_amount_curve = Curve.new()
 	p.scale_amount_curve.add_point(Vector2(0,0.4))
-	p.scale_amount_curve.add_point(Vector2(1,0.83 if partial else 1.86))
+	if fine:
+		p.color_ramp.add_point(0.34,Color(1,1,1,0.58))
+		p.scale_amount_curve.add_point(Vector2(0.42,1.35))
+	p.scale_amount_curve.add_point(Vector2(1,2.24 if fine else (0.83 if partial else 1.86)))
 	p.position = origin
 	p.finished.connect(p.queue_free)
 	add_child(p)

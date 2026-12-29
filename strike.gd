@@ -65,7 +65,9 @@ func chip(g,cell,level,hit,face):
 	if cuts.has(cell):
 		var prior = cuts[cell]
 		marks = prior.get("history",[]).duplicate()
-		marks.push_front({"point":prior.point,"normal":prior.normal,"fraction":prior.get("fraction",0.4)})
+		var last = prior.duplicate()
+		last.erase("history")
+		marks.push_front(last)
 	var previous = 0.0
 	for i in marks.size():
 		var mark = marks[i]
@@ -78,7 +80,11 @@ func chip(g,cell,level,hit,face):
 			marks.remove_at(i)
 			break
 	if marks.size()>2: marks.resize(2)
+	var travel = (-g.camera.global_basis.z).slide(face)
+	if travel.length_squared()<0.01:
+		travel = (-g.camera.global_basis.y).slide(face)
 	cuts[cell] = {"damage":damage,"point":site,"normal":face,
+		"drilled":g.equipped>=2,"travel":travel.normalized(),
 		"fraction":damage/float(1+level),"history":marks}
 	g.terrain.remember_cut(cell)
 	# Finish this physics tick before replacing the collider under the ray.
@@ -174,6 +180,7 @@ func advance_bore(g,dt,pressed):
 		var buzz = 0.0015*g.tool.pressure*(0.53 if solar else 1.0)
 		g.camera.h_offset = buzz*cos(percussion)
 		g.camera.v_offset = buzz*sin(percussion)
+		g.terrain.mat.set_shader_parameter("bore_axis",normal)
 		g.terrain.mat.set_shader_parameter("bore",Vector4(point.x,point.y,point.z,0.02+fraction*0.12))
 		if required>g.Rules.SOFT and fraction>0.38:
 			# Preview stress on the surface only. Save damage at chip time.

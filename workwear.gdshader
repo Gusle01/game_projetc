@@ -1,6 +1,7 @@
 shader_type spatial;
 uniform float abrasion = 0.0;
 uniform float damp = 0.0;
+uniform float smear = 0.0;
 uniform float buildup = 0.0;
 uniform vec3 residue : source_color = vec3(0.0);
 
@@ -64,6 +65,11 @@ void fragment(){
 	deposit *= glove ? 0.88 : 0.43*smoothstep(0.0,0.43,abs(local.y));
 	ALBEDO = mix(ALBEDO,residue*(0.62+0.76*fleck),deposit);
 	ROUGHNESS = mix(ROUGHNESS,0.98,deposit);
+	// Wet soil lodges in the creases and dries under subsequent dry cuts.
+	float streak = texture(grain_map,plane*vec2(46.0,9.0)).g;
+	float mud = smear*smoothstep(0.36,0.72,streak+0.22*fleck)*(glove ? 0.85 : 0.28);
+	ALBEDO = mix(ALBEDO,residue*0.38,mud);
+	ROUGHNESS = mix(ROUGHNESS,0.39,mud);
 	float rubbed = glove ? smoothstep(0.024,0.106,abs(local.x)+0.5*abs(local.z)) : smoothstep(0.27,0.46,abs(local.y));
 	float threadbare = smoothstep(0.36,0.67,fleck+0.13*sin(plane.y*410.0));
 	float wear = abrasion*rubbed*threadbare;
