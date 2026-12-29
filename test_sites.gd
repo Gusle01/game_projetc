@@ -95,12 +95,17 @@ func run():
 	data.erase("sites")
 	data.erase("layout")
 	data.holes = {layout[0]:true}
+	# Keep a restored hollow in the legacy cart band, independent of the seed.
+	data.hollows.rooms = {0:[Vector3i(-4,-54,-2),5,3]}
 	var out = FileAccess.open(path,FileAccess.WRITE)
 	out.store_var(data)
 	out.close()
 	load_world()
 	assert(s.sites.size()==3 and s.sites[0]!=layout[0] and g.terrain.holes.has(layout[0]))
 	assert(not g.terrain.protected_cells.has(layout[0]))
+	for cell in g.hollows.cells[0]:
+		var offset = (cell-s.sites[2])
+		assert(abs(offset.x)>2 or abs(offset.z)>2 or offset.y< -1 or offset.y>3)
 	stand(2,0,0.8)
 	var cash = g.cash
 	use()

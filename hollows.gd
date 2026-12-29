@@ -46,12 +46,15 @@ func shape(p,height,length_z):
 				space[p+Vector3i(x,y,z)] = true
 	return space
 
-func clear(p,space):
+func footprint(p,space):
 	var check = space.duplicate()
 	for x in range(-1,2):
 		check[p+Vector3i(x,1,-3)] = true
 		check[p+Vector3i(x,-1,-1)] = true
-	for c in check:
+	return check
+
+func clear(p,space):
+	for c in footprint(p,space):
 		if game.terrain.holes.has(c) or game.terrain.protected_cells.has(c): return false
 		if game.trail.seams.has(c) or game.risk.seams.has(c) or game.workshop.veins.has(c): return false
 		if game.lodge.buried.has(c) or game.deposits.collected.has(c): return false
