@@ -10,7 +10,9 @@ var wet = 0.0
 var grams = 0
 var on_scale = false
 var depth = 0.11
+var width = 0.08
 var ripples = []
+var water_finish = ShaderMaterial.new()
 
 func block(parent,p,s,tint,metal=0.4):
 	var obj = MeshInstance3D.new()
@@ -51,13 +53,17 @@ func build(g,raw):
 		for z in [-1,1]:
 			rod(Vector3(x*0.18,-0.103,z*0.20),Vector3(x*0.18,-0.092,z*0.20),0.011,"b39159")
 	# Enamel sink, pipe and brass control.
-	block(self,BASIN+Vector3.DOWN*0.136,Vector3(0.36,0.038,0.44),"142d32")
+	block(self,BASIN+Vector3.DOWN*0.151,Vector3(0.36,0.012,0.44),"142d32")
 	for side in [-1,1]:
-		block(self,BASIN+Vector3(0.18*side,-0.107,0),Vector3(0.015,0.1,0.455),"839b99")
-		block(self,BASIN+Vector3(0,-0.107,0.22*side),Vector3(0.36,0.1,0.015),"839b99")
-	var water = block(self,BASIN+Vector3.DOWN*0.084,Vector3(0.35,0.005,0.42),"28626e")
-	water.material_override.roughness = 0.12
-	water.material_override.normal_scale = 1.3
+		block(self,BASIN+Vector3(0.18*side,-0.088,0),Vector3(0.015,0.138,0.455),"839b99")
+		block(self,BASIN+Vector3(0,-0.088,0.22*side),Vector3(0.36,0.138,0.015),"839b99")
+	var water = MeshInstance3D.new()
+	water.mesh = PlaneMesh.new()
+	water.mesh.size = Vector2(0.35,0.42)
+	water.position = BASIN+Vector3.DOWN*0.035
+	water_finish.shader = preload("res://basin_water.gdshader")
+	water.material_override = water_finish
+	add_child(water)
 	for i in 2:
 		var ring = MeshInstance3D.new()
 		ring.mesh = TorusMesh.new()
@@ -67,7 +73,7 @@ func build(g,raw):
 		ring.mesh.ring_segments = 6
 		ring.material_override = StandardMaterial3D.new()
 		ring.material_override.albedo_color = Color("76adb0")
-		ring.position = BASIN+Vector3.DOWN*0.08
+		ring.position = BASIN+Vector3.DOWN*0.032
 		add_child(ring)
 		ring.hide()
 		ripples.append(ring)
@@ -131,10 +137,14 @@ func wash(t,pivot):
 		var r = fposmod(t*8.0+0.5*i,1.0)
 		ring.visible = rub>0.01
 		ring.scale = Vector3(0.001+0.16*r,0.001+0.145*rub*(1.0-r),0.001+0.16*r)
+	var dip = smoothstep(0.2,0.28,t)-smoothstep(0.4,0.49,t)
+	water_finish.set_shader_parameter("time_step",t)
+	water_finish.set_shader_parameter("silt",smoothstep(0.23,0.44,t)*(1.0-0.48*smoothstep(0.49,1.0,t)))
 	var lifted = sin(left*PI)+sin(right*PI)+sin(back*PI)
 	var weighed = right-back
 	var pos = BASIN*(left-right)+SCALE*weighed
-	pos.y = depth-0.097+0.104*lifted+0.046*weighed+0.019*rub*sin(t*TAU*10)
+	pos.y = depth-0.097+0.104*lifted+0.046*weighed+dip*(-0.042+0.012*sin(t*TAU*10))
+	pos.z += 0.025*dip*sin(t*TAU*7)
 	pivot.position = pos
 	pivot.rotation.z += 0.35*rub*sin(t*TAU*7)
 	pan.position.y = -0.008*weighed
@@ -144,17 +154,18 @@ func wash(t,pivot):
 	for hand in hands:
 		var side = hand[4]
 		var contact = smoothstep(0,0.07,t)*(1.0-smoothstep(0.94,1.0,t))
-		var grip = pos+Vector3(side*0.106,-0.012,0.033+side*0.037*rub*sin(t*TAU*7))
+		var grip = pos+Vector3(side*width,0.004,0.01+side*0.018*rub*sin(t*TAU*7))
 		grip.x += side*0.047*(smoothstep(0.65,0.70,t)-smoothstep(0.75,0.80,t))
-		hold(hand,Vector3(side*0.235,-0.025,0.31).lerp(grip,contact),Basis.from_euler(Vector3(0.42,side*0.64,side*0.36*contact)))
+		hold(hand,Vector3(side*0.235,-0.025,0.31).lerp(grip,contact),Basis.from_euler(Vector3(0.42-0.63*contact,side*0.54,side*0.18*contact)))
 
+	rub *= smoothstep(0.31,0.355,t)
 	brush.visible = rub>0.05
 	if brush.visible:
 		brush.position = pos+Vector3(0.045*sin(t*TAU*16),depth-0.008,0.024)
 		brush.rotation = Vector3(0.07,0.24*sin(t*TAU*12),-0.14)
 		var palm = hands[1][0]
-		var target = brush.position+Vector3(0.04,0.067,0.015)
-		hold(hands[1],palm.position.lerp(target,rub),Basis.from_euler(Vector3(0.55,0.78,-0.91*rub)))
+		var target = brush.position+Vector3(0.024,0.063,0.006)
+		hold(hands[1],palm.position.lerp(target,rub),Basis.from_euler(Vector3(-0.18,0.57,-1.32*rub)))
 
 func hammer_hand(hammer):
 	var pose = hammer.transform
@@ -162,10 +173,12 @@ func hammer_hand(hammer):
 	var target = chisel.transform*Vector3.UP*0.098
 	hold(hands[0],target,chisel.basis*Basis.from_euler(Vector3(0,-0.98,0)))
 
-var chisel = Node3D.new()
-var brush = Node3D.new()
+var chisel
+var brush
 
 func make_tools():
+	chisel = Node3D.new()
+	brush = Node3D.new()
 	add_child(chisel)
 	add_child(brush)
 	chisel.hide()

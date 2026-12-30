@@ -17,7 +17,7 @@ func carry(pos):
 	pivot.position = pos
 	for hand in station.hands:
 		var side = hand[4]
-		station.hold(hand,pos+Vector3(side*0.102,-0.013,0.025),Basis.from_euler(Vector3(0.48,side*0.66,side*0.25)))
+		station.hold(hand,pos+Vector3(side*station.width,0.004,0.01),Basis.from_euler(Vector3(-0.21,side*0.54,side*0.18)))
 	refresh()
 
 var press_point = Vector2.INF
@@ -31,9 +31,13 @@ var rock
 var station
 var moving = false
 var initial_rotation
+var unwashed
+var clean_fraction
 
 func prepare(g,kind,lot):
 	setup(g,kind)
+	unwashed = float(lot.raw.y)/lot.raw.x
+	clean_fraction = float(lot.raw.y)/(lot.raw.x-lot.mud)
 	rock = pivot.get_child(0)
 	finish.set_shader_parameter("grade",float(lot.grade))
 	custom_minimum_size = Vector2(576,360)
@@ -45,10 +49,12 @@ func prepare(g,kind,lot):
 	station = preload("res://bench_station.gd").new()
 	vp.add_child(station)
 	station.build(g,lot.raw)
+	gravel_mesh = g.deposits.nugget(139)
 	station.make_tools()
 	station.grams -= lot.mud
 	var scale_factor = 0.206/rock.mesh.get_aabb().get_longest_axis_size()
 	pivot.scale = Vector3.ONE*scale_factor
+	station.width = clampf(rock.mesh.get_aabb().size.x*scale_factor*0.43,0.05,0.087)
 	station.depth = clampf(rock.mesh.get_aabb().size.y*scale_factor*0.5,0.085,0.115)
 	seated = quiet
 	if seated: pivot.position.y = station.depth-0.097
@@ -68,7 +74,7 @@ func prepare(g,kind,lot):
 	water.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	water.albedo_color = Color("91d8f092")
 	water.roughness = 0.12
-	for i in 15:
+	for i in 31:
 		var bead = MeshInstance3D.new()
 		bead.mesh = SphereMesh.new()
 		bead.mesh.radial_segments = 8
@@ -170,11 +176,27 @@ func begin_motion():
 func rinse(t):
 	pivot.rotation = initial_rotation
 	station.wash(t,pivot)
-	stream.visible = t>0.21 and t<0.52
+	var clean = smoothstep(0.23,0.49,t)
+	set_finish(lerpf(unwashed,clean_fraction,clean),0.94*clean)
+	finish.set_shader_parameter("water",smoothstep(0.21,0.29,t)*(1.0-0.75*smoothstep(0.5,0.96,t)))
+	var focus = smoothstep(0.03,0.24,t)-smoothstep(0.47,0.64,t)
+	camera.position = Vector3(-0.32*focus,0.87-0.22*focus,0.76-0.20*focus)
+	camera.look_at(Vector3.LEFT*0.37*focus)
+	stream.visible = t>0.21 and t<0.69
 	var flow = smoothstep(0.2,0.26,t)*(1.0-smoothstep(0.46,0.52,t))
 	for i in stream.get_child_count():
 		var bead = stream.get_child(i)
-		if i<3:
+		if i>=15:
+			var start = 0.445+0.011*(i-15)
+			var age = (t-start)*4.6
+			bead.visible = age>=0 and age<0.215
+			if not bead.visible: continue
+			var travel = smoothstep(0.47,0.66,start)
+			var release = station.BASIN.lerp(station.SCALE,travel)
+			release += Vector3(0.069*sin(i*4.1),0.099*sin(PI*travel)+0.025,0.088*cos(i))
+			bead.position = release+Vector3(0.49*age*sin(PI*travel),-4.905*age*age,0)
+			bead.scale = Vector3(0.011,0.015+0.074*age,0.011)
+		elif i<3:
 			bead.position = station.BASIN+Vector3((i-1)*0.01,0.143,0)
 			bead.scale = Vector3(0.016,0.145,0.016)*flow
 		else:
@@ -270,7 +292,7 @@ func split(parts):
 		add_child(badge)
 		markers.append(badge)
 	if quiet: spread(1.0)
-	else: create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT).tween_method(spread,0.0,1.0,0.38)
+	else: create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT).tween_method(spread,0.0,1.0,0.32)
 
 func spread(t):
 	for i in fragments.size():
@@ -285,4 +307,45 @@ func highlight(mask,focus):
 		var mat = fragments[i].material_override
 		mat.set_shader_parameter("glow",0.56 if focus==i else 0.0)
 		mat.set_shader_parameter("rejected",not bool(mask & (1<<i)) and focus!=i)
+	refresh()
+
+var sieve
+var gravel_mesh
+
+func start_sift():
+	sieve = preload("res://hand_sieve.gd").new()
+	vp.add_child(sieve)
+	sieve.prepare(self,gravel_mesh)
+	sift_pose(0.0)
+
+func sift_pose(t):
+	var grip = sieve.frame(t)
+	camera.position = Vector3(0,0.87-0.1*grip,0.76-0.12*grip)
+	camera.look_at(Vector3.UP*0.14*grip)
+	var ease = smoothstep(0,0.12,t)-smoothstep(0.89,1,t)
+	sieve.position.z = -0.95*(1-ease)
+	sieve.position.y = 0.13*sin(PI*ease)
+	pivot.transform = sieve.start_pose.interpolate_with(Transform3D.IDENTITY,ease)
+	for i in fragments.size():
+		var target = sieve.tray.transform*sieve.rests[i]
+		# Interpolate both endpoints in the same coordinate space.
+		var original = sieve.start_pose*sieve.chip_poses[i]
+		fragments[i].transform = pivot.transform.affine_inverse()*original.interpolate_with(target,ease)
+		if grip>0.96:
+			var lag = TAU*8*t-0.37*i
+			fragments[i].position += Vector3(-0.015*sin(lag),0.011*absf(sin(lag)),0)*sin(PI*t)
+	refresh()
+	for badge in markers: badge.hide()
+
+func screened(parts):
+	if sieve:
+		camera.position = Vector3(0,0.87,0.76)
+		camera.look_at(Vector3.ZERO)
+		pivot.transform = sieve.start_pose
+		for i in fragments.size(): fragments[i].transform = sieve.chip_poses[i]
+		sieve.queue_free()
+		sieve = null
+		station.rest()
+	for i in fragments.size():
+		fragments[i].material_override.set_shader_parameter("purity",float(parts[i].y)/parts[i].x)
 	refresh()

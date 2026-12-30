@@ -21,6 +21,7 @@ var busy = false
 var raised = 0.0
 var holding = false
 var measured = false
+var sieve_button
 
 func setup(m,id):
 	menu = m
@@ -41,7 +42,13 @@ func setup(m,id):
 	view.piece_chosen.connect(toggle_piece)
 	view.placed.connect(on_placed)
 	view.set_finish(float(lot.raw.y)/lot.raw.x,0)
-	lens = m.choice(Loc.t("확대경")+"   ×2.4",toggle_lens,left)
+	var controls = HBoxContainer.new()
+	left.add_child(controls)
+	lens = m.choice(Loc.t("확대경")+"   ×2.4",toggle_lens,controls)
+	lens.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sieve_button = m.choice("",sift,controls)
+	sieve_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sieve_button.hide()
 	lens.toggle_mode = true
 	lens.add_theme_stylebox_override("pressed",m.style("94652b"))
 	var card = PanelContainer.new()
@@ -117,10 +124,10 @@ func advance():
 			finish_action()
 		else:
 			var wash = create_tween()
-			wash.tween_method(view.rinse,0.0,0.22,0.61)
+			wash.tween_method(view.rinse,0.0,0.22,0.84)
 			wash.tween_callback(wash_finish)
-			wash.tween_method(wash_motion,0.22,0.66,1.22)
-			wash.tween_method(view.rinse,0.66,1.0,1.03)
+			wash.tween_method(wash_motion,0.22,0.66,2.04)
+			wash.tween_method(view.rinse,0.66,1.0,1.22)
 			wash.tween_callback(finish_action)
 	elif view.quiet:
 		impact()
@@ -143,7 +150,8 @@ func wash_motion(t):
 
 func wash_finish():
 	game.sound.play("drip")
-	view.set_finish(float(lot.raw.y)/(lot.raw.x-lot.mud),0.84,true)
+	if view.quiet: view.set_finish(float(lot.raw.y)/(lot.raw.x-lot.mud),0.94)
+	else: hint.text = Loc.t("물에 담가 흙을 씻는 중")
 
 func impact():
 	if not is_inside_tree(): return
@@ -162,13 +170,49 @@ func finish_action():
 	action.disabled = false
 	update_scale()
 
+func sift():
+	if stage!=3 or busy or lot.sifted or not is_inside_tree(): return
+	if lot!=game.assay.split(game,kind):
+		update_scale()
+		return
+	busy = true
+	offer = {}
+	menu.action.disabled = true
+	sieve_button.disabled = true
+	lens.button_pressed = false
+	toggle_lens()
+	lens.disabled = true
+	for row in rows: row.disabled = true
+	hint.text = Loc.t("체를 흔들어 자갈을 거르는 중")
+	game.sound.play("earth_fall")
+	if view.quiet:
+		finish_sift()
+		return
+	view.begin_motion()
+	view.start_sift()
+	var motion = create_tween()
+	motion.tween_method(view.sift_pose,0.0,1.0,2.65)
+	motion.tween_callback(finish_sift)
+
+func finish_sift():
+	if not is_inside_tree(): return
+	view.moving = false
+	busy = false
+	lens.disabled = false
+	for row in rows: row.disabled = false
+	if lot==game.assay.split(game,kind):
+		lot = game.assay.split(game,kind,true)
+		view.screened(lot.parts)
+		game.sound.play("thud")
+	update_scale()
+
 func toggle_piece(i):
-	if stage!=3 or not is_inside_tree(): return
+	if busy or stage!=3 or not is_inside_tree(): return
 	mask ^= 1<<i
 	update_scale()
 
 func focus_piece(i):
-	if stage==3 and is_inside_tree(): view.highlight(mask,i)
+	if not busy and stage==3 and is_inside_tree(): view.highlight(mask,i)
 
 func update_scale():
 	var raw = lot.raw
@@ -179,7 +223,7 @@ func update_scale():
 	action.visible = stage<3
 	guide.visible = stage<3
 	if stage<3:
-		guide.text = Loc.t("원석 판매가 %s   ·   선별비 무료") % game.hud.money(game.social.sale(game.quality.market(kind,game.quality.value(kind,lot.grade))))
+		guide.text = Loc.t("원석 판매가 %s   ·   선별비 무료") % game.hud.money(game.social.sale(game.quality.market(kind,game.quality.assessed(kind,lot.grade,lot.tag))))
 		guide.text += "\n"+Loc.t("정밀 선별 Lv.%d  ·  손실분 %d%% 회수") % [game.assay.skill(),3*game.assay.skill()]
 		if game.assay.skill()<5: guide.text += "\n"+Loc.t("다음 단계까지 %d개 판매") % (3-game.assay.hand_sales%3)
 		action.text = [Loc.t("물과 솔로 씻기"),Loc.t("정 내리치기")+"   1 / 2",Loc.t("정 내리치기")+"   2 / 2"][stage]
@@ -187,13 +231,16 @@ func update_scale():
 		hint.text = Loc.t("드래그 회전 · 휠 확대") if stage==0 else Loc.t("흙 %d g 제거   ·   눌렀다 놓으면 타격") % lot.mud
 		if not view.seated: hint.text = Loc.t("원석을 가운데로 끌어 놓기")
 	else:
-		if lot!=game.assay.split(game,kind):
+		if lot!=game.assay.split(game,kind,lot.sifted):
 			offer = {}
 			menu.action.disabled = true
 			menu.action.text = Loc.t("다음 광석 감정")
 			menu.info.text = Loc.t("가방 구성이 바뀌었어요. 다시 감정하세요.")
 			return
-		offer = game.assay.bench_quote(game,kind,mask)
+		sieve_button.show()
+		sieve_button.disabled = lot.sifted
+		sieve_button.text = Loc.t("자갈 %d g 제거")%lot.gravel if lot.sifted else Loc.t("체질하기  ·  가산율 +%d%%")%(5+2*game.assay.skill())
+		offer = game.assay.bench_quote(game,kind,mask,lot.sifted)
 		grams = offer.get("output",0)
 		metal = offer.get("recovered",0)
 		for i in 4:

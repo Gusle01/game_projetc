@@ -168,7 +168,14 @@ void fragment() {
 	METALLIC *= 1.0-clay;
 	if (water>0.0) {
 		float sheet = water*smoothstep(0.18,0.62,grain.r+0.23*sin(local.y*26.0+cleaned*16.0));
-		ROUGHNESS = mix(ROUGHNESS,0.1,sheet);
+		// Rounded highlights break up the continuous film as the sample drains.
+		vec2 lattice = sample_at*46.0;
+		vec2 bead = fract(lattice)-0.5;
+		float seed = fract(sin(dot(floor(lattice),vec2(19.1,71.7)))*318.31);
+		float dome = (1.0-smoothstep(0.09,0.24,length(bead)))*step(0.68,seed)*water;
+		NORMAL = normalize(NORMAL+vec3(bead,0.0)*dome*2.9);
+		lustre += vec3(1.4,1.8,2.0)*dome;
+		ROUGHNESS = mix(ROUGHNESS,0.1,max(sheet,dome));
 		lustre += vec3(0.64,1.12,1.51)*sheet;
 	}
 	EMISSION = glow*tint*(0.12+height*0.86)*(0.35+grain.g)+body * (crystal ? 0.115 : 0.048)

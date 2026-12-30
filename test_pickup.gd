@@ -79,7 +79,16 @@ func run():
 	for tick in 100: await physics_frame
 	var key = game.nearest_item()
 	assert(key is int and game.bag.is_empty())
-	assert(abs(d.loose[key].position.y-0.69)<0.08)
+	# A graded crystal can rest on its tip or on the host rock.
+	# Check the actual contact height, including the rotated convex hull.
+	var drop = d.loose[key]
+	var shape = drop.get_child(0).shape
+	var bottom = INF
+	if shape is SphereShape3D:
+		bottom = drop.position.y-shape.radius
+	else:
+		for vertex in shape.points: bottom = minf(bottom,(drop.transform*vertex).y)
+	assert(absf(bottom-0.5)<0.05,"kind=%d bottom=%f center=%s"%[drop.kind,bottom,drop.position])
 	game.SaveData.write(game)
 	game.free()
 	game = scene.instantiate()

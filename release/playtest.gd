@@ -54,5 +54,26 @@ func run():
 	if game.menu.options.get_child_count()<3:
 		quit(6)
 		return
+	# Exercise the packaged water and sieve shaders in a rendered viewport.
+	game.menu.show_page(0)
+	var panel = game.menu.assay_panel
+	panel.open(game.menu)
+	game.tool.reduced = true
+	panel.set_manual(game.menu,true)
+	var bench = panel.bench
+	for i in 3: bench.advance()
+	if bench.stage!=3 or bench.offer.is_empty():
+		quit(9)
+		return
+	bench.view.quiet = false
+	bench.sift()
+	bench.view.sift_pose(0.48)
+	for frame in 4: await process_frame
+	if not bench.busy and not bench.lot.sifted:
+		quit(10)
+		return
+	if game.bag!=[0,0,53]:
+		quit(11)
+		return
 	print("PACKAGED PLAY PASS")
 	game.menu.exit_game()

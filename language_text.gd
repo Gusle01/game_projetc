@@ -2,6 +2,10 @@ extends RefCounted
 
 # Korean source text → English, Japanese
 const TEXT = {
+	"물에 담가 흙을 씻는 중": ["Rinsing off soil","水に浸して土を洗浄中"],
+	"체를 흔들어 자갈을 거르는 중": ["Screening out gravel","ふるいで砂利を分離中"],
+	"자갈 %d g 제거": ["Removed %d g of gravel","砂利 %d g を除去"],
+	"체질하기  ·  가산율 +%d%%": ["Sift  ·  bonus +%d%%","ふるい分け  ·  加算 +%d%%"],
 	"현장 감정가": ["Field value","現場査定額"],
 	"감정 완료  +%d%%": ["Appraised  +%d%%","査定済み  +%d%%"],
 	"솔질 완료 시  +%d%%": ["Fully brushed  +%d%%","ブラシ完了で  +%d%%"],

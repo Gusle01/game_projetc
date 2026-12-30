@@ -44,12 +44,15 @@ func run():
 	view._gui_input(click)
 	assert(view.seated and not view.placing and view.pivot.position.x==0)
 	b.advance()
-	for i in 57: await process_frame
+	# Dip with both hands, scrub, weigh, then return to the pad.
+	for i in 72: await process_frame
+	assert(not desk.brush.visible and view.stream.visible and view.pivot.position.y<0)
+	for i in 27: await process_frame
 	assert(desk.brush.visible and view.stream.visible and view.pivot.position.x< -0.32)
-	for i in 68: await process_frame
+	for i in 90: await process_frame
 	assert(b.readout.text.begins_with(desk.display.text))
 	assert(desk.display.text=="%d g"%(b.lot.raw.x-b.lot.mud))
-	for i in 60: await process_frame
+	for i in 70: await process_frame
 	assert(b.stage==1 and not b.busy and not view.stream.visible)
 	b.action.button_down.emit()
 	for i in 30: await process_frame
@@ -64,6 +67,13 @@ func run():
 		b.action.pressed.emit()
 		for i in 54: await process_frame
 	assert(b.stage==3 and view.fragments.size()==4 and b.offer.count==1)
+	var unsifted = b.offer
+	b.sieve_button.pressed.emit()
+	for i in 80: await process_frame
+	assert(b.busy and view.sieve.tray.position.y>0 and m.action.disabled)
+	for i in 90: await process_frame
+	assert(not b.busy and view.sieve==null and b.offer.sifted)
+	assert(b.offer.output+b.offer.gravel==unsifted.output and b.offer.recovered==unsifted.recovered)
 	m.dismiss()
 	assert(g.bag==[0,2])
 	tool.clean()
