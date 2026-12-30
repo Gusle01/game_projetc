@@ -1,5 +1,6 @@
 extends Node3D
 
+const Spoil = preload("res://spoil.gd")
 const Loc = preload("res://locales.gd")
 
 var edge_part = 0
@@ -266,7 +267,7 @@ func contact(color,water=0.0):
 		loaded_soil = not reduced
 		soil_color = color
 		for lump in scoop.get_children():
-			lump.material_override.albedo_color = color.lightened(0.21)
+			lump.set_instance_shader_parameter("moisture",water)
 	apply_dust()
 
 func set_wear(fraction):
@@ -408,13 +409,10 @@ func shovel():
 	grip.add_child(scoop)
 	scoop.hide()
 	for j in 4:
-		var lump = part(scoop,Vector3((j%2-0.5)*0.10,0.4+0.078*(j/2),0.042),preload("res://mining_fx.gd").shard(0),"67442e")
+		var lump = part(scoop,Vector3((j%2-0.5)*0.10,0.4+0.078*(j/2),0.042),Spoil.clod(j),"67442e")
 		lump.rotation = Vector3(0.42*j,1.9*j,0.46*j)
 		lump.scale = Vector3(1.15,1.22,0.74)
-		lump.material_override.roughness = 0.99
-		lump.material_override.albedo_texture = preload("res://nature/gravelly_sand.res")
-		lump.material_override.uv1_triplanar = true
-		lump.material_override.uv1_scale = Vector3.ONE*4.0
+		Spoil.dress(lump,0.0,0.0,3.8)
 
 func pickaxe():
 	var head = part(grip,Vector3.ZERO,preload("res://pick_head.gd").build(),"73828a")
@@ -892,11 +890,11 @@ func scoop_soil(t,hit,load_back,strength):
 			var outer = (i%2==0)==(side<0)
 			var slip = smoothstep(0.16 if outer else 0.54,1.0,tip)
 			var gather = smoothstep(0.025*(3-i),0.24,t)
-			lump.position.x = (i%2-0.5)*0.1+side*slip*0.049*(1.0-0.6*mud)
+			lump.position.x = (i%2-0.5)*(0.105-0.024*mud)+side*slip*0.049*(1.0-0.6*mud)
 			lump.position.y = 0.4+0.078*(i/2)+0.05*(1.0-gather)
 			lump.position.z = 0.042+0.016*gather-0.022*slip
-			lump.rotation.z = 0.46*i-side*slip*0.64
-			lump.scale = Vector3(1.15,1.22,0.74)*(0.38+0.62*gather)*(1.0-0.34*slip)
+			lump.rotation.z = 0.46*i-side*slip*(0.82-0.54*mud)
+			lump.scale = Vector3(1.15,1.22,0.74+0.19*mud)*(0.38+0.62*gather)*(1.0-0.34*slip)
 		if loaded_soil and not sifted and tip>0.18:
 			sifted = true
 			var spill = scoop.global_transform*Vector3(side*0.092,0.49,0.055)

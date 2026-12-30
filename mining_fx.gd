@@ -94,6 +94,8 @@ func spray(origin,normal,layer,tint,count,speed,fast,bright,partial=false):
 		glow.vertex_color_use_as_albedo = true
 		p.material_override = glow
 	p.color = tint
+	if layer==0 and partial and not bright:
+		p.color = tint.darkened(0.46)
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	p.process_mode = Node.PROCESS_MODE_PAUSABLE
 	p.amount = count
@@ -114,6 +116,9 @@ func spray(origin,normal,layer,tint,count,speed,fast,bright,partial=false):
 	p.angular_velocity_max = 520
 	p.scale_amount_min = 0.26 if bright else 0.48
 	p.scale_amount_max = 0.59 if bright or partial else (0.97 if fast else 1.32)
+	if layer==0 and partial:
+		p.scale_amount_min = 0.055
+		p.scale_amount_max = 0.19
 	p.scale_amount_curve = taper
 	p.position = origin
 	p.finished.connect(p.queue_free)
@@ -342,7 +347,9 @@ func scatter(origin,normal,layer,tint,throw_velocity=Vector3.ZERO,loaded=false,m
 		chip.node.mesh = shard(layer)
 		chip.thrown = loaded
 		chip.mud = mud
-		chip.earth = throw_velocity!=Vector3.ZERO or layer==0
+		chip.earth = layer==0
+		if chip.earth and loaded:
+			chip.node.mesh = preload("res://spoil.gd").clod(i)
 		chip.node.material_override.roughness = 0.98-0.56*mud if chip.earth else 0.71
 		chip.node.material_override.albedo_texture = preload("res://nature/gravelly_sand.res") if chip.earth else preload("res://nature/rock_face.res")
 		chip.node.material_override.uv1_triplanar = true
@@ -352,7 +359,8 @@ func scatter(origin,normal,layer,tint,throw_velocity=Vector3.ZERO,loaded=false,m
 		chip.size = randf_range(0.16,0.32) if throw_velocity!=Vector3.ZERO else randf_range(0.74,1.42)
 		if not chip.earth:
 			chip.size = [1.65,1.12,0.79,0.52][i]*randf_range(0.91,1.09)
-		if loaded: chip.size = 0.65+0.19*mud if i==0 else randf_range(0.29,0.51)
+		if loaded:
+			chip.size = 0.65+0.37*mud if i==0 else randf_range(0.29,0.51)*(1.0-0.34*mud)
 		chip.node.scale = Vector3.ONE*chip.size
 		chip.node.show()
 		if throw_velocity!=Vector3.ZERO:
@@ -364,7 +372,7 @@ func scatter(origin,normal,layer,tint,throw_velocity=Vector3.ZERO,loaded=false,m
 			chip.node.scale = Vector3.ONE*chip.size
 			chip.velocity *= 0.72
 		if loaded and i==0: chip.velocity = throw_velocity
-		chip.spin = randf_range(-14,14)
+		chip.spin = randf_range(-14,14)*(1.0-0.57*mud)
 		if not chip.earth:
 			var mobility = 1.0/sqrt(chip.size)
 			chip.velocity *= mobility

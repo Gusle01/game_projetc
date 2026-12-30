@@ -1015,9 +1015,13 @@ func step_player(dt):
 	if player.is_on_floor() and player.position.y< -8:
 		vel *= 1.0-maxf(0.14*atmosphere.seepage.mud_at(player.position),building.water_depth*0.7)
 	if rail.pushing:
-		vel *= 0.71-0.12*haul.load_ratio()
+		var burden = haul.load_ratio()
+		vel *= 0.71-0.18*burden
 		var previous = Vector3(player.velocity.x,0,player.velocity.z)
-		vel = previous.move_toward(vel,dt*(14.0-5.5*haul.load_ratio()))
+		# A loaded cart resists sideways changes. Braking stays responsive.
+		var braking = vel.is_zero_approx() or previous.dot(vel)<0.0
+		var acceleration = 17.0-3.0*burden if braking else 14.0-7.0*burden
+		vel = previous.move_toward(vel,dt*acceleration)
 		rail.blocked = vel!=Vector3.ZERO and rail.footing(player.position+vel*dt,player.rotation.y)==null
 		if rail.blocked or rail.tipping: vel = Vector3.ZERO
 	elif not rail.parked: vel *= 1.0-0.15*haul.load_ratio()

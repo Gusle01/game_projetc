@@ -10,6 +10,7 @@ var barrow
 var arms
 var pushing = false
 var parked = false
+var water_seen = 0.0
 var load_seen = Vector2i(-1,-1)
 var lines = []
 const RailPath = preload("res://rail_path.gd")
@@ -52,7 +53,7 @@ func on_dig(cells):
 func state():
 	var routes = []
 	for line in lines:
-		routes.append([line.a,line.main.points[-1],line.t,line.direction,line.load,line.via,line.speed,line.wait_time,line.main.supports,Incident.snapshot(line)])
+		routes.append([line.a,line.main.points[-1],line.t,line.direction,line.load,line.via,line.speed,line.wait_time,line.main.supports,Incident.snapshot(line),line.wet])
 	return {"rider":lines.find(driver.line),"lines":routes,"park":upright if tipping else (barrow.body.transform if parked or pushing else null)}
 
 func restore(data):
@@ -97,7 +98,8 @@ func restore(data):
 		line.t = clampf(row[2],0,1)
 		line.direction = row[3]
 		line.load = row[4]
-		art.fill(line.car,line.load,game.haul)
+		line.wet = game.haul.water(row[10]) if row.size()>10 else 0.0
+		art.fill(line.car,line.load,game.haul,line.wet)
 		place_car(line)
 		var wreck = extra.get("wreck")
 		if wreck is Dictionary and wreck.get("pose") is Transform3D and wreck.pose.is_finite() and wreck.get("velocity") is Vector3 and wreck.get("spin") is Vector3:
@@ -132,7 +134,9 @@ func make_barrow():
 	barrow = art.vehicle(false)
 	add_child(barrow.body)
 	arms = art.arms(game.tool,barrow.body)
-	art.fill(barrow,game.haul.cargo,game.haul)
+	load_seen = game.haul.cargo
+	water_seen = game.haul.cargo_wet
+	art.fill(barrow,load_seen,game.haul,water_seen)
 
 func in_reach():
 	if not parked: return true
@@ -192,12 +196,15 @@ var last_lift = 0.0
 var tip_time = 0.0
 var tip_duration = 1.0
 
+var spill_normal = Vector3.UP
+
 func spill_floor():
 	var lip = upright*Vector3(0,0.84,-0.51)
 	var ahead = upright*Vector3(0,0.84,-1.11)
 	if ray(lip,ahead): return null
 	var hit = ray(ahead,ahead+Vector3.DOWN*1.55)
 	if hit and hit.collider==game.terrain and hit.normal.y>0.58 and absf(hit.position.x)<6.5 and absf(hit.position.z)<6.5:
+		spill_normal = hit.normal
 		return hit.position
 	return null
 
@@ -233,19 +240,20 @@ func tilt(dt):
 		var haul = game.haul
 		if floor_point!=null and haul.cargo!=Vector2i.ZERO:
 			var amount = haul.cargo
+			var moisture = haul.cargo_wet
 			haul.cargo = Vector2i.ZERO
 			art.fill(barrow,haul.cargo,haul)
-			haul.add_pile(floor_point,amount)
+			haul.add_pile(floor_point,amount,moisture,spill_normal)
 			game.sound.play("earth_fall")
 			if not game.tool.reduced:
 				var lip = barrow.body.to_global(Vector3(0,0.92,-0.53))
-				game.mining.scatter(lip,Vector3.DOWN,0,Color("866448" if amount.x>=amount.y else "878682"),-upright.basis.z*0.46+Vector3.DOWN,true)
+				game.mining.scatter(lip,Vector3.DOWN,0 if amount.x>=amount.y else 1,Color("866448" if amount.x>=amount.y else "878682"),-upright.basis.z*0.46+Vector3.DOWN,true,moisture)
 	if tip_time>=1.0: reset_tip()
 
 func push_pose():
 	var body = barrow.body
 	var load_bias = game.haul.load_ratio()
-	var stride = 0.0 if game.tool.reduced else sin(step_phase)*0.023
+	var stride = 0.0 if game.tool.reduced else sin(step_phase)*(0.023-0.009*load_bias)
 	for hand in arms.hands:
 		var side = hand[4]
 		var shoulder = body.to_local(game.player.to_global(Vector3(0.245*side,1.36-0.095*load_bias+stride*side,0.035-0.135*load_bias)))
@@ -281,7 +289,7 @@ func advance(dt):
 		return
 	var b = barrow.body
 	var distance = (ground-b.position).dot(-game.player.basis.z)
-	step_phase = fmod(step_phase+distance*4.1,TAU)
+	step_phase = fmod(step_phase+distance*(4.1+0.93*game.haul.load_ratio()),TAU)
 	b.position = ground
 	b.basis = game.player.basis
 	for w in barrow.wheels: w.rotate_x(-distance/0.27)
@@ -329,7 +337,7 @@ func build_line(a,b,bend=null,path=null):
 	var car = art.vehicle(true)
 	track.add_child(car.body)
 	var line = {"main":path,"branch":null,"lamps":[],"wreck":null,"safe":false,"junction":null,
-		"track":track,"a":a,"b":b,"via":bend,"path":path,"car":car,"load":Vector2i.ZERO,
+		"track":track,"a":a,"b":b,"via":bend,"path":path,"car":car,"load":Vector2i.ZERO,"wet":0.0,
 		"direction":0,"t":0.0,"broken":false,"pending":false,"speed":0.0,"wait_time":0.0}
 	lines.append(line)
 	place_car(line)
@@ -514,8 +522,9 @@ func dispatch(line):
 		return
 	game.sound.play("thud")
 	line.load = game.haul.cargo
+	line.wet = game.haul.cargo_wet
 	game.haul.cargo = Vector2i.ZERO
-	art.fill(line.car,line.load,game.haul)
+	art.fill(line.car,line.load,game.haul,line.wet,true)
 	line.direction = 1 if near_a else -1
 
 func remove():
@@ -526,7 +535,7 @@ func remove():
 	var line = stop_at(game.player.position)
 	if not line: return
 	if line.load!=Vector2i.ZERO:
-		game.haul.pending.append([line.path.position_at(line.path.length*line.t),line.load])
+		game.haul.pending.append([line.path.position_at(line.path.length*line.t),line.load,line.wet])
 	line.track.queue_free()
 	lines.erase(line)
 
@@ -615,8 +624,9 @@ func arrive(line):
 		line.direction = 0
 		line.safe = false
 	else:
-		game.haul.add_pile(line.path.position_at(line.path.length*line.t),line.load)
+		game.haul.add_pile(line.path.position_at(line.path.length*line.t),line.load,line.wet)
 		line.load = Vector2i.ZERO
+		line.wet = 0.0
 		art.fill(line.car,line.load,game.haul)
 		line.direction *= -1
 		game.message(Loc.t("광차 도착 · 반대편에 하역 완료"))
@@ -656,13 +666,14 @@ func _physics_process(dt):
 		var hit = ray(p+Vector3.UP*0.2,p-Vector3.UP*0.42)
 		if not hit:
 			if game.haul.cargo!=Vector2i.ZERO:
-				game.haul.pending.append([p,game.haul.cargo])
+				game.haul.pending.append([p,game.haul.cargo,game.haul.cargo_wet])
 				game.haul.cargo = Vector2i.ZERO
 			stow_empty()
 		else: barrow.body.position = hit.position
-	if barrow!=null and load_seen!=game.haul.cargo:
+	if barrow!=null and (load_seen!=game.haul.cargo or water_seen!=game.haul.cargo_wet):
 		load_seen = game.haul.cargo
-		art.fill(barrow,load_seen,game.haul)
+		water_seen = game.haul.cargo_wet
+		art.fill(barrow,load_seen,game.haul,water_seen,true)
 	for line in lines:
 		if check_support and line.pending:
 			line.broken = not supported(line.path)

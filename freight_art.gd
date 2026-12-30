@@ -99,18 +99,27 @@ func vehicle(mine):
 				rod(body,Vector3(side*0.319,1.03,z),Vector3(side*0.319,1.03,z+0.023),0.034,"c89146")
 	var load_mesh = MeshInstance3D.new()
 	body.add_child(load_mesh)
-	load_mesh.position.y = base+h-0.14
+	load_mesh.position.y = base+0.031
 	load_mesh.hide()
-	return {"body":body,"wheels":wheels,"fill":load_mesh}
+	return {"body":body,"wheels":wheels,"fill":load_mesh,"depth":h-0.031,"rise":null}
 
-func fill(v,cargo,haul):
+func fill(v,cargo,haul,wet=0.0,animate=false):
+	if v.rise and v.rise.is_valid(): v.rise.kill()
+	var empty = not v.fill.visible
 	v.fill.visible = cargo!=Vector2i.ZERO
 	if not v.fill.visible: return
 	var count = haul.units(cargo)
-	var mix = roundi(4.0*cargo.y/count)
-	if not haul.meshes.has(mix): haul.meshes[mix] = haul.mound(mix)
-	v.fill.mesh = haul.meshes[mix]
-	v.fill.scale = Vector3(0.66,0.62+0.65*count/haul.LIMIT,0.79)
+	var stone = cargo.y/float(count)
+	var fraction = count/float(haul.LIMIT)
+	v.fill.mesh = haul.Spoil.bed(roundi(4.0*stone))
+	haul.Spoil.dress(v.fill,wet,stone,0.67)
+	var size = Vector3(0.317+0.062*fraction,v.depth*pow(fraction,0.75),0.383+0.063*fraction)
+	if not animate or haul.game.tool.reduced:
+		v.fill.scale = size
+		return
+	if empty: v.fill.scale = Vector3(0.19,0.008,0.22)
+	v.rise = v.fill.create_tween()
+	v.rise.tween_property(v.fill,"scale",size,0.21+wet*0.1).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
 # Static track hardware shares a draw per finish. A branch has its own
 # bounds so it can be culled independently. Never batch the moving points.

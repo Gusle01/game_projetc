@@ -52,6 +52,7 @@ func run():
 	press(g,KEY_F3)
 	assert(r.lines.size()==1)
 	var line = r.lines[0]
+	g.haul.cargo_wet = 0.72
 	assert(not r.can_build(Vector3(-2,0.5,2),Vector3(2,0.5,2)))
 	press(g,KEY_F3)
 	assert(line.load==cargo and g.haul.cargo==Vector2i.ZERO)
@@ -67,6 +68,7 @@ func run():
 	r = g.rail
 	line = r.lines[0]
 	assert(line.load==cargo and is_equal_approx(line.t,fraction))
+	assert(is_equal_approx(line.wet,0.72))
 	for i in 250: await physics_frame
 	assert(line.direction==0 and line.t==0 and line.load==Vector2i.ZERO)
 	assert(g.haul.piles.size()==1 and g.haul.piles.values()[0]==cargo)
@@ -77,7 +79,7 @@ func run():
 	assert(line.t==1 and line.direction==0)
 	g.camera.look_at(line.b+Vector3(0,0.12,0.01))
 	press(g,KEY_O)
-	assert(g.haul.cargo==cargo)
+	assert(g.haul.cargo==cargo and is_equal_approx(g.haul.cargo_wet,0.72))
 	press(g,KEY_F3)
 	assert(line.load==cargo)
 	g.terrain.excavate(Vector3(0,0,2),1.0)
