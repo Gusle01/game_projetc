@@ -21,7 +21,7 @@ func run():
 			var wrist = tool.grip.transform*tool.WRIST
 			var elbow = tool.sleeve.transform*(Vector3.DOWN*0.5)
 			assert(is_equal_approx(wrist.distance_to(elbow),tool.FOREARM))
-			assert(is_equal_approx(elbow.distance_to(Vector3(0.69,-0.48,0.31)),tool.UPPER_ARM))
+			assert(is_equal_approx(elbow.distance_to(tool.shoulder_for(1)),tool.UPPER_ARM))
 			var q = tool.grip.basis.get_rotation_quaternion()
 			peak = maxf(peak,previous.get_rotation_quaternion().angle_to(q))
 			previous = tool.grip.basis

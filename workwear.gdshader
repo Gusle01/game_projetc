@@ -1,4 +1,5 @@
 shader_type spatial;
+uniform float squeeze = 0.0;
 uniform float abrasion = 0.0;
 uniform float damp = 0.0;
 uniform float smear = 0.0;
@@ -22,6 +23,11 @@ void vertex(){
 	local = VERTEX;
 	axis = NORMAL;
 	if (glove) {
+		// Compress the outer leather against the shaft, without shrinking
+		// the inner contact ring or the wrist seam.
+		float fingers = (1.0-smoothstep(0.028,0.075,VERTEX.z))*smoothstep(0.040,0.087,length(VERTEX.xz));
+		VERTEX.xz *= 1.0-0.046*squeeze*fingers;
+		VERTEX.y *= 1.0-0.045*squeeze*fingers;
 		float weight = smoothstep(-0.062,0.007,VERTEX.z-wrist.z);
 		VERTEX = mix(VERTEX,wrist+bend*(VERTEX-wrist),weight);
 		NORMAL = normalize(mix(NORMAL,bend*NORMAL,weight));
@@ -82,7 +88,11 @@ void fragment(){
 		RIM_TINT = 0.63;
 	}
 	float deposit = buildup*smoothstep(0.34,0.74,fleck+0.29*(texture(grain_map,plane*38.0).r-0.5));
-	deposit *= glove ? 0.88 : 0.43*smoothstep(0.0,0.43,abs(local.y));
+	// Dust catches first on the knuckles and the folds close to the cuff.
+	float specks = texture(grain_map,plane*67.0).b;
+	float exposed = glove ? 1.0-smoothstep(0.015,0.15,local.z) : smoothstep(-0.28,0.44,local.y);
+	float patch = smoothstep(0.85-0.43*buildup,1.0-0.38*buildup,0.55*fleck+0.45*specks);
+	deposit = clamp(deposit*(0.29+0.48*exposed)+patch*exposed*buildup*0.62,0.0,0.92);
 	ALBEDO = mix(ALBEDO,residue*(0.62+0.76*fleck),deposit);
 	ROUGHNESS = mix(ROUGHNESS,0.98,deposit);
 	// Wet soil lodges in the creases and dries under subsequent dry cuts.

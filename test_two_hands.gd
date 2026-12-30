@@ -14,6 +14,7 @@ func run():
 		g.equip(kind)
 		var tool = g.tool
 		assert(tool.kind==kind)
+		assert(tool.support.get_child(0).mesh==tool.SUPPORT_GRIPS[kind])
 		for reduced in [false,true]:
 			tool.reduced = reduced
 			tool.resistance = 1.0
@@ -25,7 +26,7 @@ func run():
 				var elbow = arm*(Vector3.DOWN*0.5)
 				assert(is_equal_approx(hand.basis.determinant(),-1.0))
 				assert(is_equal_approx((hand*tool.WRIST).distance_to(elbow),tool.FOREARM))
-				assert(is_equal_approx(elbow.distance_to(Vector3(-0.59,-0.48,0.18)),tool.UPPER_ARM))
+				assert(is_equal_approx(elbow.distance_to(tool.shoulder_for(-1)),tool.UPPER_ARM))
 				assert((arm*(Vector3.UP*0.5)).is_equal_approx(hand*(tool.left_cuff.transform*(Vector3.UP*0.067))))
 				if kind>=2:
 					assert(tool.support.position==tool.SIDE_HANDLE)

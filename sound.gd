@@ -213,6 +213,8 @@ func _ready():
 	reverb.wet = 0.0
 	AudioServer.add_bus_effect(slot,reverb)
 	clips.swing = air_cut()
+	clips.inhale = breath_sample(true)
+	clips.exhale = breath_sample(false)
 	clips.rain = rainfall()
 	clips.drip = water_drop()
 	clips.fracture = rock_split()
@@ -577,6 +579,41 @@ func sync_echo():
 	var active = reverb.wet>0 and effects>0 and not muted
 	if slot>0 and AudioServer.is_bus_effect_enabled(slot,0)!=active:
 		AudioServer.set_bus_effect_enabled(slot,0,active)
+
+# Filtered air, triggered at the start of each half of the chest cycle.
+func breath_sample(inhale):
+	var sample = AudioStreamWAV.new()
+	sample.format = AudioStreamWAV.FORMAT_16_BITS
+	sample.mix_rate = RATE
+	var frames = roundi(RATE*(0.83 if inhale else 0.94))
+	var data = PackedByteArray()
+	data.resize(frames*2)
+	var rng = RandomNumberGenerator.new()
+	rng.seed = 323 if inhale else 324
+	var low = 0.0
+	var high = 0.0
+	for i in frames:
+		var t = float(i)/frames
+		var air = rng.randf_range(-1.0,1.0)
+		high = lerpf(high,air,0.39 if inhale else 0.23)
+		low = lerpf(low,air,0.16 if inhale else 0.045)
+		var pulse = smoothstep(0,0.22,t)*(1.0-smoothstep(0.34,1,t))
+		data.encode_s16(i*2,roundi((high-low)*pulse*21300))
+	sample.data = data
+	return sample
+
+var inhaling = true
+
+func breathe(phase,fatigue):
+	var rising = cos(phase)>0.0
+	if rising==inhaling: return
+	inhaling = rising
+	if fatigue<0.36 or muted or effects<=0: return
+	var key = "inhale" if rising else "exhale"
+	base_db[key] = lerpf(-30.0,-16.0,smoothstep(0.36,0.94,fatigue))-(3.0 if rising else 0.0)
+	update_level(key)
+	players[key].pitch_scale = 0.78+0.26*fatigue
+	play(key)
 
 func walk(player,falling):
 	if not player.is_on_floor():

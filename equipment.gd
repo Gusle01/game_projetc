@@ -43,6 +43,10 @@ var aim_offset = Vector3.ZERO
 var slope_roll = 0.0
 var fatigue = 0.0
 var breath_phase = 0.0
+var chest = 0.0
+var crouch = 0.0
+var twist = 0.0
+var squeeze = 0.0
 var windup = 0.0
 var cycle_scale = 1.0
 var brace = 0.0
@@ -249,6 +253,8 @@ const DENIM = preload("res://workshop/denim.res")
 const LEATHER = preload("res://workshop/brown_leather.res")
 const PAINT = preload("res://workshop/rusty_painted_metal.res")
 const SPADE = preload("res://workshop/spade.res")
+const SUPPORT_GRIPS = [preload("res://workshop/spade_support.res"),preload("res://workshop/pick_support.res"),
+	preload("res://workshop/drill_support.res"),preload("res://workshop/drill_support.res")]
 const GRIP_BY_TOOL = [0,2,1,1]
 const GRIPS = [preload("res://workshop/spade_glove.res"),preload("res://workshop/drill_glove.res"),preload("res://workshop/pick_glove.res")]
 const WRIST = Vector3(0.069,-0.014,0.116)
@@ -295,6 +301,9 @@ func equip(index,level=0,attachment=0,quality=0,head_level=0,fitting=0):
 	if not display_only:
 		basis = (Basis.FLIP_X if index==1 else Basis.IDENTITY).scaled(Vector3.ONE*0.23)
 	cart_side = 0.0
+	crouch = 0.0
+	twist = 0.0
+	squeeze = 0.0
 	last_buried = -1.0
 	tracking = false
 	momentum = Vector2.ZERO
@@ -352,10 +361,10 @@ func hands():
 	support.name = "SupportGrip"
 	grip.add_child(support)
 	left_glove = workwear(true)
-	left_cuff = make_hand(support,left_glove)
+	left_cuff = make_hand(support,left_glove,SUPPORT_GRIPS[kind])
 
-func make_hand(parent,material):
-	var glove = part(parent,Vector3.ZERO,GRIPS[GRIP_BY_TOOL[kind]],"70442e")
+func make_hand(parent,material,shape=null):
+	var glove = part(parent,Vector3.ZERO,shape if shape else GRIPS[GRIP_BY_TOOL[kind]],"70442e")
 	material.set_shader_parameter("wrist",WRIST)
 	glove.material_override = material
 	var strap = Node3D.new()
@@ -650,8 +659,18 @@ const UPPER_ARM = 0.79
 const POINT = Vector3(0.325,0.347,0)
 const PICK_CONTACT = Vector3(-0.96,1.34,0.11)
 
+# Rotate the shoulder girdle around the spine. Keep wrist targets in
+# tool space, independent of the body motion and camera aim.
+func shoulder_for(side):
+	var rest = Vector3(0.69,-0.48,0.31) if side==1 else Vector3(-0.59,-0.48,0.18)
+	if reduced: return rest
+	var pivot = Vector3(0,-0.48,0.25)
+	var turn = Basis(Vector3.UP,twist)*Basis(Vector3.BACK,twist*0.29)
+	var lean = Vector3(transfer*0.037,-0.13*crouch+chest,-0.105*crouch-0.061*transfer)
+	return pivot+turn*(rest-pivot)+lean
+
 func elbow_for(wrist,side=1):
-	var shoulder = Vector3(0.69,-0.48,0.31) if side==1 else Vector3(-0.59,-0.48,0.18)
+	var shoulder = shoulder_for(side)
 	var axis = (shoulder-wrist).normalized()
 	var distance = minf(shoulder.distance_to(wrist),UPPER_ARM+FOREARM-0.001)
 	var along = (FOREARM*FOREARM-UPPER_ARM*UPPER_ARM+distance*distance)/(2*distance)
@@ -728,7 +747,32 @@ func animate(dt, swing, speed):
 	var gait = 0.0 if reduced else stride_weight*(1.0-hit)*(1.0-windup)*(1.0-feed)
 	var breath = 0.0 if reduced else (1.0-hit)*(1.0-windup)*(1.0-feed)
 	breath_phase = fmod(breath_phase+dt*(1.72+1.55*fatigue),TAU)
-	var sway = breath*((0.005+0.012*fatigue)*sin(breath_phase)-0.026*fatigue)+gait*0.009*sin(stride_phase*2)
+	var breathing = sin(breath_phase)+0.15*sin(2.0*breath_phase)
+	chest = 0.0 if reduced else (0.006+0.025*fatigue)*breathing
+	var sway = breath*(chest-0.031*fatigue)+gait*0.009*sin(stride_phase*2)
+	# Squat through insertion and rise with the load. The pick counter-rotates
+	# during the backswing, then the driving shoulder follows the strike.
+	var bend = 0.0
+	var turn = 0.0
+	var tension = 0.0
+	if kind==0:
+		bend = smoothstep(0.1,0.74,windup) if windup>0 else 1.0-smoothstep(0.14,0.67,t)
+		turn = 0.085*bend+0.16*lift*(cart_side if cart_side!=0 else -1.0)
+		tension = bend*(0.75+mud*0.23)+0.57*lift
+	elif kind==1:
+		bend = hit*0.31
+		turn = -0.29*load_back+0.19*hit-0.064*rebound
+		tension = 0.41*load_back+hit*resistance
+	else:
+		bend = 0.26*feed
+		turn = -0.12*feed
+		tension = feed*(0.48+0.46*pressure)
+	var response = 1.0-exp(-dt*22.0)
+	crouch = 0.0 if reduced else lerpf(crouch,bend,response)
+	twist = 0.0 if reduced else lerpf(twist,turn,response)
+	squeeze = 0.0 if reduced else lerpf(squeeze,clampf(tension,0,1),response)
+	glove_material.set_shader_parameter("squeeze",squeeze)
+	left_glove.set_shader_parameter("squeeze",squeeze*(0.76 if kind==1 else 0.95))
 	grip.position = Vector3(0.385,-0.439+sway,-0.69)
 	if kind<2:
 		var steel = kind==1
@@ -785,7 +829,10 @@ func animate(dt, swing, speed):
 	grip.position += Vector3(-0.045*transfer,-0.055*torso-0.031*transfer,0.038*torso)*shift
 	grip.rotation.z += shift*(0.065*transfer-0.052*torso)
 	if not reduced:
-		var lag = momentum*shift*(1.0-windup)
+		var free = shift*(1.0-windup)
+		grip.position.z += free*fatigue*chest*0.68
+		grip.rotation.z += free*chest*0.48
+		var lag = momentum*free
 		grip.position += Vector3(lag.x,-lag.y,0)*0.46
 		grip.rotation += Vector3(-lag.y,-lag.x,lag.x*0.45)
 	if not reduced and windup==0 and kind==1:

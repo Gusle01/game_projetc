@@ -181,7 +181,7 @@ func arms(tool,body):
 		if side<0: palm.basis *= Basis.FLIP_X
 		palm.scale *= 0.82
 		var mat = tool.workwear(true)
-		var cuff = tool.make_hand(palm,mat)
+		var cuff = tool.make_hand(palm,mat,preload("res://workshop/barrow_grip.res"))
 		var arm = Node3D.new()
 		rig.add_child(arm)
 		var canvas = tool.part(arm,Vector3.ZERO,tool.canvas_shape(),"34463e")

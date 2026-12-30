@@ -171,6 +171,11 @@ func toggle():
 	game.tool.hide()
 	game.camera.rotation.x = -0.32
 	barrow.body.transform = Transform3D(game.player.basis,ground)
+	last_ground = ground
+	axle_lift = 0.0
+	bank = 0.0
+	handle_pitch = 0.0
+	follow_wheels(ground,0.0,true)
 	arms.rig.show()
 	push_pose()
 
@@ -186,6 +191,56 @@ func park():
 	game.sound.play("thud")
 
 var step_phase = 0.0
+var last_ground = Vector3.ZERO
+var axle_lift = 0.0
+var bank = 0.0
+var handle_pitch = 0.0
+var wheel_probe = PhysicsRayQueryParameters3D.new()
+var clothing_key = []
+
+# Probe each tire at the axle, independently of the central clearance test.
+# The rigid chassis pivots about the axle, keeping both grips on the handles.
+func follow_wheels(ground,dt,snap=false):
+	var yaw = game.player.basis
+	var center = ground+yaw*Vector3(0,0,AXLE.z)
+	var side = yaw.x*0.43
+	var space = get_world_3d().direct_space_state
+	wheel_probe.collision_mask = 1|16
+	var heights = Vector2.ZERO
+	for i in 2:
+		var tire = center+side*(2*i-1)
+		wheel_probe.from = tire+Vector3.UP*0.29
+		wheel_probe.to = tire-Vector3.UP*0.34
+		var hit = space.intersect_ray(wheel_probe)
+		if hit and hit.normal.y>0.55:
+			heights[i] = clampf(hit.position.y-ground.y,-0.18,0.18)
+	var load_ratio = game.haul.load_ratio()
+	var response = 1.0 if snap else 1.0-exp(-dt*(34.0-7.0*load_ratio))
+	var rise = (heights.x+heights.y)*0.5
+	axle_lift = lerpf(axle_lift,rise,response)
+	bank = lerpf(bank,atan2(heights.y-heights.x,0.86),response)
+	var pitch = clampf((ground.y+axle_lift-game.player.position.y)*0.62,-0.14,0.14)
+	handle_pitch = lerpf(handle_pitch,pitch,1.0 if snap else 1.0-exp(-dt*14.0))
+	var gait = 0.0 if game.tool.reduced else sin(step_phase*2.0)*(0.011-0.006*load_ratio)*game.tool.stride_weight
+	var pose = yaw*Basis(Vector3.BACK,bank)*Basis(Vector3.RIGHT,handle_pitch+gait)
+	var axle = center+Vector3.UP*(AXLE.y+axle_lift)
+	barrow.body.transform = Transform3D(pose,axle-pose*AXLE)
+
+func refresh_clothes(load_ratio):
+	var tool = game.tool
+	var damp = snappedf(game.lower_body.damp,0.02)
+	var key = [tool.cloth_dust,tool.glove_mud,tool.abrasion,tool.cloth_tint,damp,load_ratio,tool.reduced]
+	if clothing_key==key: return
+	clothing_key = key
+	for hand in arms.hands:
+		hand[2].set_shader_parameter("squeeze",0.0 if tool.reduced else 0.28+0.62*load_ratio)
+		for mat in [hand[2],hand[3].get_child(0).material_override]:
+			mat.set_shader_parameter("buildup",tool.cloth_dust)
+			mat.set_shader_parameter("smear",tool.glove_mud)
+			mat.set_shader_parameter("abrasion",tool.abrasion)
+			mat.set_shader_parameter("residue",tool.cloth_tint)
+			mat.set_shader_parameter("damp",damp)
+
 
 # Keep the axle fixed while lifting both handles. Cargo changes hands
 # only at the spill point. Saving or parking never stores a tilted pose.
@@ -253,10 +308,12 @@ func tilt(dt):
 func push_pose():
 	var body = barrow.body
 	var load_bias = game.haul.load_ratio()
-	var stride = 0.0 if game.tool.reduced else sin(step_phase)*(0.023-0.009*load_bias)
+	refresh_clothes(load_bias)
+	var stride = 0.0 if game.tool.reduced else sin(step_phase)*(0.023-0.009*load_bias)*game.tool.stride_weight
+	var heave = 0.0 if game.tool.reduced else game.tool.chest*0.47
 	for hand in arms.hands:
 		var side = hand[4]
-		var shoulder = body.to_local(game.player.to_global(Vector3(0.245*side,1.36-0.095*load_bias+stride*side,0.035-0.135*load_bias)))
+		var shoulder = body.to_local(game.player.to_global(Vector3(0.245*side,1.36-0.095*load_bias+stride*side+heave,0.035-0.135*load_bias)))
 		var wrist = hand[0].transform*game.tool.WRIST
 		var delta = shoulder-wrist
 		var pole = Vector3((0.54+load_bias*0.32)*side,-1,0).slide(delta.normalized()).normalized()
@@ -288,11 +345,14 @@ func advance(dt):
 		park()
 		return
 	var b = barrow.body
-	var distance = (ground-b.position).dot(-game.player.basis.z)
+	var distance = (ground-last_ground).dot(-game.player.basis.z)
+	last_ground = ground
 	step_phase = fmod(step_phase+distance*(4.1+0.93*game.haul.load_ratio()),TAU)
-	b.position = ground
-	b.basis = game.player.basis
-	for w in barrow.wheels: w.rotate_x(-distance/0.27)
+	var previous = b.transform
+	follow_wheels(ground,dt)
+	for w in barrow.wheels:
+		var travel = (b.transform*w.position-previous*w.position).dot(-game.player.basis.z)
+		w.rotate_x(-travel/0.27)
 	push_pose()
 
 func supported(path,install=false):

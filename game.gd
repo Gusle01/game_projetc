@@ -842,7 +842,7 @@ func strike_feedback(hit,normal,required,ore,removed,burst,partial,cell):
 	sound.impact(equipped,hit.y,ore>=0,layer,guide.hit_tier,partial,boring)
 	var debris = terrain.strata(hit.y,normal.y)
 	if required==Rules.SOFT: debris = Color("905b36").darkened(0.32*Rules.moisture(self,cell))
-	work_load = minf(1.0,work_load+0.18*tool.resistance)
+	work_load = minf(1.0,work_load+[0.19,0.23,0.17,0.16][equipped]*tool.resistance)
 	tool.embedded = partial and equipped==1
 	if deposits.veins.members.has(cell) and terrain.ores.has(cell):
 		debris = debris.lerp(Color(Catalog.COLORS[terrain.ores[cell]]),0.48)
@@ -954,12 +954,22 @@ func _physics_process(dt):
 	strike.settle(camera,dt,tool.reduced)
 	swing = max(0,swing-dt/stroke_time)
 	step_player(dt)
-	var exertion = 1.0-smoothstep(0.0,0.4,stamina/float(maximum))
-	work_load = maxf(0,work_load-dt*(2 if building.services.ventilated else 1)*(0.085 if swing>0 or strike.duration>0 else 0.38))
-	tool.fatigue = lerpf(tool.fatigue,maxf(exertion,work_load*0.8),1.0-exp(-dt*2.5))
+	update_effort(dt)
 	tool.follow_aim(dt,player.rotation.y,camera.rotation.x)
 	tool.animate(dt,swing,Vector2(player.velocity.x,player.velocity.z).length())
 	lower_body.update_pose(self,dt)
+	sound.breathe(tool.breath_phase,tool.fatigue)
+
+func update_effort(dt):
+	var exertion = 1.0-smoothstep(0.0,0.4,stamina/float(maximum))
+	var pushing = rail.pushing and not rail.blocked and player.velocity.slide(Vector3.UP).length_squared()>0.1
+	var moving_load = haul.load_ratio() if pushing else 0.0
+	var working = swing>0 or strike.duration>0 or pushing
+	var recovery = 0.065 if working else 0.21
+	if building.services.ventilated: recovery *= 2
+	work_load = clampf(work_load+dt*(moving_load*0.24-recovery),0,1)
+	var effort = maxf(exertion,work_load*0.88)
+	tool.fatigue = lerpf(tool.fatigue,effort,1.0-exp(-dt*(2.9 if effort>tool.fatigue else 1.18)))
 
 func step_player(dt):
 	hud.interaction = ""
