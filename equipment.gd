@@ -17,6 +17,20 @@ var ring_rate = 1.26
 var soil_color = Color.WHITE
 var scoop: Node3D
 var grip = Node3D.new()
+var guided_cut = false
+var shadow_rig: Node3D
+const SHADOW_SCALE = 2.65
+
+# The view model is scaled down to fit inside the player. Project only
+# its main solid parts at arm's length so the lamp clears the camera.
+func shadow_part(part_node,local_pose):
+	if display_only: return
+	var caster = MeshInstance3D.new()
+	caster.mesh = part_node.mesh
+	caster.transform = local_pose
+	caster.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	shadow_rig.add_child(caster)
+
 var rear: Node3D
 var support: Node3D
 var left_sleeve: Node3D
@@ -338,7 +352,14 @@ func equip(index,level=0,attachment=0,quality=0,head_level=0,fitting=0):
 	for child in grip.get_children():
 		grip.remove_child(child)
 		child.queue_free()
-	if not display_only: hands()
+	guided_cut = false
+	if not display_only:
+		hands()
+		shadow_rig = Node3D.new()
+		shadow_rig.name = "LampSilhouette"
+		shadow_rig.scale = Vector3.ONE*SHADOW_SCALE
+		shadow_rig.hide()
+		grip.add_child(shadow_rig)
 	if index==0: shovel()
 	elif index==1: pickaxe()
 	else: drill(index==3)
@@ -414,6 +435,7 @@ func blade_material(steel):
 func shovel():
 	var tool = part(grip,Vector3.ZERO,SPADE,"ffffff")
 	tool.material_override = null
+	shadow_part(tool,tool.transform)
 	for i in SPADE.get_surface_count():
 		tool.set_surface_override_material(i,blade_material(false))
 	if rank>0: reinforce_blade()
@@ -445,6 +467,8 @@ func pickaxe():
 	var handle = tube(grip,Vector3.UP*0.16,0.83,0.032,0.027,"925733")
 	handle.mesh.radial_segments = 24
 	handle.scale.z = 1.11
+	shadow_part(head,head.transform)
+	shadow_part(handle,handle.transform)
 	handle.material_override = blade_material(false)
 	handle.material_override.set_shader_parameter("shaft",true)
 	# Oval ferrule below the eye, wood end grain and a driven steel wedge.
@@ -494,6 +518,7 @@ func drill(solar):
 	motor.rotation.x = -PI/2
 	var housing = tube(motor,Vector3.ZERO,0.38,0.105,0.121,casing)
 	housing.mesh.radial_segments = 32
+	shadow_part(housing,motor.transform*housing.transform)
 	var paint = ShaderMaterial.new()
 	paint.shader = preload("res://motor.gdshader")
 	paint.set_shader_parameter("paint",PAINT.albedo_texture)
@@ -547,7 +572,8 @@ func drill(solar):
 	for h in [0.199,0.217]:
 		var band = collar(bit,h,0.006,0.118 if h<0.21 else 0.109,"444b50")
 		band.mesh.radial_segments = 32
-	tube(bit,Vector3.UP*0.38,0.31,0.005,0.066,"444b50")
+	var shaft = tube(bit,Vector3.UP*0.38,0.31,0.005,0.066,"444b50")
+	shadow_part(shaft,motor.transform*bit.transform*shaft.transform)
 	part(bit,Vector3.ZERO,auger(),EDGE[edge_part] if edge_part else ("b78d49" if solar else "bed0d8"))
 	for side in [-1,1]:
 		for j in 3:
@@ -717,8 +743,10 @@ func animate(dt, swing, speed):
 	# swing counts down from 1 to 0 within one strike, even with speed upgrades.
 	var t = 1.0-swing
 	# Lead with the elbows, then transfer the weight into the tool.
-	var gather = 0.72 if kind==1 else 0.62
+	var guided = kind==1 and guided_cut and windup>0 and not reduced
+	var gather = 0.59 if guided else (0.72 if kind==1 else 0.62)
 	var load_back = sin(PI*smoothstep(0.0,gather,windup)) if not reduced else 0.0
+	if guided: load_back *= 0.54
 	# The input windup reaches the face before the terrain breaks.
 	var reach = [0.115,0.105,0.14,0.12][kind]
 	# Compress the grip on contact, then release without rotating the camera
@@ -734,6 +762,10 @@ func animate(dt, swing, speed):
 		# A loaded pick accelerates towards the rock, then stops at contact.
 		var u = smoothstep(0.12,1.0,windup)
 		drive = u*(0.63+0.37*u)
+		if guided:
+			# Set the guide hand, then drive the last part of the arc
+			# quickly. Both paths finish at the same contact and time.
+			drive = 0.31*smoothstep(0.03,0.47,windup)+0.69*smoothstep(0.48,1.0,windup)
 	var hit = drive*(1.0-smoothstep(0.22,0.63 if kind<2 else 0.76,t))
 	if windup>0: hit = drive
 	if kind==0:
@@ -816,6 +848,7 @@ func animate(dt, swing, speed):
 			var arc = sin(hit*PI)
 			var forward = windup>0
 			var path = Vector3(0.067,0.135,0.026) if forward else Vector3(-0.025,-0.045,0.063)
+			if guided: path = Vector3(0.024,0.048,-0.042)
 			grip.position += path*arc*strength
 			grip.position += Vector3(0.022,-0.022,0.066)*rebound
 			grip.position += Vector3(0.012,-0.036,0.060)*lift
@@ -838,6 +871,10 @@ func animate(dt, swing, speed):
 				grip.rotation.x -= 0.096*through
 			grip.position += Vector3(0.067,0.136,0.096)*load_back
 			grip.rotation += Vector3(0.19,-0.08,0.09)*load_back
+			# The heavy end trails the wrists as the forearms change direction.
+			if forward and not reduced:
+				grip.rotation.x += 0.084*sin(TAU*windup)*arc
+				grip.rotation.y -= 0.048*arc
 			grip.position.x -= 0.046*lift
 		else:
 			scoop_soil(t,hit,load_back,strength)
@@ -895,11 +932,13 @@ func animate(dt, swing, speed):
 			flex = 0.036*pulse
 			grip.rotation.z += flex
 			grip.position.z += 0.016*pulse
+	shadow_rig.position = grip.basis.transposed()*grip.position*(SHADOW_SCALE-1.0)
 	# The rear hand drives the tool. The forward hand slides down the pick
 	# on impact, stays behind the shovel blade, or braces the side handle.
 	var slide = hit if not reduced else 0.0
 	if kind==1:
 		var lead = smoothstep(0.04,0.91,slide) if windup>0 else smoothstep(0.13,0.91,slide)
+		if guided: lead = smoothstep(0.27,0.98,slide)
 		support.position = Vector3.UP*(0.262+0.044*load_back-0.086*lead+0.022*pry+0.031*snap)
 	elif kind==0:
 		support.position = Vector3.UP*(0.195-0.014*slide+0.016*lift+0.006*load_back)

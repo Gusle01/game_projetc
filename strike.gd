@@ -56,6 +56,11 @@ func target_cell(t,position,face):
 				best = distance
 	return nearest
 
+# A receding surface moves the hit inward, not across the wall.
+func same_notch(mark,site,face):
+	var offset = site-mark.point
+	return mark.normal.dot(face)>=0.84 and absf(offset.dot(face))<0.24 and offset.slide(face).length_squared()<0.0121
+
 func chip(g,cell,level,hit,face):
 	var cuts = g.terrain.fractures
 	var damage = cuts.get(cell,{}).get("damage",0)+strength(g)
@@ -74,9 +79,7 @@ func chip(g,cell,level,hit,face):
 	var grain = Vector3.ZERO
 	for i in marks.size():
 		var mark = marks[i]
-		if mark.normal.dot(face)<0.84: continue
-		var offset = site-mark.point
-		if absf(offset.dot(face))<0.24 and offset.slide(face).length_squared()<0.0121:
+		if same_notch(mark,site,face):
 			site = mark.point
 			face = mark.normal
 			previous = mark.fraction
@@ -219,6 +222,7 @@ func cancel(g):
 	prompt = ""
 	duration = 0.0
 	g.tool.windup = 0.0
+	g.tool.guided_cut = false
 	g.tool.aim_offset = Vector3.ZERO
 	g.tool.slope_roll = 0.0
 	g.blasting.clear_cracks()
@@ -246,6 +250,13 @@ func advance(g,dt,pressed):
 		prompt = ""
 		point = target.position
 		normal = target.normal
+		g.tool.guided_cut = false
+		if g.equipped==1 and g.terrain.fractures.has(cell):
+			var cut = g.terrain.fractures[cell]
+			for mark in [cut]+cut.get("history",[]):
+				if same_notch(mark,point,normal):
+					g.tool.guided_cut = true
+					break
 		elapsed = 0.0
 		cycle = g.cut_interval(cell,g.Rules.required(g.terrain,cell))
 		duration = cycle*[0.50,0.43,0.30,0.28][g.equipped]

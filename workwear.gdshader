@@ -58,7 +58,8 @@ void fragment(){
 		float grain_height = dot(leather,vec3(0.28,0.57,0.15))+pores*0.24+stitch*0.16;
 		NORMAL = normalize(NORMAL+clamp(vec3(-dFdx(grain_height),dFdy(grain_height),0.0),vec3(-0.14),vec3(0.14)));
 		float crease = smoothstep(0.0,0.006,abs(seam+0.026));
-		vec3 tan_hide = leather*vec3(2.1,2.35,2.05);
+		float nap = smoothstep(0.26,0.69,0.61*pores+0.39*fleck);
+		vec3 tan_hide = mix(leather*vec3(1.65,1.98,1.84),vec3(0.14,0.125,0.105),0.20*nap);
 		ALBEDO = mix(vec3(0.026,0.022,0.019)+leather*0.16,tan_hide,pad)*(0.72+0.42*fleck)*(0.55+0.45*crease);
 		ALBEDO = mix(ALBEDO,vec3(0.57,0.38,0.17),stitch*0.85);
 		float piping = 1.0-smoothstep(0.0006,0.0022,abs(seam+0.029));
@@ -108,5 +109,5 @@ void fragment(){
 	ALBEDO *= 1.0-0.39*wet;
 	ROUGHNESS = mix(ROUGHNESS,0.28,wet*0.86);
 	SPECULAR = 0.19+0.24*wet;
-	EMISSION = ALBEDO*0.13;
+	EMISSION = ALBEDO*0.075;
 }

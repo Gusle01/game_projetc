@@ -49,7 +49,12 @@ void fragment() {
 		edge = smoothstep(0.224,0.287,abs(local.x));
 		metal = 1.0;
 		vec3 brushed = vec3(0.55,0.68,0.75)*(0.18+grain*0.92);
-		base = mix(vec3(0.054,0.079,0.087)+base*0.28,brushed,metal);
+		// Cross-grain oxide on the cheeks, lengthwise polishing on the bevel.
+		float mill = texture(timber,local.xy*vec2(1.2,16.0)+local.z*0.71).g;
+		float oxide = smoothstep(0.18,0.51,grain+0.22*mill)*(1.0-edge);
+		base = mix(brushed*vec3(0.80,0.74,0.67),vec3(0.158,0.098,0.061),oxide*0.42);
+		base = mix(base,vec3(0.42,0.45,0.46)*(0.63+0.56*mill),edge*0.74);
+		packed_map.g = clamp(packed_map.g+0.23*oxide-0.19*edge,0.0,1.0);
 		if (head_tier>0) {
 			float bevel = smoothstep(0.17,0.24,abs(local.x));
 			vec3 core = head_tier==1 ? vec3(0.33,0.19,0.085) : vec3(0.065,0.096,0.135);
@@ -111,5 +116,5 @@ void fragment() {
 	NORMAL_MAP = shaft ? texture(fibres,oak_uv).rgb : texture(relief,UV).rgb;
 	NORMAL_MAP_DEPTH = shaft ? 0.38 : (steel ? 0.64 : 0.92);
 	float sheen = pow(max(0.0,dot(reflect(-VIEW,NORMAL),normalize(vec3(0.35,0.81,0.47)))),5.0);
-	EMISSION = ALBEDO*(0.07+metal*0.05+sheen*0.08)*(1.0-0.6*dirt);
+	EMISSION = ALBEDO*(0.046+metal*0.036+sheen*0.08)*(1.0-0.6*dirt);
 }

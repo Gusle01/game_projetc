@@ -556,20 +556,25 @@ func _exit_tree():
 	if slot>0: AudioServer.remove_bus(slot)
 
 var last_size = -1.0
+var last_span = -1.0
 
-func space(amount,room,openness=0.0,depth=0.0):
+func space(amount,room,openness=0.0,depth=0.0,span=1.0):
+	# Early reflections depend on the nearest opposing walls, while
+	# the length of the decay still follows the entire excavated volume.
+	var width = 1.0 if room else smoothstep(1.0,8.0,span)
 	var size = lerpf(0.78,1.0,openness) if room else openness*0.75
 	var deep = smoothstep(12.0,420.0,depth)
 	size += deep*0.12*(1.0-size)
 	var wet = amount*lerpf(0.23,0.48,size)*echo_level/100.0
-	if is_equal_approx(last_mix,wet) and room==last_room and is_equal_approx(size,last_size): return
+	if is_equal_approx(last_mix,wet) and room==last_room and is_equal_approx(size,last_size) and width==last_span: return
+	last_span = width
 	last_size = size
 	last_mix = wet
 	last_room = room
-	reverb.predelay_msec = lerpf(19,61,size)
-	reverb.damping = lerpf(0.68,0.36,size)
+	reverb.predelay_msec = lerpf(11,43,size)+18.0*width
+	reverb.damping = lerpf(0.65,0.36,size)+0.075*(1.0-width)
 	reverb.room_size = lerpf(0.46,0.90,size)
-	reverb.spread = lerpf(0.42,1.0,size)
+	reverb.spread = lerpf(0.32,0.85,size)+0.15*width
 	reverb.hipass = lerpf(0.18,0.04,size)
 	reverb.wet = wet
 	sync_echo()

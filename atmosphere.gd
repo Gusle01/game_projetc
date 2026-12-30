@@ -21,6 +21,39 @@ var focus_time = 0.0
 var reach = 1.0
 var spot = 0.0
 var base_energy = 0.0
+const LAMP_ORIGIN = Vector3(0.094,0.126,0.045)
+var focus_ray = PhysicsRayQueryParameters3D.new()
+var reflector = GradientTexture2D.new()
+var previous_yaw = 0.0
+var previous_pitch = 0.0
+var head_lag = Vector2.ZERO
+var tracking_head = false
+
+func aim_reflector(dt):
+	var tool = game.tool
+	var yaw = game.player.rotation.y
+	var pitch = game.camera.rotation.x
+	var delta = Vector2(pitch-previous_pitch,wrapf(yaw-previous_yaw,-PI,PI))
+	previous_pitch = pitch
+	previous_yaw = yaw
+	var active = beam.visible and not tool.reduced and dt>0
+	if active and tracking_head and delta.length()<0.45:
+		var target = (-delta*(0.026/dt)).limit_length(0.065)
+		head_lag = head_lag.lerp(target,1.0-exp(-dt*19.0))
+	else:
+		head_lag = Vector2.ZERO
+	tracking_head = active
+	var motion = Vector2.ZERO
+	if active:
+		motion = head_lag+Vector2(0.012*sin(tool.stride_phase*2.0),0.016*cos(tool.stride_phase))*tool.stride_weight
+		motion += Vector2(-0.032*tool.crouch,0.063*tool.twist)
+	# Cant the lamp down to meet the reticle at working distance.
+	motion = motion*(1.0-spot*0.84)+Vector2(-LAMP_ORIGIN.y,LAMP_ORIGIN.x)*lerpf(0.55,0.14,reach)
+	beam.rotation = Vector3(motion.x,motion.y,0)
+	var axis = -beam.basis.z
+	game.terrain.mat.set_shader_parameter("lamp_axis",axis)
+	dust.mesh.material.set_shader_parameter("lamp_axis",axis)
+
 
 func focus_lamp(dt,pressed):
 	var target = 1.0 if pressed and beam.visible else 0.0
@@ -28,10 +61,9 @@ func focus_lamp(dt,pressed):
 	beam.spot_angle = lerpf(lerpf(48.0,34.0,reach),lerpf(28,16,reach),spot)
 	beam.spot_range = (lerpf(8.0,14.0,reach) if game.graphics.quality>0 else 12.0)+spot*5.0
 	beam.light_energy = base_energy*(1.0+spot*(0.19+0.6*reach))
-	beam.light_color = Color("fff2da").lerp(Color("eff6ff"),spot)
-	# The small motion is confined to the reflector, never the aiming ray.
-	var gait = 0.0 if game.tool.reduced else game.tool.stride_weight
-	beam.rotation = Vector3(0.012*sin(game.tool.stride_phase*2.0)*gait,0.016*cos(game.tool.stride_phase)*gait,0)*(1.0-spot)
+	beam.light_color = Color("fff9ed").lerp(Color("f3f8ff"),spot)
+	aim_reflector(dt)
+	if beam.light_projector!=null: beam.light_energy *= 1.74
 	game.terrain.mat.set_shader_parameter("spot_focus",spot)
 
 
@@ -46,8 +78,9 @@ func focus(dt,active):
 	if focus_time<=0:
 		focus_time = 1.0/12
 		var eye = game.camera.global_position
-		var ray = PhysicsRayQueryParameters3D.create(eye,eye-game.camera.global_basis.z*7,1)
-		var hit = game.get_world_3d().direct_space_state.intersect_ray(ray)
+		focus_ray.from = eye
+		focus_ray.to = eye-game.camera.global_basis.z*7
+		var hit = game.get_world_3d().direct_space_state.intersect_ray(focus_ray)
 		focus_target = smoothstep(1.0,5.0,eye.distance_to(hit.position)) if hit else 1.0
 	reach = lerpf(reach,focus_target,1.0-exp(-dt*6))
 
@@ -55,8 +88,18 @@ func setup(owner):
 	game = owner
 	advanced = RenderingServer.get_current_rendering_method()=="forward_plus" and DisplayServer.get_name()!="headless"
 	process_mode = Node.PROCESS_MODE_PAUSABLE
+	focus_ray.collision_mask = 1
+	# A radial projector preserves shadowing in the bright central spot.
+	reflector.width = 128
+	reflector.height = 128
+	reflector.fill = GradientTexture2D.FILL_RADIAL
+	reflector.fill_from = Vector2(0.5,0.5)
+	reflector.fill_to = Vector2(1,0.5)
+	reflector.gradient = Gradient.new()
+	reflector.gradient.offsets = PackedFloat32Array([0,0.14,0.29,0.47,0.78,1])
+	reflector.gradient.colors = PackedColorArray([Color.WHITE,Color("fcfcfa"),Color("e0e0db"),Color("b8b6b1"),Color("95918b"),Color("78756e")])
 	game.camera.add_child(beam)
-	beam.position = Vector3(0,0.14,0.06)
+	beam.position = LAMP_ORIGIN
 	beam.light_color = Color("fff2da")
 	beam.light_cull_mask = 1
 	beam.spot_range = 12.0
@@ -65,7 +108,7 @@ func setup(owner):
 	beam.spot_attenuation = 0.6
 	beam.shadow_bias = 0.045
 	beam.shadow_normal_bias = 0.9
-	beam.shadow_opacity = 0.76
+	beam.shadow_opacity = 0.88
 	beam.shadow_blur = 1.4
 	game.camera.add_child(fill)
 	fill.position = Vector3(-0.18,0.24,-0.22)
@@ -83,6 +126,8 @@ func setup(owner):
 	env.fog_sun_scatter = 0.0
 	art.build(game,self)
 	setup_dust()
+	game.terrain.mat.set_shader_parameter("lamp_origin",LAMP_ORIGIN)
+	dust.mesh.material.set_shader_parameter("lamp_origin",LAMP_ORIGIN)
 	seepage.setup(game,self)
 	update(0.0)
 
@@ -129,6 +174,7 @@ func layer(depth):
 var acoustic_cell = Vector3i.ZERO
 var acoustic_revision = -1
 var openness = 0.0
+var enclosing_span = 1.0
 
 # Sample the same grid the player excavates. One long shaft alone should
 # sound narrower than a chamber with comparable length in several axes.
@@ -139,12 +185,14 @@ func cavity_size():
 	acoustic_cell = cell
 	acoustic_revision = terrain.revision
 	var volume = 1.0
+	enclosing_span = 15.0
 	for axis in terrain.AXES:
 		var span = 1
 		for side in terrain.SIGNS:
 			for i in range(1,8):
 				if terrain.solid(cell+axis*side*i): break
 				span += 1
+		enclosing_span = minf(enclosing_span,span)
 		volume *= span
 	openness = smoothstep(1.5,9.0,pow(volume,1.0/3.0))
 	return openness
@@ -213,10 +261,14 @@ func update(dt):
 	env.fog_light_color = Color("536994").lerp(Color("b7c9d5"),town.daylight).lerp(Color("ffbb82"),gold*0.75) if haze>0 else palette.lerp(Color("313538"),0.52)
 	game.terrain.mat.set_shader_parameter("rain",town.weather.rain)
 	beam.visible = enabled and blend>0.01
-	beam.shadow_enabled = shadows and beam.visible
+	var cast = shadows and beam.visible
+	if beam.shadow_enabled!=cast: beam.shadow_enabled = cast
+	var profile = reflector if cast else null
+	if beam.light_projector!=profile: beam.light_projector = profile
+	if game.tool.shadow_rig: game.tool.shadow_rig.visible = cast and quality==2
 	focus(dt,beam.visible and not quiet and quality>0)
 	# Close walls catch a broader, softer penumbra than distant rock.
-	beam.shadow_blur = lerpf(2.1,1.15,reach)
+	beam.shadow_blur = lerpf(1.55,1.08,reach)
 	beam.shadow_normal_bias = lerpf(0.38,0.77,reach)
 	beam.spot_angle_attenuation = lerpf(0.82,1.18,reach)
 	game.terrain.mat.set_shader_parameter("beam_focus",reach)
@@ -225,13 +277,13 @@ func update(dt):
 	focus_lamp(dt,can_focus and game.keys.down(game.keys.CANCEL))
 	var mineral_haze = Color("ffd9ac").lerp(Color("83abd1"),deep)
 	fill.light_color = mineral_haze.lerp(palette,0.22)
-	fill.light_energy = blend*lerpf(0.33,0.23,deep)
+	fill.light_energy = blend*lerpf(0.28,0.20,deep)*(0.46+0.54*brightness/100.0 if enabled else 0.28)
 	game.lamp.light_energy = blend*(0.22 if enabled else 0.12)*(1.0-deep*0.26)
 	var power = blend*brightness*0.01*lerpf(0.68,1.0,reach) if enabled else 0.0
 	game.terrain.mat.set_shader_parameter("lamp_power",power)
 	dust.mesh.material.set_shader_parameter("lamp_power",power)
 	var floating = quality>0 and blend>0.7 and not quiet and not inside and DisplayServer.get_name()!="headless"
-	var motes = 155 if quality==2 else 72
+	var motes = 128 if quality==2 else 58
 	if dust.amount!=motes: dust.amount = motes
 	dust.mesh.material.set_shader_parameter("shaft_tint",mineral_haze)
 	var water = depth>8 and not inside and zone not in [6,8]
@@ -249,4 +301,5 @@ func update(dt):
 	dust.visible = floating
 	dust.emitting = floating
 	art.show_room(room)
-	game.sound.space(blend,room>=0,cavity_size() if blend>0 else 0.0,depth)
+	var space = cavity_size() if blend>0 else 0.0
+	game.sound.space(blend,room>=0,space,depth,enclosing_span)

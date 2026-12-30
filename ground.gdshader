@@ -33,6 +33,8 @@ uniform vec4 spade_cut = vec4(0.0);
 uniform vec3 spade_normal;
 uniform vec3 spade_axis;
 uniform float lamp_power = 0.0;
+uniform vec3 lamp_origin;
+uniform vec3 lamp_axis = vec3(0,0,-1);
 uniform float beam_focus = 1.0;
 uniform int source_count = 0;
 uniform vec4 sources[3];
@@ -173,6 +175,18 @@ void fragment() {
 	float split = abs(sin(bedding*4.7));
 	float crack = fracture_mask*depth_mix*(1.0-smoothstep(0.018,0.12,split))*close;
 	float calcite = depth_mix*(1.0-smoothstep(0.012,0.09,abs(split-0.17)))*smoothstep(0.39,0.63,coarse.g)*close;
+	// Dry mineral crust and damp, freshly exposed slate share the
+	// existing triplanar samples. Preserve fine grains in low light.
+	float saturation = smoothstep(9.0,155.0,depth_m);
+	float crust = smoothstep(0.41,0.74,coarse.g+0.23*grit-0.18*vein);
+	float fissures = smoothstep(0.25,0.76,vein+0.32*(1.0-cavity));
+	float film_mask = smoothstep(0.25,0.76,0.60*coarse.b+0.44*chips.g+0.22*fissures);
+	float moisture = depth_mix*film_mask*(0.18+0.57*saturation)*(groundwater ? 1.0 : 0.0);
+	wet = clamp(wet*(0.48+0.52*film_mask)+moisture,0.0,1.0);
+	float ash = dot(base,vec3(0.27,0.62,0.11));
+	base = mix(base,vec3(ash)*vec3(1.06,1.03,0.96),depth_mix*(0.25+0.45*crust));
+	base *= 1.0+depth_mix*close*(0.32*grit+0.13*crust-0.24*fissures);
+	rough = mix(rough,0.34+0.25*chips.r,moisture);
 	float seep = depth_mix*(1.0-abs(n.y))*smoothstep(0.62,0.86,noise2(vec2((world.x+world.z)*4.8,world.y*0.32))+grit*0.16);
 	wet = min(1.0,wet+0.58*seep);
 	if (flowing && seep>0.06 && dist<7.0) {
@@ -345,7 +359,9 @@ void fragment() {
 	// A focused reflector inside a wider pool of light. Use view angle so
 	// changing FOV or aspect ratio does not change the physical beam width.
 	if (lamp_power>0.0) {
-		float r = length(VIEW.xy)/max(0.01,VIEW.z)*mix(0.77,1.0,beam_focus);
+		vec3 ray = VERTEX-lamp_origin;
+		float along = dot(ray,lamp_axis);
+		float r = length(ray-lamp_axis*along)/max(0.01,along)*mix(0.77,1.0,beam_focus);
 		r *= 1.0+spot_focus*0.86;
 		float core = 1.0-smoothstep(0.12,0.37,r);
 		float spill = 1.0-smoothstep(0.31,0.82,r);
@@ -353,7 +369,7 @@ void fragment() {
 		float diffuse = max(0.0,dot(NORMAL,VIEW));
 		// Leave shadowing to the spotlight. Limit the unshadowed bounce
 		// component so recesses in the rock stay dark.
-		float beam = (0.26*core+0.15*spill)*reach*lamp_power*mix(0.39,1.0,cavity);
+		float beam = (0.14*core+0.083*spill)*reach*lamp_power*mix(0.39,1.0,cavity);
 		EMISSION += (base*vec3(1.0,0.93,0.81)+vec3(0.012))*beam*(0.17+0.83*diffuse);
 		EMISSION += vec3(1.0,0.98,0.92)*pow(diffuse,32.0)*wet*beam*0.23;
 	}
