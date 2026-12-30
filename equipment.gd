@@ -724,7 +724,7 @@ func animate(dt, swing, speed):
 	# Compress the grip on contact, then release without rotating the camera
 	# or delaying the next input. Hard ore holds the edge a little longer.
 	var compression = 0.0
-	if not reduced and kind!=0:
+	if not reduced and kind>=2:
 		var hold = 0.16 + resistance*0.10
 		compression = resistance*smoothstep(0.0,reach,t)*(1.0-smoothstep(hold,hold+0.13,t))
 		if t>reach and t<0.40:
@@ -738,9 +738,23 @@ func animate(dt, swing, speed):
 	if windup>0: hit = drive
 	if kind==0:
 		hit = smoothstep(0.02,0.46,windup) if windup>0 else 1.0-smoothstep(0.26,0.65,t)
-	if kind==1 and windup==0: hit = 1.0-smoothstep(0.08,0.87,t)
+	# Work in the unwarped time remaining after impact. A lodged point
+	# stops the head while the hands load the shaft. A broken face yields.
+	var lodged = kind==1 and embedded and not reduced and windup==0 and swing>0
+	var hardness = clampf(resistance,0.45,1.4)
+	var release_at = 0.22+0.11*hardness
+	var pry = 0.0
+	var snap = 0.0
+	if kind==1 and windup==0:
+		hit = 1.0-smoothstep(0.08,0.87,t)
+		if lodged:
+			hit = 1.0-smoothstep(release_at,0.93,t)
+			pry = smoothstep(0.055,release_at,t)*(1.0-smoothstep(release_at,release_at+0.17,t))
+			snap = sin(PI*smoothstep(release_at,release_at+0.30,t))
+
 	var rebound = sin(PI*smoothstep(0.22,0.58,t))*resistance
 	var lift = sin(PI*smoothstep(0.42,1,t))
+	if lodged: rebound = 0.36*snap
 	if reduced: rebound = 0.0
 	var strength = 0.32 if reduced else 1.0
 	hit *= strength
@@ -753,6 +767,7 @@ func animate(dt, swing, speed):
 	# Drive both elbows from the trunk. The contact point remains fixed
 	# while the upper body follows through and recovers after the strike.
 	var effort = (0.63*load_back+hit*resistance-0.41*lift) if kind<2 else feed*0.47
+	if lodged: effort -= 0.57*pry+0.94*snap
 	transfer = 0.0 if reduced else lerpf(transfer,effort,1.0-exp(-dt*15.0))
 	torso = 0.0 if reduced else lerpf(torso,burden,1.0-exp(-dt*5.0))
 	var gait = 0.0 if reduced else stride_weight*(1.0-hit)*(1.0-windup)*(1.0-feed)
@@ -774,6 +789,10 @@ func animate(dt, swing, speed):
 		bend = hit*0.31
 		turn = -0.29*load_back+0.19*hit-0.064*rebound
 		tension = 0.41*load_back+hit*resistance
+		if lodged:
+			turn -= 0.15*pry+0.24*snap
+			bend -= 0.12*pry+0.17*snap
+			tension = 0.52*hit+0.65*pry+0.21*snap
 	else:
 		bend = 0.26*feed
 		turn = -0.12*feed
@@ -803,15 +822,20 @@ func animate(dt, swing, speed):
 			var angle = hit-0.062*arc*strength if forward else hit+0.05*arc*strength
 			grip.basis = Basis.from_euler(Vector3(-0.52,0.79,0.49)).slerp(contact,angle)
 			grip.rotation.x += 0.12*rebound+0.08*lift
-			if embedded and not reduced and windup==0:
-				# Lever around the buried point before pulling the head free.
-				var bite = smoothstep(0.0,0.09,t)*(1.0-smoothstep(0.21,0.37,t))
-				var pry = sin(PI*smoothstep(0.06,0.34,t))
-				grip.rotation.z += 0.19*pry-0.13*rebound
-				var tip = Vector3(0,0,-1.32-0.065*bite)+aim_offset
-				grip.position = grip.position.lerp(tip-grip.basis*POINT,bite)
-				grip.position += Vector3(0.039,0.016,0.085)*rebound
-				compression *= 1.0-bite
+			if lodged:
+				# The projected contact stays fixed until the point breaks free.
+				var depth = (0.043+0.023*hardness)*smoothstep(0.0,0.075,t)
+				var lock = 1.0-smoothstep(release_at,release_at+0.135,t)
+				var pivot = (Vector3(0,0,-1.32)+aim_offset)*(1.0+depth/1.32)
+				grip.rotation.z += (0.19+0.068*hardness)*pry-0.125*snap
+				grip.rotation.x -= 0.10*pry
+				grip.position = grip.position.lerp(pivot-grip.basis*POINT,lock)
+				grip.position += Vector3(0.044,-0.042,0.155)*snap*hardness
+			elif not reduced and windup==0:
+				# Follow through the broken face, then catch the weight low.
+				var through = sin(PI*smoothstep(0.0,0.36,t))
+				grip.position += Vector3(-0.018,-0.064,-0.090)*through
+				grip.rotation.x -= 0.096*through
 			grip.position += Vector3(0.067,0.136,0.096)*load_back
 			grip.rotation += Vector3(0.19,-0.08,0.09)*load_back
 			grip.position.x -= 0.046*lift
@@ -876,7 +900,7 @@ func animate(dt, swing, speed):
 	var slide = hit if not reduced else 0.0
 	if kind==1:
 		var lead = smoothstep(0.04,0.91,slide) if windup>0 else smoothstep(0.13,0.91,slide)
-		support.position = Vector3.UP*(0.262+0.044*load_back-0.086*lead)
+		support.position = Vector3.UP*(0.262+0.044*load_back-0.086*lead+0.022*pry+0.031*snap)
 	elif kind==0:
 		support.position = Vector3.UP*(0.195-0.014*slide+0.016*lift+0.006*load_back)
 	else:
