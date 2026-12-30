@@ -611,8 +611,7 @@ func sale_kept(kind,common):
 	return mini(bag.count(kind),sale_limit(kind,common))
 
 func sale_value(kind,count,common):
-	if common: return quality.market(kind,count*Catalog.VALUES[kind])
-	return quality.sell_amount(kind,count)
+	return quality.sell_amount(kind,count,true,common)
 
 func total(kept=null,common=false):
 	var sum = 0
@@ -681,10 +680,10 @@ func trade(i,batches=1,common=false):
 			travel.debt -= paid
 			amount -= paid
 			cash += amount
-			if not common:
-				var sold_counts = {}
-				for k in quality.bag: sold_counts[k] = bag.count(k)-kept.count(k)
-				quality.settle(sold_counts)
+			var sold_counts = {}
+			for k in bag: sold_counts[k] = sold_counts.get(k,0)+1
+			for k in kept: sold_counts[k] -= 1
+			quality.settle(sold_counts,common)
 			bag = kept
 			message(Loc.t("판매 완료   +%d원") % amount + (Loc.t("   ·   구조비 −%d원") % paid if paid else "") + (Loc.t("   ·   %d개 보관") % kept.size() if not kept.is_empty() else ""))
 		1:
@@ -776,8 +775,9 @@ func collect_item(key):
 		message(Loc.t("가방이 가득 찼어요   ·   Tab 가방   /   V 탐험 준비"))
 		return
 	var q = deposits.loose[key].grade
+	var tag = deposits.loose[key].appraisal(deposits.world_seed)
 	var kind = deposits.take(key)
-	quality.add(kind,q)
+	quality.add(kind,q,quality.bag,tag)
 	if key is Vector3i:
 		career.collect(kind,key)
 		trail.record(kind,q)

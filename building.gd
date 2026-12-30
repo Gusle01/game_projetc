@@ -278,13 +278,16 @@ func transfer(kind,deposit):
 	var items = placed[selected].items
 	if not placed[selected].has("grades"): placed[selected].grades = {}
 	var grades = placed[selected].grades
+	if not placed[selected].has("specimens"): placed[selected].specimens = {}
+	var tags = placed[selected].specimens
+	var quality = game.quality
 	if deposit:
 		if items.size()>=20 or game.social.free_count(kind)<=0 or kind in game.Catalog.CHESTS: return
-		game.quality.add(kind,game.quality.take(game.bag,kind,true),grades)
+		quality.move_one(game.bag,kind,quality.bag,quality.specimens,grades,tags)
 		items.append(kind)
 	else:
 		if game.bag.size()>=game.capacity or not items.has(kind): return
-		game.quality.add(kind,game.quality.take(items,kind,true,grades))
+		quality.move_one(items,kind,grades,tags,quality.bag,quality.specimens)
 		game.bag.append(kind)
 	game.SaveData.write(game)
 	game.menu.refresh()

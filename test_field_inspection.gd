@@ -42,7 +42,9 @@ func run():
 	scroll.button_index = MOUSE_BUTTON_WHEEL_UP
 	scroll.pressed = true
 	g._input(scroll)
-	assert(field.zoom>1.0)
+	assert(field.zoom>1.0 and not field.lens.visible)
+	g._input(scroll)
+	assert(field.lens.visible)
 	var aim = g.camera.transform
 	g._input(motion)
 	assert(field.yaw>0 and g.camera.transform==aim)

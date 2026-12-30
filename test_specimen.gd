@@ -70,7 +70,15 @@ func run():
 		var sample = g.deposits.graded(kind,3)
 		var portion = g.assay.sample(g.deposits.world_seed,kind,3)
 		assert(is_equal_approx(sample.material_override.get_shader_parameter("purity"),float(portion.y)/portion.x))
-		for child in sample.get_children(): assert(child.material_override==sample.material_override)
+		var hosts = 0
+		for child in sample.get_children():
+			if child.material_override==g.deposits.host_material:
+				hosts += 1
+				assert(child.mesh==g.deposits.nugget(100+kind))
+				assert(child.material_override.albedo_texture!=null)
+			else:
+				assert(child.material_override==sample.material_override)
+		assert(hosts==1)
 		sample.free()
 	g.free()
 	for i in 8: await process_frame

@@ -229,8 +229,7 @@ func send(preview=false):
 	if sent>0:
 		while game.quality.cargo.size()<cargo.size(): game.quality.cargo.append(0)
 		for kind in shipment:
-			var q = game.quality.bag.get(kind,[0]).back()
-			game.quality.cargo.append(game.quality.pop_grade(kind,q))
+			game.quality.ship(kind)
 		cargo.append_array(shipment)
 		game.bag = kept
 		finish(Loc.t("지상으로 %d개 발송   ·   창고 %d / %d") % [sent,cargo.size(),CAPACITY[freight]])
@@ -256,7 +255,8 @@ func transfer(kind,to_bag,all_available):
 	else:
 		while game.quality.cargo.size()<cargo.size(): game.quality.cargo.append(0)
 		for i in count:
-			game.quality.cargo.append(game.quality.take(game.bag,kind,true))
+			game.quality.ship(kind)
+			game.bag.erase(kind)
 			cargo.append(kind)
 	finish((Loc.t("가방으로 %d개 옮겼어요") if to_bag else Loc.t("창고로 %d개 옮겼어요")) % count)
 	return count
@@ -272,6 +272,7 @@ func sell():
 		if game.held.has(cargo[i]): continue
 		cargo.remove_at(i)
 		if i<game.quality.cargo.size(): game.quality.cargo.remove_at(i)
+		if i<game.quality.cargo_tags.size(): game.quality.cargo_tags.remove_at(i)
 	game.cash += amount
 	game.guide.sold = true
 	finish(Loc.t("창고 판매 완료   +%d원") % amount)

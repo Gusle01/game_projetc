@@ -22,10 +22,12 @@ func run():
 		# On a cave lip the capsule (radius 0.32 m) can stand on an edge
 		# while the ray through its center points into empty space.
 		if hit.is_empty() and game.player.is_on_floor():
-			var normal = game.player.get_floor_normal()
-			var offset = Vector3(-normal.x,0,-normal.z).normalized()*0.28
-			query.to += offset
-			hit = game.get_world_3d().direct_space_state.intersect_ray(query)
+			# Aim around the landing, including the corner of a cave lip.
+			# A diagonal floor normal can point along a gap between faces.
+			for i in 12:
+				query.to = origin+Vector3.DOWN*3.6+Vector3.RIGHT.rotated(Vector3.UP,TAU*i/12)*1.25
+				hit = game.get_world_3d().direct_space_state.intersect_ray(query)
+				if hit and hit.collider==game.terrain: break
 		assert(hit and hit.collider==game.terrain,"seed=%d step=%d origin=%s floor=%s hit=%s" % [game.deposits.world_seed,step,origin,game.player.get_floor_normal(),hit])
 		var start = Time.get_ticks_usec()
 		game.dig(hit.position-hit.normal*0.35)

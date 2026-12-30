@@ -31,6 +31,11 @@ static func sample(world,kind,grade):
 	var fraction = FEED[kind]*(0.78+posmod(seed_value>>10,45)*0.01)+grade*0.067
 	return Vector2i(grams,roundi(grams*minf(0.92,fraction)))
 
+# A completed examination certifies the original sample once.
+static func premium(lot,cut):
+	var weight = clampf((lot.x-520)/1020.0,0,1)
+	return 9+roundi(10*weight+14.0*lot.y/lot.x)+[0,-7,9][cut]
+
 # Use the same highest-first order as the shop. No changes until settlement.
 func quote(g,kind,step):
 	if not FEED.has(kind) or step<0 or step>STEPS: return {}

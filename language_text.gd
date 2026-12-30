@@ -2,6 +2,10 @@ extends RefCounted
 
 # Korean source text → English, Japanese
 const TEXT = {
+	"현장 감정가": ["Field value","現場査定額"],
+	"감정 완료  +%d%%": ["Appraised  +%d%%","査定済み  +%d%%"],
+	"솔질 완료 시  +%d%%": ["Fully brushed  +%d%%","ブラシ完了で  +%d%%"],
+	"마우스 회전  ·  휠 확대경": ["Mouse rotate  ·  Wheel loupe","マウス 回転  ·  ホイール 拡大鏡"],
 	"망치와 정": ["Hammer & chisel","ハンマーとたがね"],
 	"망치와 정  ·  %d/%d": ["Hammer & chisel  ·  %d/%d","ハンマーとたがね  ·  %d/%d"],
 	"[%s] 길게 · 정밀 채굴": ["Hold [%s] · Precision mining","[%s] 長押し · 精密採掘"],

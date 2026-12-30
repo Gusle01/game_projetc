@@ -182,6 +182,10 @@ func describe(g,id):
 		var sellable = count-g.sale_kept(id,menu.common_mode())
 		var value = g.sale_value(id,sellable,menu.common_mode())
 		uses.append(Loc.t("거래 전 금액 %s   ·   보너스와 구조비 별도")%g.hud.money(value))
+	for grade in range(4,-1,-1):
+		var tag = g.quality.tag_at(id,grade)
+		if tag>=3:
+			uses.append(g.quality.label(grade)+"   ·   "+Loc.t("감정 완료  +%d%%")%floori(tag/3.0))
 	if g.quality.bag.has(id): uses.append_array(g.quality.breakdown(id,count))
 	if g.quality.first.has(id):
 		var first = g.quality.first[id]

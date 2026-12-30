@@ -322,8 +322,8 @@ func release(key,kind,obj,pos,q=0,cut=0):
 	add_child(body)
 	return body
 
-func drop(kind,pos,q=0):
-	var body = release(next_id,kind,graded(kind,q),pos,q)
+func drop(kind,pos,q=0,cut=0):
+	var body = release(next_id,kind,graded(kind,q),pos,q,cut)
 	next_id += 1
 	return body
 
@@ -637,7 +637,8 @@ func crystal(kind):
 			var y = [-0.75,-0.51,0.28 if kind==13 else 0.52,0.92][row]
 			var point = Vector3.RIGHT.rotated(Vector3.UP,angle)*radius
 			point.y = height*(y+0.11*sin(angle+kind)*radius/width+0.055*cos(kind*0.67+j*2.4))
-			point.x += width*y*0.19
+			point.x += width*y*(0.19+0.13*cos(kind))
+			point.z *= 0.86+0.17*sin(kind*2.2)
 			ring.append(point)
 		for j in sides:
 			var k = (j+1)%sides
@@ -661,6 +662,25 @@ func set_purity(mat,kind,q):
 	var portion = Assay.sample(world_seed,kind,q)
 	mat.set_shader_parameter("purity",float(portion.y)/portion.x)
 
+var host_material
+
+func add_host(obj,kind,gem):
+	if not host_material:
+		host_material = StandardMaterial3D.new()
+		host_material.albedo_texture = preload("res://nature/rock_face.res")
+		host_material.albedo_color = Color("ada49a")
+		host_material.uv1_triplanar = true
+		host_material.uv1_scale = Vector3.ONE*2.3
+		host_material.roughness = 0.94
+	var host = MeshInstance3D.new()
+	host.mesh = nugget(100+kind)
+	host.material_override = host_material
+	host.position = Vector3(0.045*sin(kind),-0.15 if gem else -0.086,-0.042)
+	host.scale = Vector3(1.06+0.14*cos(kind),0.66,0.91)
+	host.rotation = Vector3(0.23*sin(kind),kind*1.27,0.29*cos(kind))
+	host.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	obj.add_child(host)
+
 func loot_model(kind):
 	var obj = model(kind)
 	var gem = kind in [2,4,5,13,32,34,35,37,38,41,44,46,53]
@@ -683,6 +703,7 @@ func loot_model(kind):
 		else:
 			child.material_override.metallic = 0.48
 			child.material_override.roughness = 0.34
+	if Assay.FEED.has(kind): add_host(obj,kind,gem)
 	return obj
 
 # The diagonal shared by both triangles is on the smoothed terrain surface.

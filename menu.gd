@@ -443,9 +443,11 @@ func discard_one(kind=-1):
 	if kind<0 or kind in game.Catalog.CHESTS or kind==game.Catalog.SEALED: return
 	if game.bag.count(kind)<=game.reserved(kind): return
 	var q = drop_grade(kind)
+	var tag = game.quality.tag_at(kind,q)
 	game.quality.pop_grade(kind,q)
 	game.bag.erase(kind)
-	game.deposits.drop(kind,game.player.position+Vector3.UP*0.88,q)
+	var piece = game.deposits.drop(kind,game.player.position+Vector3.UP*0.88,q,tag%3)
+	if tag>=3: piece.clean_to(1.0)
 	game.SaveData.write(game)
 	refresh()
 	info.text = Loc.t("%s 1개를 내려놓았습니다") % game.LOOT[kind]

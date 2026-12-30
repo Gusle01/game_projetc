@@ -18,10 +18,13 @@ uniform int ore_id = -1;
 uniform bool coin = false;
 uniform bool rough_ore = false;
 uniform bool crystal = false;
+instance uniform float damage = 0.0;
 varying vec3 local;
+varying vec3 eye_local;
 
 void vertex() {
 	local = VERTEX;
+	eye_local = transpose(mat3(MODELVIEW_MATRIX)) * -(MODELVIEW_MATRIX*vec4(VERTEX,1.0)).xyz;
 }
 
 void fragment() {
@@ -92,7 +95,13 @@ void fragment() {
 		body = mix(body*(0.85+0.19*purity+0.16*clear_coat),earth*(0.5+grain.r),clay);
 		lustre *= (1.0-clay)*(0.78+0.53*purity);
 		if (crystal) {
-			float inclusion = smoothstep(0.61,0.76,pocket)*(1.0-purity);
+			// Deeper inclusions shift relative to the surface as the specimen turns.
+			vec3 eye = normalize(eye_local);
+			vec4 core = texture(geology,3.3*(sample_at+0.047*eye.xy));
+			float inclusion = smoothstep(0.56,0.74,core.g+0.18*core.a)*(1.0-purity);
+			float scatter = smoothstep(0.32,0.72,core.b)*(1.0-clay);
+			body += tint*(0.34*scatter+0.24*rim);
+			lustre += vec3(0.29,0.37,0.42)*scatter;
 			body = mix(body,vec3(0.062,0.051,0.038),inclusion);
 			body += tint*pow(facet,4.0)*0.22*purity;
 		}
@@ -117,6 +126,13 @@ void fragment() {
 	} else if (crystal) {
 		body = mix(body,body*0.63+vec3(0.14,0.17,0.19),edge*0.58);
 		lustre += fresh*rim*vec3(0.26,0.38,0.45);
+	}
+	if (purity>=0.0 && fresh>0.0) {
+		float fault = abs(local.x+0.42*local.y-0.18*local.z+0.045*(grain.g-0.5)+0.009*sin(local.y*83.0));
+		float seam = (1.0-smoothstep(0.001,0.003+0.004*damage,fault))*fresh*damage;
+		body *= 1.0-0.88*seam;
+		lustre *= 1.0-seam;
+		if (rough_ore) lustre += vec3(0.96,0.84,0.66)*fresh*fleck*chips*stripe;
 	}
 	if (split_face && min(abs(local.x),abs(local.y))<0.0001) {
 		float seam = grain.b*0.7+grain.r*0.3+0.09*sin(local.z*72.0+grain.a*9.0);

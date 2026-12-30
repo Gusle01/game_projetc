@@ -12,6 +12,11 @@ var model
 func size_factor():
 	return [1.0,0.89,1.12][cut]
 
+func appraisal(world):
+	var assay = preload("res://assay.gd")
+	if brushed<1 or not assay.FEED.has(kind): return cut
+	return cut+3*assay.premium(assay.sample(world,kind,grade),cut)
+
 func focus(active):
 	for part in [model]+model.get_children():
 		if part.material_override is ShaderMaterial:
@@ -21,6 +26,7 @@ func clean_to(value):
 	brushed = clampf(value,0.0,1.0)
 	for part in [model]+model.get_children():
 		if part.material_override is ShaderMaterial:
+			part.set_instance_shader_parameter("damage",[0.35,1.0,0.0][cut])
 			part.set_instance_shader_parameter("brushed",brushed)
 
 signal landed(point,normal,speed,kg)
