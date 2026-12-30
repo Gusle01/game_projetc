@@ -18,7 +18,7 @@ func run():
 		for frame in range(-ceili(0.155*fps),ceili(0.28*fps)+1):
 			tool.windup = clampf(1.0+frame*dt/0.155,0,1) if frame<0 else 0.0
 			tool.animate(dt,clampf(1.0-frame*dt/0.28,0,1) if frame>=0 else 0.0,0)
-			var wrist = tool.grip.transform*tool.WRIST
+			var wrist = tool.grip.transform*tool.rear.transform*tool.WRIST
 			var elbow = tool.sleeve.transform*(Vector3.DOWN*0.5)
 			assert(is_equal_approx(wrist.distance_to(elbow),tool.FOREARM))
 			assert(is_equal_approx(elbow.distance_to(tool.shoulder_for(1)),tool.UPPER_ARM))

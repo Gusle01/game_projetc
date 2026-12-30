@@ -19,10 +19,10 @@ func run():
 		g.equip(i)
 		var held = g.tool
 		assert(held.kind==i and held.rank==3 and not held.lights.is_empty())
-		assert(held.grip.get_child(0).mesh==held.GRIPS[[0,2,1,1][i]])
+		assert(held.rear.get_child(0).mesh==held.GRIPS[[0,2,1,1][i]])
 		for phase in [0.0,0.4,0.8,1.0]:
 			held.animate(0.016,phase,0)
-			var cuff_end = held.grip.transform * (held.cuff.transform * (Vector3.UP*0.067))
+			var cuff_end = held.grip.transform * held.rear.transform * (held.cuff.transform * (Vector3.UP*0.067))
 			assert(cuff_end.is_equal_approx(held.sleeve.transform*(Vector3.UP*0.5)))
 			var bend = held.glove_material.get_shader_parameter("bend")
 			assert(is_equal_approx(bend.determinant(),1.0))

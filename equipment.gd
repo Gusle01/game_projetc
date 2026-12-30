@@ -17,6 +17,7 @@ var ring_rate = 1.26
 var soil_color = Color.WHITE
 var scoop: Node3D
 var grip = Node3D.new()
+var rear: Node3D
 var support: Node3D
 var left_sleeve: Node3D
 var left_cuff: Node3D
@@ -356,7 +357,10 @@ func equip(index,level=0,attachment=0,quality=0,head_level=0,fitting=0):
 
 func hands():
 	glove_material = workwear(true)
-	cuff = make_hand(grip,glove_material)
+	rear = Node3D.new()
+	rear.name = "RearGrip"
+	grip.add_child(rear)
+	cuff = make_hand(rear,glove_material)
 	support = Node3D.new()
 	support.name = "SupportGrip"
 	grip.add_child(support)
@@ -674,9 +678,16 @@ func elbow_for(wrist,side=1):
 	var axis = (shoulder-wrist).normalized()
 	var distance = minf(shoulder.distance_to(wrist),UPPER_ARM+FOREARM-0.001)
 	var along = (FOREARM*FOREARM-UPPER_ARM*UPPER_ARM+distance*distance)/(2*distance)
-	var spread = 0.68+transfer*0.13*side+brace*(0.29 if side>0 else -0.16)
-	var swing_weight = 0.0 if reduced else stride_weight*cos(stride_phase)*0.076
-	var pole = Vector3(spread*side+swing_weight,-1.0-0.10*transfer*side,-0.18*brace-0.12*transfer).slide(axis).normalized()
+	var pole: Vector3
+	if kind==1 and side==1:
+		# Open the trailing elbow as the shaft crosses the body. The
+		# mirrored pick puts this arm on the left of the screen.
+		pole = Vector3(1.0,0.46+0.72*absf(grip.basis.y.x),0)
+	else:
+		var spread = 0.68+transfer*0.13*side+brace*(0.29 if side>0 else -0.16)
+		var swing_weight = 0.0 if reduced else stride_weight*cos(stride_phase)*0.076
+		pole = Vector3(spread*side+swing_weight,-1.0-0.10*transfer*side,-0.18*brace-0.12*transfer)
+	pole = pole.slide(axis).normalized()
 	return wrist+axis*along+pole*sqrt(maxf(0,FOREARM*FOREARM-along*along))
 
 # The hands are camera-scaled. Project the selected point onto the
@@ -870,16 +881,18 @@ func animate(dt, swing, speed):
 		support.position = Vector3.UP*(0.195-0.014*slide+0.016*lift+0.006*load_back)
 	else:
 		support.position = SIDE_HANDLE
-	var roll = -0.94 if kind>=2 else -1.31-0.32*slide
-	if kind==0 and not reduced:
-		# The palm turns under the shaft once the blade is bearing weight.
-		roll += 0.23*lift-0.17*sin(PI*smoothstep(0.0,0.48,t))*resistance
-	elif kind==1 and not reduced:
-		roll += 0.13*load_back-0.09*rebound-0.045*transfer
-	elif kind>=2 and not reduced:
-		roll += 0.08*spin*feed+0.012*pressure*sin(percussion)
-	support.basis = Basis(Vector3.UP,roll-flex*0.65)*Basis.FLIP_X
-	solve_arm(grip.transform,cuff,glove_material,sleeve,1)
+	if kind==1:
+		rear.basis = pick_palm(rear.position,1)
+		support.basis = pick_palm(support.position,-1)
+	else:
+		var roll = -0.94 if kind>=2 else -1.31-0.32*slide
+		if kind==0 and not reduced:
+			# The palm turns under the shaft once the blade is bearing weight.
+			roll += 0.23*lift-0.17*sin(PI*smoothstep(0.0,0.48,t))*resistance
+		elif kind>=2 and not reduced:
+			roll += 0.08*spin*feed+0.012*pressure*sin(percussion)
+		support.basis = Basis(Vector3.UP,roll-flex*0.65)*Basis.FLIP_X
+	solve_arm(grip.transform*rear.transform,cuff,glove_material,sleeve,1)
 	solve_arm(grip.transform*support.transform,left_cuff,left_glove,left_sleeve,-1)
 
 func scoop_soil(t,hit,load_back,strength):
@@ -1001,6 +1014,19 @@ func bore(dt,swing,hit,strength):
 		var depth = -1.35-travel-0.026*pressure+0.009*hammer_load*ripple
 		grip.position = grip.position.lerp(Vector3(0,0,depth)-grip.basis*BIT_TIP,smoothstep(0.05,1.0,feed))
 		bit.rotate_y(dt*spin*sqrt(cycle_scale)*(53 if solar else 39)*(1.0-0.14*pressure))
+
+func pick_palm(offset,side):
+	# Rotate only around the shaft. Turning the palm also moves the wrist,
+	# so refine the elbow from a neutral pose each frame, without time lag.
+	var mirror = Basis.IDENTITY if side==1 else Basis.FLIP_X
+	var palm = mirror
+	var inverse = grip.basis.transposed()
+	var center = grip.transform*offset
+	for i in 3:
+		var wrist = center+grip.basis*(palm*WRIST)
+		var local = inverse*(elbow_for(wrist,side)-wrist)
+		palm = Basis(Vector3.UP,atan2(local.x,local.z))*mirror
+	return palm
 
 func solve_arm(hand,strap,material,arm,side):
 	# Solve in tool space, including the reflected left palm, so the fingers
