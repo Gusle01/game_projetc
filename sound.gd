@@ -265,9 +265,33 @@ func _ready():
 	add_child(clock)
 	clock.start()
 
+var impacts = []
+
+func ore_impact(point,soft,strength,kg):
+	if muted or effects<=0 or DisplayServer.get_name()=="headless": return
+	var voice
+	for slot in impacts:
+		if not slot.playing:
+			voice = slot
+			break
+	if not voice:
+		if impacts.size()>=4: return
+		voice = AudioStreamPlayer3D.new()
+		voice.bus = cave_bus
+		voice.unit_size = 1.7
+		voice.max_distance = 12.0
+		add_child(voice)
+		impacts.append(voice)
+	voice.stream = clips.earth_fall if soft else clips.stone_skip
+	voice.global_position = point
+	voice.pitch_scale = clampf(1.28-0.34*kg,0.69,1.2)
+	voice.volume_db = lerpf(-24,-9,strength)+linear_to_db(effects/100.0)
+	voice.play()
+
 func set_mix(music_level,effects_level):
 	music = clampi(roundi(music_level),0,100)
 	effects = clampi(roundi(effects_level),0,100)
+	for voice in impacts: voice.stop()
 	for key in players: update_level(key)
 	sync_echo()
 
@@ -300,6 +324,7 @@ func toggle():
 	muted = not muted
 	sync_echo()
 	if muted:
+		for voice in impacts: voice.stop()
 		for player in players.values(): player.stop()
 	return not muted
 

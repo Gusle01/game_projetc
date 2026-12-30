@@ -115,7 +115,12 @@ var mining = preload("res://mining_fx.gd").new()
 var release_to_dig = false
 var lighting_timer = 0.0
 var inspection = preload("res://field_inspection.gd").new()
-var pickup_target = null
+var pickup_target = null:
+	set(value):
+		if value==pickup_target: return
+		if deposits.loose.has(pickup_target): deposits.loose[pickup_target].focus(false)
+		pickup_target = value
+		if deposits.loose.has(value): deposits.loose[value].focus(true)
 var pickup_in_reach = false
 
 func box(parent, pos, size, tint, fixed=false):
@@ -255,6 +260,7 @@ func _ready():
 	deposits.terrain = terrain
 	terrain.ores = deposits.ores
 	add_child(deposits)
+	deposits.ore_landed.connect(ore_landing,CONNECT_DEFERRED)
 	add_child(expedition)
 	add_child(sites)
 	add_child(trail)
@@ -720,6 +726,18 @@ func master_strike(hit,normal):
 	var wave = preload("res://master_impact.gd").new()
 	add_child(wave)
 	wave.start(hit,normal,equipped,tool.hue())
+
+var next_landing = 0
+
+func ore_landing(point,normal,speed,kg):
+	var frame = Engine.get_physics_frames()
+	if frame<next_landing or camera.global_position.distance_squared_to(point)>144.0: return
+	next_landing = frame+ceili(0.065*Engine.physics_ticks_per_second)
+	var soft = Rules.required(terrain,Vector3i((point-normal*0.1).round()))==Rules.SOFT
+	var strength = clampf(speed*sqrt(kg)/7.0,0.1,1.0)
+	sound.ore_impact(point,soft,strength,kg)
+	if strength>0.44 and not tool.reduced and graphics.quality>0 and normal.y>0.25:
+		mining.plume(point+normal*0.04,normal,terrain.strata(point.y,normal.y),soft,true)
 
 func pickup_range():
 	var reach = 1.65+progress.levels[5]*0.35+engraving.power(engraving.MAGNET)

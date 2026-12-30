@@ -45,7 +45,10 @@ func run():
 	assert(h.cargo.x==0 and h.pending.back()[1].x==2)
 	var ore = g.deposits.drop(2,Vector3(0,2,0),3)
 	assert(roundi(ore.mass*1000)==g.deposits.grams(2,3))
-	assert(is_equal_approx(ore.get_child(0).shape.radius,0.19*ore.get_child(1).scale.x))
+	var hull = ore.get_child(0).shape
+	assert(hull is ConvexPolygonShape3D)
+	for point in ore.model.transform*ore.model.mesh.get_faces():
+		assert(hull.points.has(point))
 	g.bag = [2,2]
 	g.quality.add(2,3)
 	var grams = g.deposits.grams(2,0)+g.deposits.grams(2,3)

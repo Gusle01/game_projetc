@@ -35,6 +35,13 @@ func refresh_entry(entry):
 	var kind = entry.kind
 	var tier = Catalog.TIERS[kind]
 	entry.name.text = Catalog.NAMES[kind]+"  +%d" % entry.count
+	var hud = get_parent()
+	var grams = hud.game.deposits.grams(kind,entry.grade)
+	if grams>0:
+		var value = hud.game.quality.market(kind,Quality.value(kind,entry.grade)*entry.count)
+		entry.note.text = Quality.label(entry.grade)+"  ·  %d g  ·  "%(grams*entry.count)+hud.money(value)
+		entry.note.add_theme_color_override("font_color",Color(Quality.COLORS[entry.grade]))
+		return
 	if entry.grade>0 or kind in Quality.MINERALS:
 		entry.note.text = Quality.label(entry.grade)+"   ×"+str(Quality.FACTORS[entry.grade])+Loc.t("   ·   개당 %d원") % Quality.value(kind,entry.grade)
 		entry.note.add_theme_color_override("font_color",Color(Quality.COLORS[entry.grade]))
@@ -64,6 +71,8 @@ func line(card,pos,px,color):
 	var label = Label.new()
 	card.add_child(label)
 	label.position = pos
+	label.size.x = 216
+	label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	label.add_theme_font_size_override("font_size",px)
 	label.add_theme_color_override("font_color",color)
 	return label

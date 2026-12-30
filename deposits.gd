@@ -57,6 +57,12 @@ var sparkle_mesh: QuadMesh
 # A mined piece retains its source cell even after falling. Inventory drops use integer IDs.
 var loose := {}
 var aim_shapes := {}
+var hulls := {}
+# Limit expensive convex contacts when a drill leaves a moving pile in a shaft.
+# Keep the newest specimens detailed. Picking always uses the original faces.
+const HULL_BUDGET = 24
+var detailed = []
+signal ore_landed(point,normal,speed,kg)
 var next_id = 1
 var collected := {}
 var world_seed: int
@@ -255,9 +261,9 @@ func release(key,kind,obj,pos,q=0,cut=0):
 	if weight>0:
 		body.mass = weight*0.001
 		obj.scale *= pow(weight/900.0,1.0/3.0)*body.size_factor()
-	body.setup(kind,obj,pos)
-	if weight>0: body.clean_to(0.0)
-	# One picking mesh per type and size. Only the sphere participates in movement.
+	# Picking keeps the gaps between crystals. Movement uses a shared convex
+	# envelope including the side crystals, with the same rotation and scale.
+	obj.position = Vector3.ZERO
 	var shape_id = kind+(q+cut*5)*Catalog.VALUES.size()
 	if not aim_shapes.has(shape_id):
 		var faces = obj.transform * obj.mesh.get_faces()
@@ -267,6 +273,21 @@ func release(key,kind,obj,pos,q=0,cut=0):
 		shape.set_faces(faces)
 		shape.backface_collision = true
 		aim_shapes[shape_id] = shape
+		if weight>0:
+			var vertices = {}
+			for v in faces: vertices[v] = true
+			var hull = ConvexPolygonShape3D.new()
+			hull.points = PackedVector3Array(vertices.keys())
+			hull.margin = 0.002
+			hulls[shape_id] = hull
+	body.setup(kind,obj,pos,hulls.get(shape_id))
+	if weight>0:
+		if detailed.size()>=HULL_BUDGET:
+			var old = loose[detailed.pop_front()]
+			old.use_sphere()
+		detailed.append(key)
+		body.clean_to(0.0)
+		body.landed.connect(ore_landed.emit)
 	body.add_aim_shape(aim_shapes[shape_id])
 	if q>=2:
 		var beam = MeshInstance3D.new()
@@ -344,6 +365,7 @@ func closest(feet,reach):
 func take(key):
 	var body = loose[key]
 	if key is Vector3i: collected[key] = true
+	detailed.erase(key)
 	loose.erase(key)
 	body.queue_free()
 	return body.kind

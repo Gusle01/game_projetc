@@ -9,6 +9,7 @@ uniform bool rejected = false;
 uniform float crack = 0.0;
 uniform float water = 0.0;
 uniform float cleaned = 0.0;
+instance uniform float target_light = 0.0;
 instance uniform float brushed = -1.0;
 uniform float glow = 0.0;
 uniform float grade = 0.0;
@@ -155,5 +156,6 @@ void fragment() {
 		lustre += vec3(0.64,1.12,1.51)*sheet;
 	}
 	EMISSION = glow*tint*(0.12+height*0.86)*(0.35+grain.g)+body * (crystal ? 0.115 : 0.048)
+		+ target_light * vec3(1.0,0.76,0.40) * (0.026+0.46*rim)
 		+ lustre * (0.14*stripe + 0.16*rim + 0.035*height);
 }
