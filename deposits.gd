@@ -18,6 +18,10 @@ func expose_cluster(cell):
 	var faces = veins.faces(terrain,cell)
 	var damage = terrain.fractures.get(cell,{}).get("fraction",0.0)
 	var exposure = minf(1.0,0.24+0.23*(faces-1)+0.69*damage)
+	# Limit the visible crown while the crystal is still in the wall.
+	# Always derive it from the unmodified grade size, including on reload.
+	if not obj.has_meta("full_size"): obj.set_meta("full_size",obj.scale)
+	obj.scale = obj.get_meta("full_size")*lerpf(0.36,1.0,exposure)
 	for part in [obj]+obj.get_children():
 		if part.material_override is ShaderMaterial:
 			part.set_instance_shader_parameter("brushed",exposure)
@@ -198,6 +202,9 @@ func reveal(removed,flash=false,impact_normal=Vector3.ZERO,precise=null,method=0
 				var peel = obj!=null and impact_normal!=Vector3.ZERO
 				if obj:
 					if peel: start = obj.position
+					if obj.has_meta("full_size"):
+						obj.scale = obj.get_meta("full_size")
+						obj.remove_meta("full_size")
 					remove_child(obj)
 					visible_ores.erase(p)
 					if crystal_layers.has(p.y): crystal_layers[p.y].erase(p)

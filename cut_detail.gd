@@ -15,8 +15,14 @@ func refine(cuts,index,terrain,vertices,axes,tints,minerals,indices):
 	for cell in cuts:
 		if index<terrain.section(cell.y+1) or index>terrain.section(cell.y-1): continue
 		var cut = cuts[cell]
-		for mark in [cut]+cut.get("history",[]):
-			if not mark.has("drilled"): continue
+		for saved in [cut]+cut.get("history",[]):
+			if not saved.has("drilled"): continue
+			var mark = saved.duplicate()
+			var kind = terrain.ores.get(cell,-1)
+			if cell.y<0 and terrain.Assay.FEED.has(kind):
+				# Match CUSTOM0's little-endian premultiplied colour layout.
+				var tint = Color(terrain.Catalog.COLORS[kind]).srgb_to_linear()
+				mark.mineral = Color.hex(tint.to_abgr32())
 			sites.append(mark)
 			# Index the small support of each mark once per section rebuild.
 			var lo = Vector3i((mark.point-Vector3.ONE*0.42).floor())
@@ -33,7 +39,7 @@ func refine(cuts,index,terrain,vertices,axes,tints,minerals,indices):
 	colors = tints
 	seams = minerals
 	for i in range(0,indices.size(),3):
-		split(indices[i],indices[i+1],indices[i+2],3,sites)
+		split(indices[i],indices[i+1],indices[i+2],4,sites)
 	for i in positions.size():
 		var candidates = nearby.get(Vector3i(positions[i].floor()))
 		if candidates==null: continue
@@ -46,6 +52,7 @@ func refine(cuts,index,terrain,vertices,axes,tints,minerals,indices):
 			var radial = delta.slide(n)
 			var radius = radial.length()
 			var depth = 0.23*site.fraction
+			var split_depth = 0.0
 			if not site.drilled:
 				# An asymmetric gouge, widest just ahead of the pick.
 				var along = radial.dot(site.travel)
@@ -56,7 +63,29 @@ func refine(cuts,index,terrain,vertices,axes,tints,minerals,indices):
 				var facet = sin(crosswise*71.0+along*29.0)*cos(along*52.0)
 				radius = radial.length()*(1.36+0.16*facet)
 				depth *= 0.68
+				# Two staggered shear planes extend from the notch along the
+				# pick stroke. Deepen the same channels on subsequent hits.
+				var run = absf(along)
+				var reach = 0.17+0.21*site.fraction
+				var bend = 0.022*sin(27.0*along)+0.24*along
+				var branch = absf(crosswise-bend)
+				var fork_wall = crosswise+0.52*along+0.016*sin(41.0*along)
+				var fork = absf(fork_wall)
+				var width = 0.064+0.023*site.fraction
+				var edge = minf(branch,fork+0.014)
+				var groove = (1.0-smoothstep(0.0,width,edge))*smoothstep(0.06,0.15,run)
+				groove *= 1.0-smoothstep(reach-0.10,reach,run)
+				split_depth = 0.062*site.fraction*groove
+				colors[i] = colors[i].darkened(0.64*groove)
+				var side = n.cross(site.travel)
+				var wall = crosswise-bend if branch<fork+0.014 else fork_wall
+				normals[i] = (normals[i]-side*clampf(wall/width,-1,1)*groove*1.6).normalized()
+				offset -= n*split_depth
 			var weight = 1.0-smoothstep(0.106,0.206,radius)
+			if site.has("mineral") and not seams.is_empty():
+				var cover = clampf(weight+split_depth*18.0,0,1)*site.fraction
+				if cover>0:
+					seams[i] = Color.hex(seams[i]).lerp(site.mineral,cover).to_rgba32()
 			if weight==0: continue
 			var rim = weight*(1.0-weight)*4.0
 			var lip = 0.0 if site.drilled else 0.034*rim*site.fraction
@@ -84,9 +113,10 @@ func split(a,b,c,level,marks):
 	if level>0:
 		var bounds = AABB(positions[a],Vector3.ZERO).expand(positions[b]).expand(positions[c]).grow(0.42)
 		var inside = marks
-		if marks.size()>1:
+		if marks.size()>1 or level==1:
 			inside = []
 			for site in marks:
+				if level==1 and site.drilled: continue
 				if bounds.has_point(site.point): inside.append(site)
 		if not inside.is_empty() and bounds.has_point(inside[0].point):
 			var ab = middle(a,b)

@@ -3,6 +3,12 @@ extends Node3D
 # The surface index drives both the sound and the shape of the ejecta.
 const SURFACES = ["soil","rock","crystal","gravel","roots","basalt","water","ruins"]
 const SPEED = [2.4,3.2,3.5,2.9,2.5,3.3,2.8,3.1]
+# Relative chip size, bounce and retention of speed along the surface.
+# Use the same layer indices as SURFACES. Soil uses its moisture model.
+const BREAKAGE = [
+	Vector3.ONE, Vector3(1.0,1.0,0.66), Vector3(0.72,1.17,0.78),
+	Vector3(0.66,0.64,0.43), Vector3(0.82,0.55,0.48), Vector3(1.21,0.82,0.55),
+	Vector3(0.86,0.91,0.75), Vector3(1.04,0.78,0.59)]
 const SHAPE = [Vector3(1,0.8,1),Vector3(1,0.45,1.3),Vector3(0.55,1.7,0.5),
 	Vector3(0.7,0.7,0.9),Vector3(0.45,1.6,0.6),Vector3(1,0.65,1.3),
 	Vector3(0.65,1.2,0.7),Vector3(1.4,0.42,0.9)]
@@ -184,6 +190,7 @@ func settle(chip):
 	var stone = MeshInstance3D.new()
 	stone.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	stone.mesh = chip.node.mesh
+	stone.set_meta("layer",chip.layer)
 	stone.material_override = chip.node.material_override.duplicate()
 	add_child(stone)
 	stone.transform = chip.node.transform
@@ -211,6 +218,8 @@ func resettle(space):
 			chip.node.show()
 			chip.size = stone.scale.x
 			chip.earth = false
+			chip.layer = stone.get_meta("layer")
+			chip.dusted = false
 			chip.thrown = false
 			chip.velocity = Vector3.ZERO
 			chip.resting = false
@@ -226,6 +235,7 @@ var ray = PhysicsRayQueryParameters3D.new()
 var last_revision = -1
 
 var skip_delay = 0.0
+var dust_delay = 0.0
 # One reusable wedge of earth. The edge stays under the blade while the
 # back rises. Only a confirmed cut hands the load to the shovel and cart.
 var clod: MeshInstance3D
@@ -348,6 +358,8 @@ func scatter(origin,normal,layer,tint,throw_velocity=Vector3.ZERO,loaded=false,m
 		chip.thrown = loaded
 		chip.mud = mud
 		chip.earth = layer==0
+		chip.layer = layer
+		chip.dusted = false
 		if chip.earth and loaded:
 			chip.node.mesh = preload("res://spoil.gd").clod(i)
 		chip.node.material_override.roughness = 0.98-0.56*mud if chip.earth else 0.71
@@ -358,7 +370,7 @@ func scatter(origin,normal,layer,tint,throw_velocity=Vector3.ZERO,loaded=false,m
 		chip.node.position = origin
 		chip.size = randf_range(0.16,0.32) if throw_velocity!=Vector3.ZERO else randf_range(0.74,1.42)
 		if not chip.earth:
-			chip.size = [1.65,1.12,0.79,0.52][i]*randf_range(0.91,1.09)
+			chip.size = [1.65,1.12,0.79,0.52][i]*randf_range(0.91,1.09)*BREAKAGE[layer].x
 		if loaded:
 			chip.size = 0.65+0.37*mud if i==0 else randf_range(0.29,0.51)*(1.0-0.34*mud)
 		chip.node.scale = Vector3.ONE*chip.size
@@ -375,6 +387,11 @@ func scatter(origin,normal,layer,tint,throw_velocity=Vector3.ZERO,loaded=false,m
 		chip.spin = randf_range(-14,14)*(1.0-0.57*mud)
 		if not chip.earth:
 			var mobility = 1.0/sqrt(chip.size)
+			# Split the pieces to either side of the impact, with a narrower
+			# spray for dense blocks and a wider fan for brittle minerals.
+			var across = normal.cross(Vector3.UP)
+			if across.length_squared()<0.01: across = normal.cross(Vector3.RIGHT)
+			chip.velocity += across.normalized()*[-0.46,0.46,-0.95,0.95][i]/BREAKAGE[layer].x
 			chip.velocity *= mobility
 			chip.spin *= mobility
 		chip.axis = Vector3(randf_range(-1,1),1,randf_range(-1,1)).normalized()
@@ -403,6 +420,7 @@ func _process(dt):
 	if not active and not loose_floor: set_physics_process(false)
 
 func _physics_process(dt):
+	dust_delay = maxf(0,dust_delay-dt)
 	skip_delay = maxf(0,skip_delay-dt)
 	var terrain = get_parent().terrain
 	var moved = terrain.revision!=last_revision
@@ -434,7 +452,17 @@ func _physics_process(dt):
 			# Loose dirt sticks on first contact. Stone skips and rolls, with
 			# smaller chips losing less energy to deformation.
 			var restitution = 0.055*(1.0-chip.mud) if chip.earth else clampf(0.54-chip.size*0.17,0.24,0.44)
-			var friction = 0.23-0.19*chip.mud if chip.earth else 0.66
+			var friction = 0.23-0.19*chip.mud if chip.earth else BREAKAGE[chip.layer].z
+			if not chip.earth:
+				restitution *= BREAKAGE[chip.layer].y
+				var impact = -chip.velocity.dot(n)*chip.size
+				if not chip.dusted and impact>1.85:
+					chip.dusted = true
+					var g = get_parent()
+					if dust_delay<=0 and not g.tool.reduced and g.graphics.quality>0 and DisplayServer.get_name()!="headless":
+						dust_delay = 0.18
+						var drift = (n+tangent.limit_length(2.0)*0.42).normalized()
+						plume(node.position,drift,node.material_override.albedo_color,false,true,0.0,true)
 			chip.velocity = tangent*friction-n*minf(0,chip.velocity.dot(n))*restitution
 			# Transfer glancing momentum to rotation on the contact plane.
 			if tangent.length_squared()>0.09:
@@ -504,7 +532,7 @@ func prepare_mist():
 		mat.distance_fade_max_distance = 1.15
 		mist_mesh.material = mat
 
-func plume(origin,normal,tint,soft,partial=false,mud=0.0):
+func plume(origin,normal,tint,soft,partial=false,mud=0.0,secondary=false):
 	prepare_mist()
 	var p = CPUParticles3D.new()
 	p.mesh = mist_mesh
@@ -535,6 +563,15 @@ func plume(origin,normal,tint,soft,partial=false,mud=0.0):
 		p.color_ramp.add_point(0.34,Color(1,1,1,0.58))
 		p.scale_amount_curve.add_point(Vector2(0.42,1.35))
 	p.scale_amount_curve.add_point(Vector2(1,2.24 if fine else (0.83 if partial else 1.86)))
+	if secondary:
+		p.amount = 3
+		p.lifetime = 0.38
+		p.emission_sphere_radius = 0.035
+		p.initial_velocity_min = 0.26
+		p.initial_velocity_max = 0.72
+		p.scale_amount_min = 0.32
+		p.scale_amount_max = 0.55
+		p.gravity = Vector3.DOWN*1.6
 	p.position = origin
 	p.finished.connect(p.queue_free)
 	add_child(p)

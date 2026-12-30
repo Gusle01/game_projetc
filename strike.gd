@@ -71,6 +71,7 @@ func chip(g,cell,level,hit,face):
 		last.erase("history")
 		marks.push_front(last)
 	var previous = 0.0
+	var grain = Vector3.ZERO
 	for i in marks.size():
 		var mark = marks[i]
 		if mark.normal.dot(face)<0.84: continue
@@ -79,12 +80,14 @@ func chip(g,cell,level,hit,face):
 			site = mark.point
 			face = mark.normal
 			previous = mark.fraction
+			if not mark.get("drilled",true): grain = mark.travel
 			marks.remove_at(i)
 			break
 	if marks.size()>2: marks.resize(2)
 	var travel = (-g.camera.global_basis.z).slide(face)
 	if travel.length_squared()<0.01:
 		travel = (-g.camera.global_basis.y).slide(face)
+	if grain!=Vector3.ZERO and g.equipped==1: travel = grain
 	cuts[cell] = {"damage":damage,"point":site,"normal":face,
 		"drilled":g.equipped>=2,"travel":travel.normalized(),
 		"fraction":damage/float(1+level),"history":marks}

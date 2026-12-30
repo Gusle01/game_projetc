@@ -308,8 +308,11 @@ void fragment() {
 		base = mix(base,base*0.06,mask*core);
 		base += vec3(0.093,0.074,0.051)*fresh*mask;
 		if (seam_tint.a>0.15) {
-			float exposed = smoothstep(0.38,1.15,amount)*mask*(0.45*fresh+0.15*pit);
-			exposed *= smoothstep(0.36,0.70,chips.r)*smoothstep(0.15,0.66,seam_tint.a);
+			// The recessed floor exposes a growing band of the real seam.
+			float depth = max(0.0,-dot(offset,axis_n));
+			float floor_mask = smoothstep(0.025,0.14,depth)*(1.0-smoothstep(0.11,0.27,d));
+			float exposed = smoothstep(0.38,1.13,amount)*mask*(0.62*fresh+0.30*pit+1.48*floor_mask);
+			exposed *= smoothstep(0.19,0.63,chips.r+0.16*coarse.g)*smoothstep(0.15,0.66,seam_tint.a);
 			vec3 fleck = seam_tint.rgb/max(seam_tint.a,0.15);
 			base = mix(base,fleck*(0.42+chips.r),min(1.0,exposed));
 			rough = mix(rough,0.26,min(1.0,exposed));

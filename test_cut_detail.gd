@@ -66,10 +66,14 @@ func run():
 	for i in 25: fx.settle(stone)
 	assert(fx.rubble.size()==18)
 	fx.trim_rubble(1)
+	# Recycled slots can have held a different material since settling.
+	stone.layer = 2
+	stone.dusted = true
 	t.excavate(Vector3(cell),1.1)
 	assert(fx.loose_floor)
 	for i in 3: await physics_frame
 	assert(fx.rubble.is_empty() and stone.life>0 and stone.velocity.y<0)
+	assert(stone.layer==1 and not stone.dusted)
 	g.free()
 	print("CUT DETAIL PASS")
 	quit()
