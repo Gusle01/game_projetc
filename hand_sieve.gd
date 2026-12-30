@@ -25,10 +25,9 @@ func prepare(view,pebble):
 			station.block(tray,p,s,"38525a",0.63)
 			s.y = 0.009
 			station.block(tray,p+Vector3.UP*0.036,s*1.02,"d8aa60",0.76)
-		for z in [-0.077,0.077]:
-			station.block(tray,Vector3(0.241*side,0.045,z),Vector3(0.064,0.015,0.014),"a58756")
-		var handle = station.tool.tube(tray,Vector3(side*0.268,0.045,0),0.18,0.018,0.018,"915e36")
-		handle.rotation.x = PI/2
+		station.block(tray,Vector3(0.217*side,0.045,0),Vector3(0.028,0.043,0.065),"a58756")
+		var handle = station.tool.tube(tray,Vector3(side*0.297,0.045,0),0.154,0.024,0.024,"915e36")
+		handle.rotation.z = PI/2
 	for chip in view.fragments:
 		chip_poses.append(chip.transform)
 		var index = rests.size()
@@ -62,9 +61,9 @@ func frame(t):
 	tray.rotation = Vector3(0.095*lift,0.064*shake*sin(phase),0.115*shake*cos(phase))
 	for hand in station.hands:
 		var side = hand[4]
-		var target = tray.transform*Vector3(side*0.268,0.046,0.008)
+		var target = tray.transform*Vector3(side*0.297,0.045,0)
 		var origin = Vector3(side*0.235,-0.025,0.31)
-		var basis3 = Basis.from_euler(Vector3(0.42+grip*0.73,side*0.44*(1.0-grip),side*0.31*grip))
+		var basis3 = Basis.from_euler(Vector3(0.1,side*0.24,0)).slerp(Basis(Vector3.BACK,side*PI/2),grip)
 		station.hold(hand,origin.lerp(target,grip),tray.basis*basis3)
 	for grain in grains:
 		var age = (t-grain[2])*2.65

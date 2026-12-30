@@ -111,11 +111,22 @@ func build(g,raw):
 func hold(hand,p,basis):
 	var side = hand[4]
 	var palm = hand[0]
+	# Rotate about the handle, keeping its axis fixed through the fingers.
+	var line = Vector3(side*0.32,0.075,0.81)-p
+	var z = line.slide(basis.y)
+	if z.length_squared()>0.001:
+		z = z.normalized()
+		basis = Basis(basis.y.cross(z),basis.y,z)
 	palm.transform = Transform3D(basis*(Basis.FLIP_X if side<0 else Basis.IDENTITY),p)
 	palm.scale *= 0.72
 	var wrist = palm.transform*tool.WRIST
 	# Carry the forearm past the lower edge even on a cross-body reach.
 	var elbow = Vector3(lerpf(wrist.x,side*0.42,0.60),0.06,0.81)
+	var direction = (elbow-wrist).normalized()
+	var straight = palm.basis.z.normalized()
+	var bend = straight.angle_to(direction)
+	if bend>0.52:
+		elbow = wrist+straight.slerp(direction,0.52/bend)*wrist.distance_to(elbow)
 	tool.bind_elbow(palm.transform,hand[1],hand[2],hand[3],elbow)
 	var cloth = hand[3].get_child(0).material_override
 	for mat in [hand[2],cloth]:
@@ -125,7 +136,7 @@ func hold(hand,p,basis):
 
 func rest():
 	for hand in hands:
-		hold(hand,Vector3(hand[4]*0.235,-0.025,0.31),Basis.from_euler(Vector3(0.42,hand[4]*0.44,0)))
+		hold(hand,Vector3(hand[4]*0.235,-0.025,0.31),Basis.from_euler(Vector3(0.1,hand[4]*0.24,0)))
 
 func wash(t,pivot):
 	var left = smoothstep(0.06,0.26,t)
@@ -167,11 +178,14 @@ func wash(t,pivot):
 		var target = brush.position+Vector3(0.024,0.063,0.006)
 		hold(hands[1],palm.position.lerp(target,rub),Basis.from_euler(Vector3(-0.18,0.57,-1.32*rub)))
 
-func hammer_hand(hammer):
+func hammer_hand(hammer,weight):
 	var pose = hammer.transform
-	hold(hands[1],pose*Vector3(0.271,0.072,0),pose.basis*Basis(Vector3.BACK,-PI/2))
+	var right = pose*Vector3(0.271,0.072,0)
+	var right_basis = Basis.from_euler(Vector3(0.1,0.24,0)).slerp(pose.basis*Basis(Vector3.BACK,-PI/2),weight)
+	hold(hands[1],Vector3(0.235,-0.025,0.31).lerp(right,weight),right_basis)
 	var target = chisel.transform*Vector3.UP*0.098
-	hold(hands[0],target,chisel.basis*Basis.from_euler(Vector3(0,-0.98,0)))
+	var left_basis = Basis.from_euler(Vector3(0.1,-0.24,0)).slerp(chisel.basis,weight)
+	hold(hands[0],Vector3(-0.235,-0.025,0.31).lerp(target,weight),left_basis)
 
 var chisel
 var brush

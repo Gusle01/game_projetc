@@ -72,6 +72,14 @@ func wheel(parent,at,r):
 		box(w,Vector3.ZERO,Vector3(0.095,0.023,r*1.46),"74818a").rotation.x = i*PI/4
 	return w
 
+# The hands roll around the same crossbar as the cart tips forward.
+func push_basis(side,lift):
+	var pose = Basis(Vector3.RIGHT,1.13*lift)*Basis(Vector3.BACK,side*PI/2)
+	return (pose*Basis.FLIP_X if side<0 else pose).scaled(Vector3.ONE*0.82)
+
+func push_grip(side):
+	return Vector3(side*0.319,1.03,0.754)
+
 func vehicle(mine):
 	var body = Node3D.new()
 	var tint = "bc6929" if mine else "246561"
@@ -93,10 +101,12 @@ func vehicle(mine):
 			if mine: wheels.append(wheel(body,Vector3(side*0.32,0.30,end*0.32),0.18))
 		if not mine:
 			wheels.append(wheel(body,Vector3(side*0.43,0.27,-0.12),0.27))
-			rod(body,Vector3(x,base,0.23),Vector3(side*0.319,1.03,0.61),0.028,"657988")
-			rod(body,Vector3(side*0.319,1.03,0.59),Vector3(side*0.319,1.03,0.94),0.029,"27302f")
-			for z in [0.612,0.89]:
-				rod(body,Vector3(side*0.319,1.03,z),Vector3(side*0.319,1.03,z+0.023),0.034,"c89146")
+			var center = push_grip(side)
+			rod(body,Vector3(x,base,0.23),center+Vector3.RIGHT*side*0.122,0.028,"657988")
+			if side==1: rod(body,push_grip(-1),center,0.021,"657988")
+			rod(body,center-Vector3.RIGHT*0.14,center+Vector3.RIGHT*0.14,0.029,"27302f")
+			for end in [-1,1]:
+				rod(body,center+Vector3.RIGHT*end*0.112,center+Vector3.RIGHT*end*0.136,0.034,"c89146")
 	var load_mesh = MeshInstance3D.new()
 	body.add_child(load_mesh)
 	load_mesh.position.y = base+0.031
@@ -176,10 +186,8 @@ func arms(tool,body):
 	for side in [-1,1]:
 		var palm = Node3D.new()
 		rig.add_child(palm)
-		palm.position = Vector3(side*0.319,1.03,0.754)
-		palm.basis = Basis(Vector3.RIGHT,-PI/2)*Basis(Vector3.UP,side*1.17)
-		if side<0: palm.basis *= Basis.FLIP_X
-		palm.scale *= 0.82
+		palm.position = push_grip(side)
+		palm.basis = push_basis(side,0.0)
 		var mat = tool.workwear(true)
 		var cuff = tool.make_hand(palm,mat,preload("res://workshop/barrow_grip.res"))
 		var arm = Node3D.new()

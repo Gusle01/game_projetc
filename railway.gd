@@ -314,6 +314,7 @@ func push_pose():
 	for hand in arms.hands:
 		var side = hand[4]
 		var shoulder = body.to_local(game.player.to_global(Vector3(0.245*side,1.36-0.095*load_bias+stride*side+heave,0.035-0.135*load_bias)))
+		hand[0].basis = art.push_basis(side,last_lift)
 		var wrist = hand[0].transform*game.tool.WRIST
 		var delta = shoulder-wrist
 		var pole = Vector3((0.54+load_bias*0.32)*side,-1,0).slide(delta.normalized()).normalized()

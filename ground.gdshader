@@ -11,6 +11,7 @@ uniform sampler2D cliff_surface : repeat_enable, filter_linear_mipmap;
 uniform sampler2D gravel : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D gravel_surface : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform float spot_focus = 0.0;
+uniform vec4 spring = vec4(0.0);
 uniform int puddle_count = 0;
 uniform vec4 puddles[6];
 uniform bool flowing = false;
@@ -172,7 +173,12 @@ void fragment() {
 	float bedding = p.y+0.17*world.x-0.09*world.z+0.11*sin(world.z*1.4)+0.22*coarse.r+0.043*chips.g;
 	float fracture_mask = smoothstep(0.21,0.61,coarse.r+0.17*grit);
 	base *= mix(vec3(1.0),vec3(0.72,0.86,0.99),depth_mix*fracture_mask*(1.0-damp)*0.79);
+	float stress = smoothstep(18.0,360.0,depth_m);
 	float split = abs(sin(bedding*4.7));
+	if (stress>0.0 && close>0.0) {
+		float joint = abs(sin(3.8*(world.x-0.54*world.z)+1.2*bedding+0.7*coarse.g+0.11*grit));
+		split = min(split,joint+0.24*(1.0-stress)+0.08*split);
+	}
 	float crack = fracture_mask*depth_mix*(1.0-smoothstep(0.018,0.12,split))*close;
 	float calcite = depth_mix*(1.0-smoothstep(0.012,0.09,abs(split-0.17)))*smoothstep(0.39,0.63,coarse.g)*close;
 	// Dry mineral crust and damp, freshly exposed slate share the
@@ -188,6 +194,15 @@ void fragment() {
 	base *= 1.0+depth_mix*close*(0.32*grit+0.13*crust-0.24*fissures);
 	rough = mix(rough,0.34+0.25*chips.r,moisture);
 	float seep = depth_mix*(1.0-abs(n.y))*smoothstep(0.62,0.86,noise2(vec2((world.x+world.z)*4.8,world.y*0.32))+grit*0.16);
+	// A newly opened wet seam feeds a narrow descending film.
+	if (groundwater && spring.w>0.0 && dist<10.0) {
+		vec3 delta = world-spring.xyz;
+		float band = smoothstep(-0.46,0.16,-delta.y)*(1.0-smoothstep(2.4,4.5,-delta.y));
+		float channel = abs(dot(delta.xz,vec2(n.z,-n.x))+0.08*(coarse.g-0.5)+0.026*grit);
+		float feed = spring.w*band*(1.0-smoothstep(0.76,1.64,length(delta.xz)))*(1.0-abs(n.y));
+		seep = max(seep,feed*(1.0-smoothstep(0.05,0.34,channel)));
+		rough = mix(rough,0.19,feed*(1.0-smoothstep(0.02,0.13,channel)));
+	}
 	wet = min(1.0,wet+0.58*seep);
 	if (flowing && seep>0.06 && dist<7.0) {
 		float trail = (world.x+world.z)*26.0+0.7*sin(world.y*4.0+chips.r);
@@ -303,12 +318,12 @@ void fragment() {
 		}
 		// Individual branches propagate at different rates through the strata.
 		float grain_bias = 0.10*cos(angle*2.0+site.y*0.37);
-		float extent = amount*(0.65+grain_bias+0.36*noise2(uv*4.0));
+		float extent = amount*(1.0+0.17*stress)*(0.65+grain_bias+0.36*noise2(uv*4.0));
 		if (distance(site,split_origin)<0.01) extent = min(extent,split_front);
 		float lip = smoothstep(0.006,0.023,fissure)*(1.0-smoothstep(0.023,0.061,fissure));
 		NORMAL = normalize(NORMAL+mat3(VIEW_MATRIX)*offset*lip*max(0.0,extent-d)*1.8);
 		float mask = (1.0-smoothstep(extent*0.6,extent,d))*smoothstep(0.1,0.7,dot(n,axis_n));
-		float opening = 0.57+0.71*smoothstep(0.35,1.14,amount);
+		float opening = 0.57+0.19*stress+0.71*smoothstep(0.35,1.14,amount);
 		opening *= 1.0-0.48*smoothstep(0.0,max(extent,0.001),d);
 		// The windup only marks the aim. Open the rock on contact.
 		if (amount<0.18) {
@@ -417,6 +432,8 @@ void fragment() {
 			water = max(water,smoothstep(0.0,0.42,splash.w)*(1.0-smoothstep(0.37,0.53,radius+0.06*grit)));
 		}
 		base = mix(base,vec3(0.19,0.114,0.066)*(0.86+0.24*grit),floor_mask*mud_rim*0.66);
+		float meniscus = water*(1.0-water)*4.0;
+		base *= 1.0-0.23*meniscus*floor_mask;
 		pool = floor_mask*water;
 		vec3 film = normalize(mat3(VIEW_MATRIX)*vec3(wave.x+0.018*grit,1.0,wave.y));
 		NORMAL = normalize(mix(NORMAL,film,0.95*pool));

@@ -112,7 +112,9 @@ void fragment() {
 	METALLIC = (1.0-dirt)*max(edge*0.68,steel ? metal*0.72 : (shaft ? 0.0 : packed_map.b*0.59));
 	ROUGHNESS = clamp(packed_map.g*0.83+0.13+dirt*0.3-edge*0.08-(steel ? metal*0.11 : 0.0),0.46,0.96);
 	ROUGHNESS = clamp(ROUGHNESS+patina*(shaft ? -0.17 : 0.16-0.25*cuts),0.25,0.99);
-	ROUGHNESS = mix(ROUGHNESS,0.24,mud*dirt);
+	float paste = mud*smoothstep(0.08,0.74,dirt+0.12*grain*buildup);
+	ALBEDO *= 1.0-0.31*paste;
+	ROUGHNESS = mix(ROUGHNESS,0.24,paste);
 	NORMAL_MAP = shaft ? texture(fibres,oak_uv).rgb : texture(relief,UV).rgb;
 	NORMAL_MAP_DEPTH = shaft ? 0.38 : (steel ? 0.64 : 0.92);
 	float sheen = pow(max(0.0,dot(reflect(-VIEW,NORMAL),normalize(vec3(0.35,0.81,0.47)))),5.0);

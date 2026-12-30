@@ -540,7 +540,9 @@ func impact(tool_index,y,ore=false,layer_index=-1,tier=0,partial=false,boring=fa
 	if ore: layers.append("ring")
 	for key in layers:
 		players[key].pitch_scale = pitch*randf_range(0.96,1.04)*(1.18 if partial else 1.0)
-		if key==surface: players[key].pitch_scale *= resonance
+		if key==surface:
+			var enclosed = (1.0-clampf(last_span,0,1))*smoothstep(4.0,20.0,-y)
+			players[key].pitch_scale *= resonance*(1.0-0.045*enclosed)
 		if key==body: players[key].pitch_scale *= lerpf(1.0,resonance,0.5)
 		# A rising major chord distinguishes valuable strikes from plain rock.
 		if key=="ring": players[key].pitch_scale *= [1.0,1.12246,1.25992,1.49831][tier]
@@ -573,7 +575,10 @@ func space(amount,room,openness=0.0,depth=0.0,span=1.0):
 	last_room = room
 	reverb.predelay_msec = lerpf(11,43,size)+18.0*width
 	reverb.damping = lerpf(0.65,0.36,size)+0.075*(1.0-width)
-	reverb.room_size = lerpf(0.46,0.90,size)
+	# Long narrow galleries absorb more high frequencies than open chambers.
+	var gallery = (1.0-width)*size
+	reverb.damping += gallery*0.13
+	reverb.room_size = lerpf(0.46,0.90,size)-0.09*gallery
 	reverb.spread = lerpf(0.32,0.85,size)+0.15*width
 	reverb.hipass = lerpf(0.18,0.04,size)
 	reverb.wet = wet

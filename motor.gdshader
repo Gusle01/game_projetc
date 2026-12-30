@@ -1,5 +1,6 @@
 shader_type spatial;
 uniform float wear_level = 0.0;
+uniform float mud = 0.0;
 uniform float buildup = 0.0;
 uniform vec3 residue : source_color = vec3(0.0);
 uniform sampler2D paint : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
@@ -37,7 +38,9 @@ void fragment() {
 	float trapped = clamp(joint+grip+0.32*(1.0-packed_map.r),0.0,1.0);
 	grit = max(grit,buildup*trapped*0.93);
 	ALBEDO = mix(ALBEDO,residue*(0.76+0.36*trapped),grit);
-	ROUGHNESS = mix(ROUGHNESS,0.96,grit);
+	float slurry = mud*smoothstep(0.21,0.78,grit+0.32*trapped);
+	ALBEDO *= 1.0-0.39*slurry;
+	ROUGHNESS = mix(mix(ROUGHNESS,0.96,grit),0.23,slurry);
 	METALLIC *= 1.0-grit;
 	NORMAL_MAP = texture(bump,uv).rgb;
 	NORMAL_MAP_DEPTH = 0.63;

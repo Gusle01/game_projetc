@@ -131,6 +131,14 @@ func setup(owner):
 	seepage.setup(game,self)
 	update(0.0)
 
+var dust_age = 0.0
+var dust_hit = Vector3.ZERO
+
+func disturb(point,water):
+	if game.tool.reduced or game.graphics.quality==0 or point.y> -4: return
+	dust_hit = point
+	dust_age = 1.55*(1.0-0.72*water)
+
 func setup_dust():
 	add_child(dust)
 	dust.emitting = false
@@ -283,6 +291,9 @@ func update(dt):
 	game.terrain.mat.set_shader_parameter("lamp_power",power)
 	dust.mesh.material.set_shader_parameter("lamp_power",power)
 	var floating = quality>0 and blend>0.7 and not quiet and not inside and DisplayServer.get_name()!="headless"
+	if dust_age>0.0:
+		dust_age = maxf(0.0,dust_age-dt) if floating else 0.0
+		dust.mesh.material.set_shader_parameter("disturbance",Vector4(dust_hit.x,dust_hit.y,dust_hit.z,dust_age))
 	var motes = 128 if quality==2 else 58
 	if dust.amount!=motes: dust.amount = motes
 	dust.mesh.material.set_shader_parameter("shaft_tint",mineral_haze)

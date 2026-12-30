@@ -298,7 +298,7 @@ func contact(color,water=0.0):
 	cloth_tint = color if cloth_dust==0 else cloth_tint.lerp(color,0.25)
 	cloth_dust = minf(1.0,cloth_dust+0.12+0.16*water)
 	glove_mud = maxf(water,glove_mud*0.85)
-	mud = maxf(water,mud*0.62)
+	mud = maxf(water,lerpf(mud*0.79,1.0,water*0.69))
 	release_phase = 0.71+water*0.075
 	dust_color = color if dirt==0.0 else dust_color.lerp(color,0.38)
 	dirt = minf(1.0,dirt+0.16+0.17*water)
@@ -403,6 +403,7 @@ func hands():
 	glove_material = workwear(true)
 	rear = Node3D.new()
 	rear.name = "RearGrip"
+	if kind==0: rear.position = Vector3.DOWN*0.24
 	grip.add_child(rear)
 	cuff = make_hand(rear,glove_material)
 	support = Node3D.new()
@@ -728,7 +729,11 @@ func elbow_for(wrist,side=1):
 	var distance = minf(shoulder.distance_to(wrist),UPPER_ARM+FOREARM-0.001)
 	var along = (FOREARM*FOREARM-UPPER_ARM*UPPER_ARM+distance*distance)/(2*distance)
 	var pole: Vector3
-	if kind==1 and side==1:
+	if kind==0:
+		pole = Vector3(0.62,-1,-0.08) if side==1 else Vector3(-1,-0.42,-0.16)
+	elif kind>=2:
+		pole = Vector3(side,-0.23-0.1*brace,-0.12)
+	elif side==1:
 		# Open the trailing elbow as the shaft crosses the body. The
 		# mirrored pick puts this arm on the left of the screen.
 		pole = Vector3(1.0,0.46+0.72*absf(grip.basis.y.x),0)
@@ -976,17 +981,8 @@ func animate(dt, swing, speed):
 		support.position = Vector3.UP*(0.195-0.014*slide+0.016*lift+0.006*load_back)
 	else:
 		support.position = SIDE_HANDLE
-	if kind==1:
-		rear.basis = pick_palm(rear.position,1)
-		support.basis = pick_palm(support.position,-1)
-	else:
-		var roll = -0.94 if kind>=2 else -1.31-0.32*slide
-		if kind==0 and not reduced:
-			# The palm turns under the shaft once the blade is bearing weight.
-			roll += 0.23*lift-0.17*sin(PI*smoothstep(0.0,0.48,t))*resistance
-		elif kind>=2 and not reduced:
-			roll += 0.08*spin*feed+0.012*pressure*sin(percussion)
-		support.basis = Basis(Vector3.UP,roll-flex*0.65)*Basis.FLIP_X
+	rear.basis = shaft_palm(rear.position,1)
+	support.basis = shaft_palm(support.position,-1)
 	solve_arm(grip.transform*rear.transform,cuff,glove_material,sleeve,1)
 	solve_arm(grip.transform*support.transform,left_cuff,left_glove,left_sleeve,-1)
 
@@ -1110,17 +1106,20 @@ func bore(dt,swing,hit,strength):
 		grip.position = grip.position.lerp(Vector3(0,0,depth)-grip.basis*BIT_TIP,smoothstep(0.05,1.0,feed))
 		bit.rotate_y(dt*spin*sqrt(cycle_scale)*(53 if solar else 39)*(1.0-0.14*pressure))
 
-func pick_palm(offset,side):
+func shaft_palm(offset,side):
 	# Rotate only around the shaft. Turning the palm also moves the wrist,
 	# so refine the elbow from a neutral pose each frame, without time lag.
 	var mirror = Basis.IDENTITY if side==1 else Basis.FLIP_X
-	var palm = mirror
-	var inverse = grip.basis.transposed()
+	# The spade ends in a transverse T bar. Its rear glove closes
+	# around the crossbar, while the guide glove stays on the stem.
+	var socket = Basis(Vector3.BACK,-PI/2) if kind==0 and side==1 else Basis.IDENTITY
+	var palm = socket*mirror
+	var inverse = (grip.basis*socket).transposed()
 	var center = grip.transform*offset
 	for i in 3:
 		var wrist = center+grip.basis*(palm*WRIST)
 		var local = inverse*(elbow_for(wrist,side)-wrist)
-		palm = Basis(Vector3.UP,atan2(local.x,local.z))*mirror
+		palm = socket*Basis(Vector3.UP,atan2(local.x,local.z))*mirror
 	return palm
 
 func solve_arm(hand,strap,material,arm,side):

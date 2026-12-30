@@ -154,18 +154,31 @@ func accumulate(point):
 var source = Vector3.ZERO
 var pulses = 0
 var next_pulse = 0.0
+var film_time = 0.0
+
+func publish_film():
+	game.terrain.mat.set_shader_parameter("spring",Vector4(source.x,source.y,source.z,smoothstep(0.0,2.0,film_time)))
 
 func expose(cells):
 	for cell in cells:
 		if cell.y>=-8 or game.Rules.moisture(game,cell)<0.78: continue
 		source = Vector3(cell)
-		pulses = 4
+		pulses = 4+roundi(2.0*smoothstep(18.0,360.0,-source.y))
+		film_time = 6.0
+		publish_film()
 		next_pulse = 0.18
 		return
 
 func flow(dt,active):
+	if pulses<=0 and film_time<=0: return
 	if not active or game.player.position.distance_squared_to(source)>100:
 		pulses = 0
+		film_time = 0.0
+		publish_film()
+		return
+	if film_time>0:
+		film_time = maxf(0.0,film_time-dt)
+		if film_time<2.0: publish_film()
 	if pulses<=0: return
 	next_pulse -= dt
 	if next_pulse>0: return

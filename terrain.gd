@@ -167,7 +167,11 @@ func dent_offset(cell,point):
 func dent(mark,point):
 	var delta = point-mark.point
 	if absf(delta.dot(mark.normal))>0.45: return Vector3.ZERO
-	var falloff = 1.0-smoothstep(0.25,1.12,delta.length())
+	# Deeper impacts spread along the bedding. Keep the displacement
+	# cap so overlapping cuts never invert the collision surface.
+	var stress = smoothstep(18.0,360.0,-mark.point.y)
+	delta.y *= 1.0+stress*0.32
+	var falloff = 1.0-smoothstep(0.25,1.12+0.18*stress,delta.length())
 	return -mark.normal*falloff*0.22*mark.get("fraction",0.4)
 
 func section(y):

@@ -847,7 +847,12 @@ func strike_feedback(hit,normal,required,ore,removed,burst,partial,cell):
 	tool.embedded = partial and equipped==1
 	if deposits.veins.members.has(cell) and terrain.ores.has(cell):
 		debris = debris.lerp(Color(Catalog.COLORS[terrain.ores[cell]]),0.48)
-	tool.contact(debris,Rules.moisture(self,cell) if required==Rules.SOFT else 0.0)
+	var water = Rules.moisture(self,cell)
+	if required!=Rules.SOFT:
+		water = water*0.57 if terrain.mat.get_shader_parameter("groundwater") else 0.0
+	water = maxf(water,atmosphere.seepage.mud_at(hit))
+	tool.contact(debris,water)
+	atmosphere.disturb(hit,water)
 	if not boring: strike.kick(tool,partial,ore>=0,layer,normal)
 	mining.burst(hit,normal,layer,debris,equipped,ore,tool.reduced,partial,-camera.global_basis.z)
 

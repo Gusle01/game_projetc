@@ -212,11 +212,11 @@ func strike_pose(t):
 	var lower = smoothstep(0.74,1.0,t)
 	var up = lift-drive
 	hammer.visible = t>0.0 and t<1.0
-	hammer.rotation = Vector3(-0.12,-0.72,-0.15-0.71*up-0.29*recoil)
+	hammer.rotation = Vector3(-0.12,-0.18,-0.15-0.71*up-0.29*recoil)
 	var contact = station.set_chisel(t,hammer.visible)
 	hammer.position = contact+Vector3(0.12*up,0.19*up+0.075*recoil,0.11*up)
 	hammer.position += Vector3(0.07,-0.09,0.28)*(1.0-lift+lower)
-	station.hammer_hand(hammer)
+	station.hammer_hand(hammer,smoothstep(0,0.12,t)*(1.0-smoothstep(0.88,1.0,t)))
 	if t>=1.0: station.rest()
 	refresh()
 

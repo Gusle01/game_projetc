@@ -63,18 +63,25 @@ func hold(hand,center,axis):
 	var palm = hand[0]
 	var side = hand[4]
 	var wrist_dir = Vector3(side*0.85,-0.50,0.84).slide(axis).normalized()
-	var pose = Basis(axis.cross(wrist_dir),axis,wrist_dir)
-	if side<0: pose *= Basis.FLIP_X
-	palm.transform = Transform3D(pose,center)
-	# Sleeves belong to the original tool, so solve in mirrored tool space.
-	var local = transform*palm.transform
-	var wrist = local*tool.WRIST
+	var local: Transform3D
+	var wrist: Vector3
+	var elbow: Vector3
 	var shoulder = tool.shoulder_for(-side)
-	var line = (shoulder-wrist).normalized()
-	var distance = clampf(wrist.distance_to(shoulder),0.1,tool.UPPER_ARM+tool.FOREARM-0.001)
-	var along = (tool.FOREARM**2-tool.UPPER_ARM**2+distance**2)/(2*distance)
-	var pole = Vector3(-side*0.9,-0.7,0).slide(line).normalized()
-	var elbow = wrist+line*along+pole*sqrt(maxf(0,tool.FOREARM**2-along**2))
+	# Both tools retreat below the camera. Re-solve the palm around
+	# the handle as the wrist passes the shoulder's height.
+	for i in 3:
+		var pose = Basis(axis.cross(wrist_dir),axis,wrist_dir)
+		if side<0: pose *= Basis.FLIP_X
+		palm.transform = Transform3D(pose,center)
+		local = transform*palm.transform
+		wrist = local*tool.WRIST
+		var line = (shoulder-wrist).normalized()
+		var distance = clampf(wrist.distance_to(shoulder),0.1,tool.UPPER_ARM+tool.FOREARM-0.001)
+		var along = (tool.FOREARM**2-tool.UPPER_ARM**2+distance**2)/(2*distance)
+		var pole = Vector3(-side*1.1,-0.54,0).slide(line).normalized()
+		elbow = wrist+line*along+pole*sqrt(maxf(0,tool.FOREARM**2-along**2))
+		var projected = (basis.transposed()*(elbow-wrist)).slide(axis)
+		if projected.length_squared()>0.001: wrist_dir = projected.normalized()
 	# Carry the cuff's line through the lower frame on a long reach.
 	var end = wrist+(elbow-wrist)*1.36
 	tool.bind_elbow(local,hand[1],hand[2],hand[3],end)
@@ -83,18 +90,18 @@ func pose_tools():
 	var quiet = tool.reduced
 	var lift = smoothstep(0.0,0.62,phase)*(1.0-smoothstep(0.62,1.0,phase))
 	var recoil = sin(PI*smoothstep(0.0,0.27,phase))
-	var axis = Vector3(0.36,-0.42,0.83).normalized()
+	var axis = Vector3(0.47,-0.33,0.83).normalized()
 	var seat = 0.0 if quiet else 1.0-smoothstep(0.0,0.5,placement)
 	var tip = TIP+Vector3(-0.17,-0.36,0.24)*seat
-	if recovery>0:
-		tip += Vector3(0,-1.22,0.25)*smoothstep(0.0,0.23,0.25-recovery)
+	var retreat = smoothstep(0.0,0.23,0.25-recovery) if recovery>0 else 0.0
+	tip += Vector3(0,-1.22,0.25)*retreat
 	if not quiet and placement>=1.0: tip += axis*0.013*recoil
 	chisel.transform = Transform3D(Basis(Quaternion(Vector3.UP,axis)),tip)
 	var cap = tip+axis*CAP
 	var x = Vector3.UP.cross(axis).normalized()
 	var contact = Basis(x,axis.cross(x),axis)
 	var arc = (0.45*lift+0.085*recoil)*(0.13 if quiet else 1.0)
-	var square = contact*Basis(Vector3.BACK,0.78)
+	var square = contact*Basis(Vector3.BACK,0.78+0.46*retreat)
 	hammer.basis = square*Basis(Vector3.BACK,-arc*0.97)*Basis(Vector3.RIGHT,arc)
 	hammer.position = cap-square*FACE
 	hammer.position += (axis*0.10+Vector3.RIGHT*0.21+Vector3.UP*0.175)*arc

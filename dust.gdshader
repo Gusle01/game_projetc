@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode unshaded, blend_add, cull_disabled, depth_draw_never;
 uniform vec4 shaft_tint : source_color = vec4(1.0);
+uniform vec4 disturbance = vec4(0.0);
 uniform float lamp_power = 0.0;
 uniform vec2 scatter = vec2(1.0,0.64);
 uniform vec3 lamp_origin;
@@ -14,6 +15,12 @@ void vertex() {
 	float radius = length(ray-lamp_axis*along)/max(0.01,along);
 	float lit = 1.0-smoothstep(0.22*scatter.y,scatter.y,radius);
 	fade = smoothstep(0.65,1.85,-center.z) * (0.006+1.65*scatter.x*lit*lit*lamp_power)/(1.0+0.043*center.z*center.z);
+	if (disturbance.w>0.0 && along>0.0) {
+		vec3 delta = MODEL_MATRIX[3].xyz-disturbance.xyz;
+		float cloud = (1.0-smoothstep(0.18,2.1,length(delta)))*disturbance.w;
+		center.y += cloud*0.057*sin(4.0*delta.x+disturbance.w*5.2);
+		fade *= 1.0+2.8*cloud*lit*lamp_power;
+	}
 	POSITION = PROJECTION_MATRIX * vec4(center + VERTEX*size,1.0);
 }
 void fragment() {
