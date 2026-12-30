@@ -53,6 +53,18 @@ var changed = {}
 var protected_cells = {}
 var mat = ShaderMaterial.new()
 const TRIS = [0,1,2,0,2,3]
+const ALT_TRIS = [0,1,3,1,2,3]
+
+# Prefer a shorter diagonal on twisted rock walls. Keep floor and ceiling
+# triangulation stable for the player, rails and hanging structures.
+func alternate(face):
+	if face[0].y>=-6 or face[0].y==face[2].y: return false
+	var a: Vector3 = points[face[0]]
+	var b: Vector3 = points[face[1]]
+	var c: Vector3 = points[face[2]]
+	var d: Vector3 = points[face[3]]
+	if b.distance_squared_to(d)>=a.distance_squared_to(c)*0.94: return false
+	return (b-a).cross(d-a).dot((c-b).cross(d-b))>0.001
 const SIGNS = [-1,1]
 
 func _ready():
@@ -250,7 +262,11 @@ func flush_points():
 			var face = 1.0-smoothstep(0.36,0.78,normal.y)
 			var ledge = sin(point.y*2.61+point.x*0.47-point.z*0.38)
 			var chip = float(hash(cell)&1023)/1023.0-0.5
-			point += normal*face*(0.074*ledge+0.165*chip)
+			# Ease the sharpest inside and outside bends toward the shared
+			# cell centre, leaving planar walls and walkable surfaces intact.
+			var center = Vector3(cell)+Vector3.ONE*0.5
+			var bend = 1.0-maxf(absf(normal.x),absf(normal.z))
+			point += normal*face*(0.061*ledge+0.12*chip+0.43*bend*(center-point).dot(normal))
 		if not fractures.is_empty(): point += dent_offset(cell,point)
 		points[cell] = point
 
@@ -311,7 +327,8 @@ func rebuild_section(index):
 			normals.append(vertex[1])
 			colors.append(vertex[2])
 			if has_ore: seams.append(vertex[3])
-		for corner in TRIS:
+		var order = ALT_TRIS if alternate(face) else TRIS
+		for corner in order:
 			var id = quad[corner]
 			indices.append(id)
 			collision.append(vertices[id])

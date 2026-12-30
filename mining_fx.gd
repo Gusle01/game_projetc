@@ -221,13 +221,50 @@ var ray = PhysicsRayQueryParameters3D.new()
 var last_revision = -1
 
 var skip_delay = 0.0
+# One reusable wedge of earth. The edge stays under the blade while the
+# back rises. Only a confirmed cut hands the load to the shovel and cart.
+var clod: MeshInstance3D
+
+func lift_soil(point,normal,across,pressure,pry):
+	if not clod:
+		var st = SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var rng = RandomNumberGenerator.new()
+		rng.seed = 8412
+		for row in 9:
+			for col in 11:
+				var x = (col-5)*0.2
+				var z = (row-4)*0.25
+				var rim = x*x+z*z
+				var h = (1.0-smoothstep(0.09,1.12,rim))*(0.094+0.035*z)
+				h += rng.randf_range(-0.023,0.023)-0.034*rim
+				if col in [3,7]: h -= 0.028
+				st.set_color(Color(Color("825231").lightened(rng.randf_range(0,0.075)),0.0))
+				st.add_vertex(Vector3(0.265*x,h,-0.105+0.225*z))
+				if col>0 and row>0:
+					var i = row*11+col
+					for id in [i-12,i-11,i,i-12,i,i-1]: st.add_index(id)
+		st.generate_normals()
+		clod = MeshInstance3D.new()
+		clod.mesh = st.commit()
+		clod.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		clod.material_override = get_parent().terrain.mat
+		add_child(clod)
+	var back = across.cross(normal)
+	var frame = Basis(across,normal,back)
+	var rise = pressure*(0.29+0.95*pry)
+	clod.global_transform = Transform3D(frame*Basis.from_scale(Vector3(1,maxf(0.02,rise),1)),point-normal*0.007)
+	clod.visible = pressure>0.12
+
+var drill_dust: CPUParticles3D
 var swarf: CPUParticles3D
 var swarf_layer = -1
 
 func stop_cutting():
+	if drill_dust and drill_dust.emitting: drill_dust.emitting = false
 	if swarf and swarf.emitting: swarf.emitting = false
 
-func cutting(at,normal,layer,quality):
+func cutting(at,normal,layer,quality,depth=0.0,load_factor=1.0):
 	if quality==0 or DisplayServer.get_name()=="headless":
 		stop_cutting()
 		return
@@ -254,6 +291,32 @@ func cutting(at,normal,layer,quality):
 		swarf.mesh = shard(layer)
 		swarf.scale_amount_curve = taper
 		swarf.color = Color("c39663" if layer==0 else ("a9ddff" if layer==2 else "c4b9a5"))
+	# Chips give way to finer dust as the flights carry powder out of the bore.
+	var bite = smoothstep(0.12,0.94,depth)*clampf(load_factor,0,1)
+	swarf.scale_amount_max = lerpf(0.29,0.15,bite)
+	swarf.initial_velocity_max = lerpf(1.45,2.6,bite)
+	if not drill_dust:
+		prepare_mist()
+		drill_dust = CPUParticles3D.new()
+		drill_dust.mesh = mist_mesh
+		drill_dust.local_coords = false
+		drill_dust.lifetime = 0.54
+		drill_dust.spread = 56
+		drill_dust.gravity = Vector3.DOWN*1.25
+		drill_dust.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		drill_dust.color_ramp = Gradient.new()
+		drill_dust.color_ramp.colors = PackedColorArray([Color.WHITE,Color(1,1,1,0)])
+		add_child(drill_dust)
+	var count = 8 if quality==2 else 4
+	if drill_dust.amount!=count: drill_dust.amount = count
+	drill_dust.position = at+normal*0.085
+	drill_dust.direction = normal
+	drill_dust.initial_velocity_min = 0.24
+	drill_dust.initial_velocity_max = 0.54+0.82*bite
+	drill_dust.scale_amount_min = 0.19
+	drill_dust.scale_amount_max = 0.29+0.49*bite
+	drill_dust.color = Color(swarf.color,0.08+0.42*bite)
+	drill_dust.emitting = bite>0.04
 	swarf.position = at+normal*0.048
 	swarf.direction = normal
 	if not swarf.emitting: swarf.emitting = true
@@ -406,7 +469,7 @@ func collide_stones():
 
 static var mist_mesh: QuadMesh
 
-func plume(origin,normal,tint,soft,partial=false,mud=0.0):
+func prepare_mist():
 	if not mist_mesh:
 		mist_mesh = QuadMesh.new()
 		mist_mesh.size = Vector2.ONE*0.88
@@ -432,6 +495,9 @@ func plume(origin,normal,tint,soft,partial=false,mud=0.0):
 		mat.distance_fade_min_distance = 0.42
 		mat.distance_fade_max_distance = 1.15
 		mist_mesh.material = mat
+
+func plume(origin,normal,tint,soft,partial=false,mud=0.0):
+	prepare_mist()
 	var p = CPUParticles3D.new()
 	p.mesh = mist_mesh
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

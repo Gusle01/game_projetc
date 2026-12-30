@@ -124,6 +124,16 @@ void fragment() {
 		rough = mix(rough,soil.a,grass);
 		cavity = mix(cavity,soil.b,grass);
 	}
+	// The overturned clod carries no vegetation or compacted path texture.
+	if (COLOR.a<0.5) {
+		vec2 face_uv = vec2(dot(world,spade_axis),dot(world,cross(spade_normal,spade_axis)));
+		float crumbs = noise2(face_uv*74.0)+0.44*grit;
+		float tear = abs(sin(45.0*face_uv.x+3.3*noise2(face_uv*21.0)+grit));
+		float gap = (1.0-smoothstep(0.02,0.19,tear))*smoothstep(0.32,0.72,crumbs);
+		base = vec3(0.155,0.066,0.028)*(0.23+0.83*dirt+0.61*crumbs)*(1.0-0.78*gap);
+		rough = 0.94;
+		cavity = 0.54+0.39*chips.g;
+	}
 	float rock_mix = 1.0-cover;
 	if (rock_mix>0.0) {
 		vec3 uv = world*0.35;
@@ -251,9 +261,14 @@ void fragment() {
 		vec3 tangent = normalize(cross(axis_n,ref));
 		vec2 uv = vec2(dot(offset,tangent),dot(offset,cross(tangent,axis_n)));
 		float angle = atan(uv.y,uv.x+0.00001);
-		float seam = 3.0*angle+noise2(site.xy+uv*14.0)*1.6+noise2(uv*41.0)*0.52;
+		// Linear segments between stone inclusions keep the crack paths
+		// angular without letting high-frequency noise close them into loops.
+		float run = d*12.0;
+		vec2 seed = floor(site.xy*9.0)+vec2(floor(run),site.z);
+		float step_bias = mix(hash21(seed),hash21(seed+vec2(1.0,0.0)),fract(run))-0.5;
+		float seam = 3.0*angle+0.74*noise2(site.xy+uv*3.5)+step_bias*0.41+0.16*grit;
 		float split_line = abs(sin(seam));
-		float fork = abs(sin(seam+max(d-0.13,0.0)*(3.3+2.7*noise2(uv*8.0))));
+		float fork = abs(sin(seam+max(d-0.13,0.0)*(3.3+1.6*noise2(uv*3.0))));
 		fork += 1.0-smoothstep(0.12,0.28,d);
 		float fissure = min(split_line,fork+0.036)*d;
 		// Join nearby impacts on the same face, never across a corner.
@@ -272,12 +287,15 @@ void fragment() {
 				fissure = min(fissure,length(uv-path)*1.65);
 			}
 		}
-		float extent = amount*(0.65+0.39*noise2(uv*4.0));
+		// Individual branches propagate at different rates through the strata.
+		float grain_bias = 0.10*cos(angle*2.0+site.y*0.37);
+		float extent = amount*(0.65+grain_bias+0.36*noise2(uv*4.0));
 		if (distance(site,split_origin)<0.01) extent = min(extent,split_front);
 		float lip = smoothstep(0.006,0.023,fissure)*(1.0-smoothstep(0.023,0.061,fissure));
 		NORMAL = normalize(NORMAL+mat3(VIEW_MATRIX)*offset*lip*max(0.0,extent-d)*1.8);
 		float mask = (1.0-smoothstep(extent*0.6,extent,d))*smoothstep(0.1,0.7,dot(n,axis_n));
-		float opening = 0.68+0.53*smoothstep(0.35,1.14,amount);
+		float opening = 0.57+0.71*smoothstep(0.35,1.14,amount);
+		opening *= 1.0-0.48*smoothstep(0.0,max(extent,0.001),d);
 		// The windup only marks the aim. Open the rock on contact.
 		if (amount<0.18) {
 			base += vec3(0.11,0.085,0.054)*mask*(1.0-smoothstep(0.0,0.02,abs(d-0.06)));
@@ -288,7 +306,14 @@ void fragment() {
 		float pit = (1.0-smoothstep(0.012,0.087*opening,d)) * mask;
 		base *= 1.0-0.62*pit;
 		base = mix(base,base*0.06,mask*core);
-		base += vec3(0.19,0.15,0.104)*fresh*mask;
+		base += vec3(0.093,0.074,0.051)*fresh*mask;
+		if (seam_tint.a>0.15) {
+			float exposed = smoothstep(0.38,1.15,amount)*mask*(0.45*fresh+0.15*pit);
+			exposed *= smoothstep(0.36,0.70,chips.r)*smoothstep(0.15,0.66,seam_tint.a);
+			vec3 fleck = seam_tint.rgb/max(seam_tint.a,0.15);
+			base = mix(base,fleck*(0.42+chips.r),min(1.0,exposed));
+			rough = mix(rough,0.26,min(1.0,exposed));
+		}
 	}
 	if (bore.w>0.0 && distance(world,bore.xyz)<0.23) {
 		// Intersect the view ray with the bit's barrel and the advancing floor.

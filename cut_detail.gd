@@ -50,14 +50,20 @@ func refine(cuts,index,terrain,vertices,axes,tints,minerals,indices):
 				# An asymmetric gouge, widest just ahead of the pick.
 				var along = radial.dot(site.travel)
 				radial -= site.travel*(along*0.49+0.043)
-				radius = radial.length()*1.36
+				# Irregular shoulders aligned with the axe travel. Keep the same
+				# ridges on later blows and when rebuilding a saved wall.
+				var crosswise = radial.dot(n.cross(site.travel))
+				var facet = sin(crosswise*71.0+along*29.0)*cos(along*52.0)
+				radius = radial.length()*(1.36+0.16*facet)
 				depth *= 0.68
 			var weight = 1.0-smoothstep(0.106,0.206,radius)
 			if weight==0: continue
-			offset -= n*depth*weight
+			var rim = weight*(1.0-weight)*4.0
+			var lip = 0.0 if site.drilled else 0.034*rim*site.fraction
+			offset += n*(lip-depth*weight)
 			var slope = weight*(1.0-weight)*depth*42.0
 			normals[i] = (normals[i]-radial.normalized()*slope).normalized()
-			colors[i] = colors[i].darkened(0.36*weight)
+			colors[i] = colors[i].darkened(0.36*weight).lightened(0.09*rim)
 		positions[i] += offset.limit_length(0.19)
 	return triangles
 

@@ -47,6 +47,7 @@ func run():
 	assert(not g.tool.drilling and g.strike.duration==0 and g.stamina==initial)
 	assert(not t.fractures.has(cell) and g.camera.h_offset==0)
 	for i in 20: tick()
+	assert(is_equal_approx(t.mat.get_shader_parameter("bore").w,0.02+g.tool.penetration*0.12))
 	assert(g.blasting.cracking and not t.fractures.has(cell))
 	g.camera.look_at(Vector3(0.39,-16,0.5))
 	tick()

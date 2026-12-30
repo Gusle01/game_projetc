@@ -15,6 +15,12 @@ var clusters = {}
 func expose_cluster(cell):
 	if not terrain or not veins.members.has(cell) or not visible_ores.has(cell): return
 	var obj = visible_ores[cell]
+	var faces = veins.faces(terrain,cell)
+	var damage = terrain.fractures.get(cell,{}).get("fraction",0.0)
+	var exposure = minf(1.0,0.24+0.23*(faces-1)+0.69*damage)
+	for part in [obj]+obj.get_children():
+		if part.material_override is ShaderMaterial:
+			part.set_instance_shader_parameter("brushed",exposure)
 	var tips = []
 	var next = veins.next_cell(terrain,cell)
 	for side in veins.DIRECTIONS:
@@ -31,6 +37,8 @@ func expose_cluster(cell):
 		for j in range(-3,4):
 			if j==0 and center.distance_to(obj.position-Vector3(cell))<0.12: continue
 			var at = center+axis*(j*0.126)+across*rng.randf_range(-0.094,0.094)
+			# Reveal the tips first, then the roots as the host rock recedes.
+			at -= n*(1.0-exposure)*(0.055+0.026*abs(j))
 			var tilt = (n+axis*rng.randf_range(-0.46,0.46)+across*0.21).normalized()
 			var size = rng.randf_range(0.28,0.52)*(1.0-0.12*abs(j))
 			var basis = Basis(Quaternion(Vector3.UP,tilt)).rotated(tilt,rng.randf_range(0,TAU))
@@ -47,6 +55,8 @@ func expose_cluster(cell):
 		group.multimesh.mesh = obj.mesh
 		add_child(group)
 		clusters[cell] = group
+	if obj.material_override is ShaderMaterial:
+		clusters[cell].set_instance_shader_parameter("brushed",exposure)
 	var batch = clusters[cell].multimesh
 	batch.instance_count = tips.size()
 	for i in tips.size(): batch.set_instance_transform(i,tips[i])
@@ -673,7 +683,9 @@ func exposed_position(cell,rock):
 	var middle = (Vector3(cell)+Vector3(rock))*0.5
 	if terrain:
 		var quad = terrain.boundaries.get(terrain.section(cell.y),{}).get(cell+rock)
-		if quad: middle = (terrain.points[quad[0]]+terrain.points[quad[2]])*0.5
+		if quad:
+			var start = 1 if terrain.alternate(quad) else 0
+			middle = (terrain.points[quad[start]]+terrain.points[quad[start+2]])*0.5
 	return middle-Vector3(cell-rock)*0.045
 
 static var ingot_mesh: ArrayMesh

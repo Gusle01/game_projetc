@@ -13,9 +13,11 @@ var lateral = 0.0
 var scooping = false
 var wave: Tween
 var planted = false
+var blade_axis = Vector3.RIGHT
 
 func clear_plant(g):
 	if planted:
+		if g.mining.clod: g.mining.clod.hide()
 		g.terrain.mat.set_shader_parameter("spade_cut",Vector4.ZERO)
 		planted = false
 
@@ -89,6 +91,7 @@ func chip(g,cell,level,hit,face):
 	g.terrain.remember_cut(cell)
 	# Finish this physics tick before replacing the collider under the ray.
 	g.terrain.indent.call_deferred(cell)
+	g.deposits.expose_cluster(cell)
 	var mat = g.terrain.mat
 	if wave and wave.is_valid(): wave.kill()
 	mat.set_shader_parameter("split_origin",site)
@@ -149,6 +152,7 @@ func advance_bore(g,dt,pressed):
 	point = target.position
 	normal = target.normal
 	if bore_cell!=cell or point.distance_squared_to(bore_start)>0.32*0.32:
+		if bore_cell!=null: g.tool.penetration = 0.0
 		bore_cell = cell
 		bore_start = point
 		cycle = g.cut_interval(cell,required)
@@ -177,17 +181,18 @@ func advance_bore(g,dt,pressed):
 	g.tool.percussion = percussion
 	g.sound.drive(rpm,g.tool.pressure,solar,free_run)
 	if not g.tool.reduced and load>0.0:
-		var buzz = 0.0015*g.tool.pressure*(0.53 if solar else 1.0)
+		var chatter = 0.78+0.38*g.tool.penetration+0.16*sin(percussion*2.0)
+		var buzz = 0.0015*g.tool.pressure*chatter*(0.53 if solar else 1.0)
 		g.camera.h_offset = buzz*cos(percussion)
 		g.camera.v_offset = buzz*sin(percussion)
 		g.terrain.mat.set_shader_parameter("bore_axis",normal)
-		g.terrain.mat.set_shader_parameter("bore",Vector4(point.x,point.y,point.z,0.02+fraction*0.12))
+		g.terrain.mat.set_shader_parameter("bore",Vector4(point.x,point.y,point.z,0.02+g.tool.penetration*0.12))
 		if required>g.Rules.SOFT and fraction>0.38:
 			# Preview stress on the surface only. Save damage at chip time.
 			var extent = lerpf(0.18,0.78+0.46*progress,smoothstep(0.38,1.0,fraction))
 			if progress>0: extent = maxf(extent,0.35+0.96*progress)
 			g.blasting.cracks(point,normal,extent)
-		g.mining.cutting(point,normal,layer,g.graphics.quality)
+		g.mining.cutting(point,normal,layer,g.graphics.quality,g.tool.penetration,g.tool.pressure)
 	else:
 		g.mining.stop_cutting()
 		g.camera.h_offset = 0.0
@@ -251,15 +256,18 @@ func advance(g,dt,pressed):
 	g.tool.track_contact(point,normal)
 	# Leave the terrain solid while the player drives the blade and levers
 	# the handle. Only the validated stroke below can release a load.
+	if planted and g.tool.reduced: clear_plant(g)
 	if g.equipped==0 and phase>=0.39 and phase<1.0 and not g.tool.reduced:
 		if not planted:
 			planted = true
 			g.sound.players.soil.pitch_scale = 0.79
 			g.sound.play("soil")
-			var across = g.camera.global_basis.x.slide(normal).normalized()
-			g.terrain.mat.set_shader_parameter("spade_axis",across)
+			blade_axis = g.camera.global_basis.x.slide(normal).normalized()
+			if blade_axis.length_squared()<0.5: blade_axis = normal.cross(g.camera.global_basis.y).normalized()
+			g.terrain.mat.set_shader_parameter("spade_axis",blade_axis)
 			g.terrain.mat.set_shader_parameter("spade_normal",normal)
 		var pressure = smoothstep(0.39,0.74,phase)
+		g.mining.lift_soil(point,normal,blade_axis,pressure,smoothstep(0.65,1.0,phase))
 		g.terrain.mat.set_shader_parameter("spade_cut",Vector4(point.x,point.y,point.z,pressure))
 
 	var hard = g.Rules.required(g.terrain,target_cell(g.terrain,point,normal))>g.Rules.SOFT

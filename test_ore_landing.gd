@@ -25,7 +25,20 @@ func run():
 	g.pickup_target = other.pickup_key
 	assert(quartz.model.get_instance_shader_parameter("target_light")==0.0)
 	g.pickup_target = null
-	for i in 190: await physics_frame
+	# The seeded mass changes how long a faceted specimen rocks before
+	# settling. Require sustained rest within a bounded five-second window.
+	var stable = 0
+	for tick in 310:
+		await physics_frame
+		if tick<189: continue
+		var resting = true
+		for b in bodies:
+			if b.linear_velocity.length()>=0.15:
+				resting = false
+				break
+		stable = stable+1 if resting else 0
+		if stable>=12: break
+	assert(stable>=12)
 	print("Landings ",hits.size())
 	assert(hits.size()>=bodies.size() and hits.size()<3*bodies.size())
 	assert(absf(hits[0][0].y-20)<0.04 and hits[0][1].y>0.95 and hits[0][2]>5.0)

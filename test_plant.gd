@@ -25,6 +25,7 @@ func run():
 			tool.animate(dt,0,0)
 			assert(g.terrain.revision==start and g.stamina==energy and not tool.scoop.visible)
 			if tool.windup>=0.74:
+				assert(g.mining.clod.visible and g.mining.clod.global_basis.y.length()>0.25)
 				assert(strike.planted and g.terrain.mat.get_shader_parameter("spade_cut").w>0.98)
 				assert((tool.grip.transform*tool.spade_pivot).distance_to(Vector3(0,0,-1.43))<0.001)
 				assert((tool.grip.transform*tool.SPADE_EDGE).z< -1.5)
@@ -35,9 +36,11 @@ func run():
 			strike.cancel(g)
 			tool.animate(dt,0,0)
 			assert(g.terrain.mat.get_shader_parameter("spade_cut")==Vector4.ZERO)
+			assert(not g.mining.clod.visible)
 			assert(tool.spade_pivot==tool.SPADE_EDGE)
 		else:
 			strike.advance(g,dt,false)
+			assert(not g.mining.clod.visible)
 			assert(not strike.planted and g.terrain.revision==start+1 and g.stamina<energy)
 			tool.animate(dt,g.swing,0)
 			assert(tool.scoop.visible and tool.loaded_soil)

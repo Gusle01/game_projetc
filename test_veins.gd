@@ -46,12 +46,16 @@ func run():
 	var count = 0
 	var face
 	var tips = 0
+	var coverage = 0.0
 	for axis in v.DIRECTIONS:
 		var p = cell+axis
 		if p==next or t.protected_cells.has(p): continue
 		t.holes[p] = true
 		face = Vector3(axis)
 		d.reveal([p])
+		var exposed = d.visible_ores[cell].get_instance_shader_parameter("brushed")
+		assert(exposed>coverage)
+		coverage = exposed
 		var total = d.clusters[cell].multimesh.instance_count
 		assert(total>tips)
 		tips = total
@@ -63,6 +67,7 @@ func run():
 	var before = d.next_id
 	g.dig(Vector3(cell),face,false,true)
 	assert(t.fractures.has(cell) and d.next_id==before)
+	assert(d.visible_ores[cell].get_instance_shader_parameter("brushed")>coverage)
 	g.dig(Vector3(cell),face,false,true)
 	assert(d.loose[cell].grade==mini(4,grade+1))
 	assert(d.loose[before].kind==kind and d.loose[before].grade==0)
