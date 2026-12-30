@@ -1,6 +1,7 @@
 extends RefCounted
 
 # Only player input winds up. Scripted digs and blasting still resolve directly.
+var precise = preload("res://precision_cut.gd").new()
 var cycle = 0.0
 var elapsed = 0.0
 var duration = 0.0
@@ -61,9 +62,9 @@ func same_notch(mark,site,face):
 	var offset = site-mark.point
 	return mark.normal.dot(face)>=0.84 and absf(offset.dot(face))<0.24 and offset.slide(face).length_squared()<0.0121
 
-func chip(g,cell,level,hit,face):
+func chip(g,cell,level,hit,face,force_one=false):
 	var cuts = g.terrain.fractures
-	var damage = cuts.get(cell,{}).get("damage",0)+strength(g)
+	var damage = cuts.get(cell,{}).get("damage",0)+(1 if force_one else strength(g))
 	if damage>=1+level: return false
 	# A dent can move the contact plane inward. Compare lateral distance
 	# so a second hit in the same notch deepens it instead of duplicating it.
@@ -216,6 +217,7 @@ func advance_bore(g,dt,pressed):
 	g.cooldown = 0.001
 
 func cancel(g):
+	precise.stop(g)
 	clear_plant(g)
 	stop_bore(g)
 	progress = 0.0
@@ -231,7 +233,11 @@ func cancel(g):
 	g.camera.h_offset = 0.0
 	g.camera.v_offset = 0.0
 
-func advance(g,dt,pressed):
+func advance(g,dt,pressed,held=false):
+	if not held: precise.locked = false
+	if precise.cell!=null:
+		precise.advance(g,dt,held)
+		return
 	if g.equipped>=2:
 		advance_bore(g,dt,pressed)
 		return
@@ -246,6 +252,14 @@ func advance(g,dt,pressed):
 		var cell = target_cell(g.terrain,target.position,target.normal)
 		show_cut(g,cell)
 		prompt = g.Rules.hint(g,cell)
+		if precise.eligible(g,cell):
+			if prompt.is_empty(): prompt = g.LOOT[g.terrain.ores[cell]]
+			prompt += "   ·   "+preload("res://locales.gd").t("[%s] 길게 · 정밀 채굴")%g.keys.key(KEY_SHIFT)
+			if held and not precise.locked:
+				precise.start(g,cell,target)
+				precise.advance(g,dt,true)
+				return
+		if held: return
 		if not pressed or (g.terrain.solid(cell) and g.Rules.required(g.terrain,cell)>g.Rules.equipped(g)): return
 		prompt = ""
 		point = target.position

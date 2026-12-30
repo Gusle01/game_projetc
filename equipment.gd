@@ -18,6 +18,25 @@ var soil_color = Color.WHITE
 var scoop: Node3D
 var grip = Node3D.new()
 var guided_cut = false
+var precision_rig
+
+func begin_precision():
+	if not precision_rig:
+		precision_rig = preload("res://chisel_rig.gd").new()
+		add_child(precision_rig)
+		precision_rig.setup(self)
+		apply_dust()
+	precision_rig.recovery = 0.0
+	precision_rig.show()
+	grip.hide()
+
+func end_precision(finish=false):
+	if finish and not reduced:
+		precision_rig.recovery = 0.25
+		return
+	if precision_rig: precision_rig.hide()
+	grip.show()
+
 var shadow_rig: Node3D
 const SHADOW_SCALE = 2.65
 
@@ -315,6 +334,10 @@ func equip(index,level=0,attachment=0,quality=0,head_level=0,fitting=0):
 	# the forged point in the same coordinate system for contact tracking.
 	if not display_only:
 		basis = (Basis.FLIP_X if index==1 else Basis.IDENTITY).scaled(Vector3.ONE*0.23)
+	if precision_rig:
+		precision_rig.free()
+		precision_rig = null
+		grip.show()
 	cart_side = 0.0
 	crouch = 0.0
 	twist = 0.0
@@ -740,6 +763,15 @@ func animate(dt, swing, speed):
 		for mat in lights: mat.emission_energy_multiplier = brightness
 	if rotor and not reduced: rotor.rotate_y(dt*(0.52+swing*4.6))
 	if display_only: return
+	if precision_rig and precision_rig.visible:
+		if precision_rig.recovery>0:
+			precision_rig.recovery -= dt
+			if precision_rig.recovery<=0 or reduced:
+				end_precision()
+				draw_time = 0.24
+		if precision_rig.visible:
+			precision_rig.pose_tools()
+			return
 	# swing counts down from 1 to 0 within one strike, even with speed upgrades.
 	var t = 1.0-swing
 	# Lead with the elbows, then transfer the weight into the tool.

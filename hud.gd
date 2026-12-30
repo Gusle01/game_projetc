@@ -364,6 +364,21 @@ func draw_reticle():
 	var gold = Color("ffce69")
 	var ink = Color("102330")
 	var impact = 0.0 if game.tool.reduced else game.guide.impact/0.13
+	var precision = game.strike.precise
+	if precision.cell!=null:
+		var width = 20*precision.total
+		for i in precision.total:
+			var at = center+Vector2(-width*0.5+20*i,-53)
+			draw_style_box(panel,Rect2(at-Vector2(1,1),Vector2(19,7)))
+			var amount = clampf(game.strike.elapsed/precision.interval-i,0,1)
+			draw_rect(Rect2(at,Vector2(17*amount,5)),gold if i<precision.taps else Color("86e9db"))
+		var label = game.strike.prompt
+		var length = font.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,17).x
+		draw_style_box(panel,Rect2(625-length/2,265,length+30,32))
+		caption(640-length/2,287,label,"ffdd91",17)
+		draw_circle(center,4,ink,true,-1,true)
+		draw_circle(center,2.5,gold,true,-1,true)
+		return
 	if game.strike.progress>0 and not active and not compact:
 		var start = center+Vector2(-21,26)
 		draw_line(start,start+Vector2(42,0),ink,5,true)

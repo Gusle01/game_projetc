@@ -638,6 +638,7 @@ func equip(index):
 	if not [true,steel,drill,rewarded][index]:
 		message(Loc.t("아직 잠긴 장비입니다 · 철물점 또는 Q 의뢰 확인"))
 		return
+	strike.precise.stop(self)
 	blasting.cancel()
 	equipped = index
 	swing = 0.0
@@ -850,7 +851,7 @@ func strike_feedback(hit,normal,required,ore,removed,burst,partial,cell):
 	if not boring: strike.kick(tool,partial,ore>=0,layer,normal)
 	mining.burst(hit,normal,layer,debris,equipped,ore,tool.reduced,partial,-camera.global_basis.z)
 
-func dig(hit,normal=Vector3.UP,blast=false,focused=false):
+func dig(hit,normal=Vector3.UP,blast=false,focused=false,chiseled=null):
 	if blast and (not blasting.armed or blasting.stock<=0): return
 	if terrain.protected_cells.has(Vector3i(hit.round())) and sites.indoors():
 		message(Loc.t("방 바닥은 튼튼해요   ·   입구로 나가 옆에서 더 내려가세요"))
@@ -865,12 +866,13 @@ func dig(hit,normal=Vector3.UP,blast=false,focused=false):
 		if blast: blasting.status = Rules.advice(self,required)
 		else: strike.prompt = Rules.hint(self,cell)
 		return
-	if focused and required>Rules.SOFT:
+	if chiseled!=null and (not focused or blast or cell!=chiseled or not strike.precise.eligible(self,cell)): return
+	if focused and required>Rules.SOFT and chiseled==null:
 		if strike.chip(self,cell,required,hit,normal):
 			strike_feedback(hit,normal,required,-1,[],false,true,cell)
 			return
 	var radius = blasting.RADIUS if blast else dig_radius()
-	var burst = not blast and engraving.proc(engraving.BURST)
+	var burst = chiseled==null and not blast and engraving.proc(engraving.BURST)
 	if burst: radius += 0.8
 	var fallen = []
 	var center = Vector3(cell) if focused and Vector3i(hit.round())!=cell else hit
@@ -881,6 +883,9 @@ func dig(hit,normal=Vector3.UP,blast=false,focused=false):
 	var faces = 0
 	if focused and not blast and equipped==1 and deposits.veins.exposed(self,cell):
 		faces = deposits.veins.faces(terrain,cell)
+	if chiseled!=null:
+		center = Vector3(cell)
+		radius = 0.0
 	var removed = terrain.excavate(center,radius,fallen,mini(power,required) if focused else power,focused,shape,cell)
 	if removed.is_empty():
 		message(Loc.t("500m 도달!  V 승강기 확인") if hit.y<=-terrain.LIMIT else Loc.t("채굴 구역 끝입니다"))
@@ -893,8 +898,8 @@ func dig(hit,normal=Vector3.UP,blast=false,focused=false):
 		if terrain.ores.get(mined,-1) in quality.MINERALS and not deposits.collected.has(mined):
 			office.report.mined += 1
 	var method = deposits.DroppedItem.CHIPPED if blast or equipped>=2 else deposits.DroppedItem.NORMAL
-	var ore = deposits.reveal(removed,not tool.reduced and not blast,Vector3.ZERO if blast else normal,cell if faces>=2 else null,method)
-	if faces>=2 and cell in removed and deposits.loose.has(cell):
+	var ore = deposits.reveal(removed,not tool.reduced and not blast,Vector3.ZERO if blast else normal,cell if faces>=2 or chiseled!=null else null,method)
+	if (faces>=2 or chiseled!=null) and cell in removed and deposits.loose.has(cell):
 		var piece = deposits.loose[cell]
 		var result = Loc.t("정밀 채굴")+"  ·  "+quality.label(piece.grade)+" "+LOOT[piece.kind]
 		if faces>=3:
@@ -1064,8 +1069,8 @@ func step_player(dt):
 	trail.tick(dt)
 	if travel.trip!=null: return
 	if risk.tick(dt,falling): return
-	if travel.charge(dt,keys.down(KEY_R),dir!=Vector3.ZERO or keys.down(KEY_SPACE) or keys.down(keys.DIG)): return
-	if not keys.down(keys.DIG):
+	if travel.charge(dt,keys.down(KEY_R),dir!=Vector3.ZERO or keys.down(KEY_SPACE) or keys.down(keys.DIG) or strike.precise.cell!=null): return
+	if not keys.down(keys.DIG) and not (equipped==1 and keys.down(KEY_SHIFT)):
 		release_to_dig = false
 		block_mouse = false
 	if rail.pushing or rail.start!=null or building.selecting>=0 or blasting.armed or recall>0 or release_to_dig or block_mouse:
@@ -1074,7 +1079,7 @@ func step_player(dt):
 		elif blasting.armed: blasting.tick()
 	else:
 		var pressed = keys.down(keys.DIG)
-		strike.advance(self,dt,pressed)
+		strike.advance(self,dt,pressed,equipped==1 and keys.down(KEY_SHIFT))
 		if not pressed and strike.duration<=0 and cooldown<=0 and risk.active<0:
 			stamina = min(maximum,stamina+dt*1.5)
 	if risk.active<0 and building.nearby(5,3.0): stamina = minf(maximum,stamina+dt*7)

@@ -2,6 +2,9 @@ extends RefCounted
 
 # Korean source text → English, Japanese
 const TEXT = {
+	"망치와 정": ["Hammer & chisel","ハンマーとたがね"],
+	"망치와 정  ·  %d/%d": ["Hammer & chisel  ·  %d/%d","ハンマーとたがね  ·  %d/%d"],
+	"[%s] 길게 · 정밀 채굴": ["Hold [%s] · Precision mining","[%s] 長押し · 精密採掘"],
 	"정밀 선별 Lv.%d  ·  손실분 %d%% 회수": ["Sorting Lv.%d  ·  Recover %d%% of losses","選別 Lv.%d  ·  損失分の%d%%を回収"],
 	"다음 단계까지 %d개 판매": ["Sales to next level  %d","次のレベルまであと%d個販売"],
 	"물과 솔로 씻기": ["Wash and brush","水とブラシで洗う"],
