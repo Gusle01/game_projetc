@@ -70,16 +70,24 @@ float noise2(vec2 p) {
 // Blend three planar projections with the shared surface-net normal. Newly
 // dug faces use the same coordinates as their neighbours at section edges.
 vec4 sample_rock(vec3 p,vec3 weights) {
-	return texture(geology,p.zy)*weights.x + texture(geology,p.xz)*weights.y
-		+ texture(geology,p.xy)*weights.z;
+	// Use explicit gradients across projection boundaries. On planar walls
+	// only one axis contributes, including both geological octaves.
+	vec3 dx = dFdx(p);
+	vec3 dy = dFdy(p);
+	vec4 layer = vec4(0.0);
+	if (weights.x>0.0) layer += textureGrad(geology,p.zy,dx.zy,dy.zy)*weights.x;
+	if (weights.y>0.0) layer += textureGrad(geology,p.xz,dx.xz,dy.xz)*weights.y;
+	if (weights.z>0.0) layer += textureGrad(geology,p.xy,dx.xy,dy.xy)*weights.z;
+	return layer;
 }
 
 void fragment() {
-	vec3 w = abs(normalize(axis));
-	w *= w;
-	w *= w;
-	w /= max(dot(w,vec3(1.0)),0.001);
 	vec3 n = normalize(axis);
+	vec3 w = abs(n);
+	w *= w;
+	w *= w;
+	w = max(w-vec3(0.001),vec3(0.0));
+	w /= max(dot(w,vec3(1.0)),0.001);
 	float grass = smoothstep(0.24,0.50,world.y)*smoothstep(0.45,0.9,n.y);
 	float rock = smoothstep(4.7,6.7,-world.y);
 	float dist = length(VERTEX);
@@ -147,11 +155,28 @@ void fragment() {
 	}
 	float rock_mix = 1.0-cover;
 	if (rock_mix>0.0) {
+		// A continuous fold through the bed breaks up the vertical tiling
+		// of the cliff colour and its matching normal and roughness maps.
 		vec3 uv = world*0.35;
-		vec3 skin = texture(cliff,uv.zy).rgb*w.x+texture(cliff,uv.xz).rgb*w.y+texture(cliff,uv.xy).rgb*w.z;
-		vec4 a = texture(cliff_surface,uv.zy);
-		vec4 b = texture(cliff_surface,uv.xz);
-		vec4 c = texture(cliff_surface,uv.xy);
+		uv.y += rock*0.044*(sin(dot(world,vec3(0.64,0.38,-0.57)))+0.58*sin(p.y*1.37));
+		vec3 du = dFdx(uv);
+		vec3 dv = dFdy(uv);
+		vec3 skin = vec3(0.0);
+		vec4 a = vec4(0.0);
+		vec4 b = vec4(0.0);
+		vec4 c = vec4(0.0);
+		if (w.x>0.0) {
+			skin += textureGrad(cliff,uv.zy,du.zy,dv.zy).rgb*w.x;
+			a = textureGrad(cliff_surface,uv.zy,du.zy,dv.zy);
+		}
+		if (w.y>0.0) {
+			skin += textureGrad(cliff,uv.xz,du.xz,dv.xz).rgb*w.y;
+			b = textureGrad(cliff_surface,uv.xz,du.xz,dv.xz);
+		}
+		if (w.z>0.0) {
+			skin += textureGrad(cliff,uv.xy,du.xy,dv.xy).rgb*w.z;
+			c = textureGrad(cliff_surface,uv.xy,du.xy,dv.xy);
+		}
 		vec4 wall = a*w.x+b*w.y+c*w.z;
 		vec3 slope_x = vec3(0.0,0.5-a.y,a.x-0.5);
 		vec3 slope_y = vec3(b.x-0.5,0.0,0.5-b.y);
@@ -197,6 +222,15 @@ void fragment() {
 	float film_mask = smoothstep(0.25,0.76,0.60*coarse.b+0.44*chips.g+0.22*fissures);
 	float moisture = depth_mix*film_mask*(0.18+0.57*saturation)*(groundwater ? 1.0 : 0.0);
 	wet = clamp(wet*(0.48+0.52*film_mask)+moisture,0.0,1.0);
+	// A recessed silt band sits underneath a chipped, drier upper lip.
+	// Antialias thin layers without softening larger fracture planes.
+	float lamina = sin(9.4*bedding+0.58*coarse.b);
+	float visibility = close*depth_mix*(1.0-abs(n.y))*(1.0-smoothstep(0.12,0.72,fwidth(lamina)));
+	float bed_gap = visibility*(1.0-smoothstep(0.02,0.22,abs(lamina)))*(0.28+0.72*crust);
+	float bed_lip = visibility*(1.0-smoothstep(0.02,0.25,abs(lamina-0.26)))*(0.28+0.72*fracture_mask);
+	base *= vec3(1.0-0.41*bed_gap)+vec3(0.21,0.18,0.13)*bed_lip;
+	AO *= 1.0-0.46*bed_gap;
+	rough = mix(rough,0.78-0.50*wet,bed_gap);
 	float ash = dot(base,vec3(0.27,0.62,0.11));
 	base = mix(base,vec3(ash)*vec3(1.06,1.03,0.96),depth_mix*(0.25+0.45*crust));
 	base *= 1.0+depth_mix*close*(0.32*grit+0.13*crust-0.24*fissures);
@@ -250,7 +284,7 @@ void fragment() {
 	base *= 1.0 - wet*0.3;
 	// Broken shelves catch the lamp along their lip, with a shadow below.
 	float ledge = smoothstep(0.26,0.77,coarse.r+chips.g*0.18-0.16*vein);
-	float relief = mineral_height+depth_mix*close*(0.015*ledge-0.006*vein-0.002*pits)+close * mix(0.012*dirt,0.019*stone-0.003*vein+0.001*strata-0.003*crack+0.001*calcite,rock);
+	float relief = 0.003*bed_lip-0.006*bed_gap+mineral_height+depth_mix*close*(0.015*ledge-0.006*vein-0.002*pits)+close * mix(0.012*dirt,0.019*stone-0.003*vein+0.001*strata-0.003*crack+0.001*calcite,rock);
 	vec3 dx = dFdx(VERTEX);
 	vec3 dy = dFdy(VERTEX);
 	vec3 r1 = cross(dy,NORMAL);
@@ -310,7 +344,11 @@ void fragment() {
 		float run = d*12.0;
 		vec2 seed = floor(site.xy*9.0)+vec2(floor(run),site.z);
 		float step_bias = mix(hash21(seed),hash21(seed+vec2(1.0,0.0)),fract(run))-0.5;
-		float seam = 3.0*angle+0.74*noise2(site.xy+uv*3.5)+step_bias*0.41+0.16*grit;
+		// A different stress axis for each impact. The three planes
+		// split at unequal angles and thin out into hairline tips.
+		float phase = 6.283185*hash21(site.xy+site.z*vec2(0.31,-0.54));
+		float branch = sin(2.0*angle+phase);
+		float seam = 3.0*angle+phase+0.69*branch+0.74*noise2(site.xy+uv*3.5)+step_bias*0.56+0.25*grit;
 		float split_line = abs(sin(seam));
 		float fork = abs(sin(seam+max(d-0.13,0.0)*(3.3+1.6*noise2(uv*3.0))));
 		fork += 1.0-smoothstep(0.12,0.28,d);
@@ -333,24 +371,24 @@ void fragment() {
 		}
 		// Individual branches propagate at different rates through the strata.
 		float grain_bias = 0.10*cos(angle*2.0+site.y*0.37);
-		float extent = amount*(1.0+0.17*stress)*(0.65+grain_bias+0.36*noise2(uv*4.0));
+		float extent = amount*(1.0+0.17*stress)*(0.57+grain_bias+0.15*branch+0.39*noise2(uv*4.0));
 		if (distance(site,split_origin)<0.01) extent = min(extent,split_front);
 		float lip = smoothstep(0.006,0.023,fissure)*(1.0-smoothstep(0.023,0.061,fissure));
 		NORMAL = normalize(NORMAL+mat3(VIEW_MATRIX)*offset*lip*max(0.0,extent-d)*1.8);
 		float mask = (1.0-smoothstep(extent*0.6,extent,d))*smoothstep(0.1,0.7,dot(n,axis_n));
 		float opening = 0.57+0.19*stress+0.71*smoothstep(0.35,1.14,amount);
-		opening *= 1.0-0.48*smoothstep(0.0,max(extent,0.001),d);
+		opening *= (0.92+0.23*grit+0.15*branch)*(1.0-0.71*smoothstep(0.0,max(extent,0.001),d));
 		// The windup only marks the aim. Open the rock on contact.
 		if (amount<0.18) {
 			base += vec3(0.11,0.085,0.054)*mask*(1.0-smoothstep(0.0,0.02,abs(d-0.06)));
 			continue;
 		}
 		float core = 1.0-smoothstep(0.018,0.052,fissure/opening);
-		float fresh = (1.0-smoothstep(0.044,0.071,fissure))*(1.0-core);
+		float fresh = (1.0-smoothstep(0.032,0.064,fissure/opening))*(1.0-core);
 		float pit = (1.0-smoothstep(0.012,0.087*opening,d)) * mask;
 		base *= 1.0-0.62*pit;
 		base = mix(base,base*0.06,mask*core);
-		base += vec3(0.093,0.074,0.051)*fresh*mask;
+		base += vec3(0.063,0.056,0.047)*fresh*mask*(0.5+chips.r);
 		// Match the asymmetric recess in CutDetail. Polished flanks catch
 		// the lamp on opposite sides of the narrow point track.
 		vec3 stroke = vec3(0.0);
@@ -438,7 +476,10 @@ void fragment() {
 		// component so recesses in the rock stay dark.
 		float beam = (0.14*core+0.083*spill)*reach*lamp_power*mix(0.39,1.0,cavity);
 		EMISSION += (base*vec3(1.0,0.93,0.81)+vec3(0.012))*beam*(0.17+0.83*diffuse);
-		EMISSION += vec3(1.0,0.98,0.92)*pow(diffuse,32.0)*wet*beam*0.23;
+		// The reflection follows the off-centre lamp, not the camera.
+		vec3 halfway = normalize(VIEW-ray/max(length(ray),0.001));
+		float glint = max(0.0,dot(NORMAL,halfway));
+		EMISSION += vec3(0.87,0.94,1.0)*pow(glint,48.0)*wet*beam*0.31*(1.0-bed_gap);
 	}
 	// Soft reflected light on nearby stone. A negative radius denotes a cool electric lamp.
 	for (int i = 0; i < source_count; i++) {

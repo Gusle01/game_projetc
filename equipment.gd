@@ -15,6 +15,7 @@ var loaded_soil = false
 var scoop_load = 0.0
 var recoil_axis = Vector3.BACK
 var drill_brace = 0.0
+var arm_load = Vector2.ZERO
 var sifted = false
 var ring_rate = 1.26
 var soil_color = Color.WHITE
@@ -375,6 +376,7 @@ func equip(index,level=0,attachment=0,quality=0,head_level=0,fitting=0):
 	scoop_load = 0.0
 	recoil_axis = Vector3.BACK
 	drill_brace = 0.0
+	arm_load = Vector2.ZERO
 	pressure = 0.0
 	surge = 0.0
 	penetration = 0.0
@@ -747,6 +749,9 @@ func shoulder_for(side):
 	var pivot = Vector3(0,-0.48,0.25)
 	var turn = Basis(Vector3.UP,twist)*Basis(Vector3.BACK,twist*0.29)
 	var lean = Vector3(transfer*0.037,-0.13*crouch+chest,-0.105*crouch-0.061*transfer)
+	var load_side = arm_load.x if side==1 else arm_load.y
+	# Absorb impact at the shoulders. The shaft and wrist targets stay locked.
+	lean += Vector3(0.021*side,-0.047,0.034 if kind==1 else -0.018)*load_side
 	return pivot+turn*(rest-pivot)+lean
 
 func elbow_for(wrist,side=1):
@@ -767,6 +772,8 @@ func elbow_for(wrist,side=1):
 		var spread = 0.68+transfer*0.13*side+brace*(0.29 if side>0 else -0.16)
 		var swing_weight = 0.0 if reduced else stride_weight*cos(stride_phase)*0.076
 		pole = Vector3(spread*side+swing_weight,-1.0-0.10*transfer*side,-0.18*brace-0.12*transfer)
+	var reaction = arm_load.x if side==1 else arm_load.y
+	pole += Vector3(0.11*side,-0.14,0.075)*reaction
 	pole = pole.slide(axis).normalized()
 	return wrist+axis*along+pole*sqrt(maxf(0,FOREARM*FOREARM-along*along))
 
@@ -909,12 +916,26 @@ func animate(dt, swing, speed):
 		bend = 0.26*feed+0.23*drill_brace
 		turn = -0.12*feed-0.05*drill_brace
 		tension = feed*(0.48+0.46*pressure)
+	# The guiding arm catches the head first. The driving arm follows,
+	# with different loads for shovelling and sustained motor pressure.
+	var load_target = Vector2.ZERO
+	if not reduced:
+		if kind==1 and windup==0 and swing>0:
+			var impact = hardness*sin(PI*smoothstep(0.0,0.26,t))
+			load_target = Vector2(0.61*impact+0.52*snap,impact+0.31*pry)
+		elif kind==0:
+			load_target = Vector2(0.39*bend+0.25*payload,0.74*payload)
+		elif kind>=2:
+			load_target = Vector2(0.42,0.64)*drill_brace
+	arm_load = Vector2.ZERO if reduced else Vector2(
+		lerpf(arm_load.x,load_target.x,1.0-exp(-dt*14.0)),
+		lerpf(arm_load.y,load_target.y,1.0-exp(-dt*26.0)))
 	var response = 1.0-exp(-dt*22.0)
 	crouch = 0.0 if reduced else lerpf(crouch,bend,response)
 	twist = 0.0 if reduced else lerpf(twist,turn,response)
 	squeeze = 0.0 if reduced else lerpf(squeeze,clampf(tension,0,1),response)
 	glove_material.set_shader_parameter("squeeze",squeeze)
-	left_glove.set_shader_parameter("squeeze",squeeze*(0.76 if kind==1 else 0.95))
+	left_glove.set_shader_parameter("squeeze",minf(1.0,squeeze*(0.76 if kind==1 else 0.95)+arm_load.y*0.18))
 	grip.position = Vector3(0.385,-0.439+sway,-0.69)
 	if kind<2:
 		var steel = kind==1
@@ -1023,9 +1044,9 @@ func animate(dt, swing, speed):
 	if kind==1:
 		var lead = smoothstep(0.04,0.91,slide) if windup>0 else smoothstep(0.13,0.91,slide)
 		if guided: lead = smoothstep(0.27,0.98,slide)
-		support.position = Vector3.UP*(0.262+0.044*load_back-0.086*lead+0.022*pry+0.031*snap)
+		support.position = Vector3.UP*(0.262+0.044*load_back-0.086*lead+0.022*pry+0.031*snap-0.007*arm_load.y)
 	elif kind==0:
-		support.position = Vector3.UP*(0.195-0.014*slide+0.016*lift+0.006*load_back)
+		support.position = Vector3.UP*(0.195-0.014*slide+0.016*lift+0.006*load_back+0.015*payload)
 	else:
 		support.position = SIDE_HANDLE
 	rear.basis = shaft_palm(rear.position,1)

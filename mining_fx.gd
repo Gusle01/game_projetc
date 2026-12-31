@@ -28,13 +28,20 @@ static func surface(y):
 	if y >= -439: return 5
 	return 7
 
-static func shard(layer):
-	if meshes.has(layer): return meshes[layer]
+static func shard(layer,variant=0):
+	var key = layer+variant*SURFACES.size()
+	if meshes.has(key): return meshes[key]
 	var st = SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	st.set_smooth_group(-1)
 	var rim = [Vector3(-0.41,0,0.23),Vector3(0.18,-0.12,0.51),Vector3(0.51,0.14,0.15),
 		Vector3(0.26,-0.06,-0.46),Vector3(-0.48,0.09,-0.26)]
+	# Four fixed fracture profiles, shared by all bursts. Avoid consuming
+	# gameplay random numbers just to vary the outline of a rock.
+	if variant:
+		for i in rim.size():
+			var phase = float(i*5+variant*7)
+			rim[i] *= Vector3(1.0+0.29*sin(phase),1.0+0.37*cos(phase),1.0+0.25*cos(phase*1.6))
 	for j in rim.size():
 		var a = rim[j]
 		var b = rim[(j+1)%rim.size()]
@@ -52,7 +59,7 @@ static func shard(layer):
 	mat.vertex_color_use_as_albedo = true
 	mat.roughness = 0.88
 	mesh.surface_set_material(0,mat)
-	meshes[layer] = mesh
+	meshes[key] = mesh
 	if not taper:
 		taper = Curve.new()
 		taper.add_point(Vector2(0,1))
@@ -64,7 +71,7 @@ func burst(hit,normal,layer,tint,tool,ore,reduced,partial=false,incoming=Vector3
 	if DisplayServer.get_name()=="headless": return
 	var fast = tool>=2
 	var count = 4 if reduced else (15 if fast else 11)
-	var origin = hit+normal*0.38
+	var origin = hit+normal*(0.11 if partial else 0.21)
 	# Glancing blows sweep debris along the wall while dust rises.
 	var tangent = incoming.slide(normal)
 	var eject = (normal+tangent*0.9).normalized()
@@ -182,7 +189,16 @@ func check_floor(_cells):
 func trim_rubble(limit):
 	while rubble.size()>limit: rubble.pop_front().queue_free()
 
-func settle(chip):
+# Project the actual rotated vertices onto the support plane once at rest.
+# The ray radius used in flight is too large for slate and too small for crystals.
+static func seat_stone(stone,point,normal):
+	var transform = stone.global_transform
+	var lowest = INF
+	for vertex in stone.mesh.get_faces():
+		lowest = minf(lowest,normal.dot(transform.basis*vertex))
+	stone.global_position = point+normal*(0.001-lowest)
+
+func settle(chip,contact=null):
 	var g = get_parent()
 	var limit = RUBBLE_LIMIT[g.graphics.quality]
 	if limit==0 or g.tool.reduced: return
@@ -195,6 +211,7 @@ func settle(chip):
 	add_child(stone)
 	stone.transform = chip.node.transform
 	stone.scale = Vector3.ONE*chip.size
+	if contact: seat_stone(stone,contact.position,contact.normal)
 	rubble.append(stone)
 	chip.node.hide()
 	chip.life = 0.0
@@ -207,7 +224,7 @@ func resettle(space):
 		ray.to = stone.global_position+Vector3.DOWN*0.18
 		var floor_hit = space.intersect_ray(ray)
 		if floor_hit and floor_hit.normal.y>0.65:
-			stone.global_position = floor_hit.position+floor_hit.normal*(0.038*stone.scale.x+0.001)
+			seat_stone(stone,floor_hit.position,floor_hit.normal)
 			continue
 		# Reuse the bounded physical pool when a support is excavated.
 		for chip in chips:
@@ -405,7 +422,7 @@ func scatter(origin,normal,layer,tint,throw_velocity=Vector3.ZERO,loaded=false,m
 			chips.append({"node":node,"life":0.0})
 		var chip = chips[cursor]
 		cursor = (cursor+1)%16
-		chip.node.mesh = shard(layer)
+		chip.node.mesh = shard(layer,i if layer!=0 else 0)
 		chip.thrown = loaded
 		chip.mud = mud
 		chip.earth = layer==0
@@ -413,7 +430,8 @@ func scatter(origin,normal,layer,tint,throw_velocity=Vector3.ZERO,loaded=false,m
 		chip.dusted = false
 		if chip.earth and loaded:
 			chip.node.mesh = preload("res://spoil.gd").clod(i)
-		chip.node.material_override.roughness = 0.98-0.56*mud if chip.earth else 0.71
+		chip.node.material_override.roughness = 0.98-0.56*mud if chip.earth else (0.30 if layer==2 else 0.78)
+		chip.node.material_override.metallic = 0.14 if layer==2 else 0.0
 		chip.node.material_override.albedo_texture = preload("res://nature/gravelly_sand.res") if chip.earth else preload("res://nature/rock_face.res")
 		chip.node.material_override.uv1_triplanar = true
 		chip.node.material_override.uv1_scale = Vector3.ONE*3.2
@@ -525,9 +543,8 @@ func _physics_process(dt):
 		else:
 			node.global_position += step
 		node.rotate(chip.axis,chip.spin*dt)
+		if chip.resting and not chip.earth: settle(chip,contact)
 	collide_stones()
-	for chip in chips:
-		if chip.life>0 and chip.resting and not chip.earth: settle(chip)
 
 # The pool holds at most 16 pieces. Skip soil, which follows the haulage
 # trajectory, and separating pairs (including newly emitted siblings).

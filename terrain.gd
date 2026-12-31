@@ -57,8 +57,6 @@ var points = {}
 var changed = {}
 var protected_cells = {}
 var mat = ShaderMaterial.new()
-const TRIS = [0,1,2,0,2,3]
-const ALT_TRIS = [0,1,3,1,2,3]
 
 # Prefer a shorter diagonal on twisted rock walls. Keep floor and ceiling
 # triangulation stable for the player, rails and hanging structures.
@@ -99,17 +97,23 @@ func excavate(hit: Vector3, radius: float, fallen=null, power=Rules.EXTREME,focu
 	var center = Vector3i(hit.round())
 	var removed: Array[Vector3i] = []
 	var span = floori(radius*(1.22 if shape!=null else 1.0)+0.5)
-	for x in range(-span,span+1):
-		for y in range(-span,span+1):
-			for z in range(-span,span+1):
+	var radius2 = radius*radius
+	# Clip the search box up front. Skip empty rows before dictionary lookups,
+	# but always include a forced target and preserve shaped tool cuts.
+	for x in range(maxi(-span,-6-center.x),mini(span,6-center.x)+1):
+		var dx = center.x+x-hit.x
+		for y in range(maxi(-span,-LIMIT-center.y),mini(span,-center.y)+1):
+			var dy = center.y+y-hit.y
+			if shape==null and target==null and dx*dx+dy*dy>radius2: continue
+			for z in range(maxi(-span,-6-center.z),mini(span,6-center.z)+1):
 				var p = center + Vector3i(x,y,z)
-				if abs(p.x)>6 or abs(p.z)>6 or p.y < -LIMIT or protected_cells.has(p) or not solid(p):
-					continue
-				# Leave embedded ore and unfinished cuts for a direct strike.
-				if focused and p!=(target if target!=null else center) and (fractures.has(p) or (p.y< -5 and ores.has(p))): continue
 				var offset = Vector3(p)-hit
 				if shape!=null: offset = shape*offset
-				if (p==target or offset.length_squared()<=radius*radius) and (power>=Rules.EXTREME or Rules.required(self,p)<=power):
+				if p!=target and offset.length_squared()>radius2: continue
+				if protected_cells.has(p) or holes.has(p): continue
+				# Leave embedded ore and unfinished cuts for a direct strike.
+				if focused and p!=(target if target!=null else center) and (fractures.has(p) or (p.y< -5 and ores.has(p))): continue
+				if power>=Rules.EXTREME or Rules.required(self,p)<=power:
 					holes[p] = true
 					removed.append(p)
 	# Expand upward before remeshing. All released ores retain their original IDs.
@@ -282,7 +286,7 @@ func flush_points():
 	changed.clear()
 
 func rebuild_section(index):
-	var faces = boundaries.get(index,{}).values()
+	var faces: Array = boundaries.get(index,{}).values()
 	if not sections.has(index):
 		if faces.is_empty(): return
 		var mesh = MeshInstance3D.new()
@@ -302,16 +306,17 @@ func rebuild_section(index):
 	var colors = PackedColorArray()
 	var seams = PackedInt32Array()
 	var indices = PackedInt32Array()
-	var collision = PackedVector3Array()
-	var ids = {}
+	indices.resize(faces.size()*6)
+	var write: int = 0
+	var ids: Dictionary[Vector3i,int] = {}
 	var has_ore = not mineral_sums.is_empty()
 	# Physics consumes triangle soup. Only send distinct vertices to the GPU.
 	# Saddles need a separate normal per face even when positions coincide.
-	var quad = PackedInt32Array([0,0,0,0])
+	var quad = Vector4i.ZERO
 	for face in faces:
 		for corner in 4:
 			var key: Vector3i = face[corner]
-			var cached = ids.get(key,-1)
+			var cached: int = ids.get(key,-1)
 			if cached>=0:
 				quad[corner] = cached
 				continue
@@ -329,24 +334,24 @@ func rebuild_section(index):
 					tint = (tint/tint.a).srgb_to_linear()*strength
 				vertex = [point,normal,strata(point.y,normal.y),tint.to_abgr32()]
 				if gradients[key]!=Vector3.ZERO: attributes[key] = vertex
-			var id = vertices.size()
+			var id: int = vertices.size()
 			if attributes.has(key): ids[key] = id
 			quad[corner] = id
 			vertices.append(vertex[0])
 			normals.append(vertex[1])
 			colors.append(vertex[2])
 			if has_ore: seams.append(vertex[3])
-		var order = ALT_TRIS if alternate(face) else TRIS
-		for corner in order:
-			var id = quad[corner]
-			indices.append(id)
-			collision.append(vertices[id])
+		var flip = alternate(face)
+		indices[write] = quad.x
+		indices[write+1] = quad.y
+		indices[write+2] = quad.w if flip else quad.z
+		indices[write+3] = quad.y if flip else quad.x
+		indices[write+4] = quad.z
+		indices[write+5] = quad.w
+		write += 6
 	if not fractures.is_empty():
 		var detail = preload("res://cut_detail.gd").new()
 		indices = detail.refine(fractures,index,self,vertices,normals,colors,seams,indices)
-		if not detail.sites.is_empty():
-			collision.resize(indices.size())
-			for i in indices.size(): collision[i] = vertices[indices[i]]
 	var arrays = []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = vertices
@@ -358,6 +363,10 @@ func rebuild_section(index):
 		arrays[Mesh.ARRAY_CUSTOM0] = seams.to_byte_array()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
 	surface.mesh = mesh
+	# Preserve exact winding and triangle order for strike face lookups.
+	var collision = PackedVector3Array()
+	collision.resize(indices.size())
+	for i in indices.size(): collision[i] = vertices[indices[i]]
 	var shape = ConcavePolygonShape3D.new()
 	shape.backface_collision = true
 	shape.set_faces(collision)

@@ -17,6 +17,8 @@ var seepage = preload("res://seepage.gd").new()
 var last_quiet = null
 var advanced = false
 var focus_target = 1.0
+var reflection = 0.0
+var reflection_target = 0.0
 var focus_time = 0.0
 var reach = 1.0
 var spot = 0.0
@@ -71,6 +73,8 @@ func focus_lamp(dt,pressed):
 func focus(dt,active):
 	if not active:
 		reach = 1.0
+		reflection = 0.0
+		reflection_target = 0.0
 		focus_time = 0.0
 		return
 	focus_time -= dt
@@ -82,6 +86,13 @@ func focus(dt,active):
 		focus_ray.to = eye-game.camera.global_basis.z*7
 		var hit = game.get_world_3d().direct_space_state.intersect_ray(focus_ray)
 		focus_target = smoothstep(1.0,5.0,eye.distance_to(hit.position)) if hit else 1.0
+		# Reuse the lamp ray for diffuse bounce. Glancing surfaces return
+		# less light to the gloves than a nearby face at normal incidence.
+		reflection_target = 0.0
+		if hit:
+			var incidence = maxf(0.0,hit.normal.dot(game.camera.global_basis.z))
+			reflection_target = incidence*(1.0-smoothstep(0.7,3.9,eye.distance_to(hit.position)))
+	reflection = lerpf(reflection,reflection_target,1.0-exp(-dt*9.0))
 	reach = lerpf(reach,focus_target,1.0-exp(-dt*6))
 
 func setup(owner):
@@ -287,9 +298,12 @@ func update(dt):
 	var can_focus = not game.menu.visible and not game.blasting.armed and game.building.selecting<0 and game.rail.start==null and not game.rail.pushing and not game.rail.driver.line
 	focus_lamp(dt,can_focus and game.keys.down(game.keys.CANCEL))
 	var mineral_haze = Color("ffd9ac").lerp(Color("83abd1"),deep)
-	fill.light_color = mineral_haze.lerp(palette,0.22)
+	var bounce = reflection*brightness*0.01
+	fill.light_color = mineral_haze.lerp(palette,0.22).lerp(Color("ffdfba"),0.38*reflection)
 	fill.light_energy = blend*lerpf(0.28,0.20,deep)*(0.46+0.54*brightness/100.0 if enabled else 0.28)
-	game.lamp.light_energy = blend*(0.22 if enabled else 0.12)*(1.0-deep*0.26)
+	fill.light_energy *= 1.0+0.65*bounce
+	game.lamp.light_color = Color.WHITE.lerp(mineral_haze,0.58*reflection)
+	game.lamp.light_energy = (1.0-0.24*reflection)*blend*(0.22 if enabled else 0.12)*(1.0-deep*0.26)
 	var power = blend*brightness*0.01*lerpf(0.68,1.0,reach) if enabled else 0.0
 	game.terrain.mat.set_shader_parameter("lamp_power",power)
 	dust.mesh.material.set_shader_parameter("lamp_power",power)

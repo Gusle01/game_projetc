@@ -18,6 +18,9 @@ func run():
 	game.menu.confirm()
 	for i in 32: await physics_frame
 	if not game.started or game.menu.visible or not game.player.is_on_floor():
+		printerr("Spawn check failed: started=",game.started," menu=",game.menu.visible,
+			" grounded=",game.player.is_on_floor()," position=",game.player.position,
+			" velocity=",game.player.velocity," seed=",game.deposits.world_seed)
 		quit(2)
 		return
 	game.camera.rotation.x = -1.55

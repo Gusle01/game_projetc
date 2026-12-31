@@ -41,9 +41,11 @@ func run():
 	for i in 3: await physics_frame
 	for i in 30: a.update(1.0/60)
 	assert(a.beam.spot_angle>44 and a.beam.light_energy<brightness*0.8)
+	assert(a.reflection>0.8)
 	g.tool.reduced = true
 	a.update(0)
 	assert(a.beam.spot_angle==34 and is_equal_approx(a.beam.light_energy,brightness))
+	assert(a.reflection==0.0)
 	g.tool.reduced = false
 	obstacle.free()
 	g.set_physics_process(true)
