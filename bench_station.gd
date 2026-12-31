@@ -108,7 +108,9 @@ func build(g,raw):
 		hands.append([palm,strap,mat,sleeve,side])
 	rest()
 
-func hold(hand,p,basis):
+func hold(hand,p,basis,radius=0.0,pressure=0.0):
+	hand[2].set_shader_parameter("squeeze",pressure)
+	tool.fit_hand(hand[0],lerpf(0.0372,radius/0.72,pressure) if radius>0 else 0.0,0.0372 if radius>0 else 0.0)
 	var side = hand[4]
 	var palm = hand[0]
 	# Rotate about the handle, keeping its axis fixed through the fingers.
@@ -182,10 +184,10 @@ func hammer_hand(hammer,weight):
 	var pose = hammer.transform
 	var right = pose*Vector3(0.271,0.072,0)
 	var right_basis = Basis.from_euler(Vector3(0.1,0.24,0)).slerp(pose.basis*Basis(Vector3.BACK,-PI/2),weight)
-	hold(hands[1],Vector3(0.235,-0.025,0.31).lerp(right,weight),right_basis)
+	hold(hands[1],Vector3(0.235,-0.025,0.31).lerp(right,weight),right_basis,0.022,weight)
 	var target = chisel.transform*Vector3.UP*0.098
 	var left_basis = Basis.from_euler(Vector3(0.1,-0.24,0)).slerp(chisel.basis,weight)
-	hold(hands[0],Vector3(-0.235,-0.025,0.31).lerp(target,weight),left_basis)
+	hold(hands[0],Vector3(-0.235,-0.025,0.31).lerp(target,weight),left_basis,0.021,weight)
 
 var chisel
 var brush

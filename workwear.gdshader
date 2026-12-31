@@ -16,19 +16,48 @@ uniform sampler2D leather_rough : repeat_enable, filter_linear_mipmap;
 uniform bool glove = false;
 uniform vec3 wrist;
 uniform mat3 bend;
+// Handle radius, glove rest radius and projection onto the tool's Z axis.
+instance uniform vec4 handle_fit = vec4(0.0);
+// Pick shaft offset, upgrade bands, module band, trigger protrusion.
+instance uniform vec4 hardware = vec4(0.0);
+varying float contact;
 varying vec3 local;
 varying vec3 axis;
 
 void vertex(){
 	local = VERTEX;
 	axis = NORMAL;
+	contact = 0.0;
 	if (glove) {
-		// Compress the outer leather against the shaft, without shrinking
-		// the inner contact ring or the wrist seam.
-		float fingers = (1.0-smoothstep(0.028,0.075,VERTEX.z))*smoothstep(0.040,0.087,length(VERTEX.xz));
-		VERTEX.xz *= 1.0-0.046*squeeze*fingers;
-		VERTEX.y *= 1.0-0.045*squeeze*fingers;
-		float weight = smoothstep(-0.062,0.007,VERTEX.z-wrist.z);
+		// COLOR holds thumb through ring. UV holds little finger and distal weight.
+		float digit = clamp(dot(COLOR,vec4(1.0))+UV.x,0.0,1.0);
+		float onset = dot(COLOR,vec4(0.16,0.11,0.0,0.04))+UV.x*0.21;
+		float press = smoothstep(onset,onset+0.72,squeeze);
+		float curl = dot(COLOR,vec4(-0.092,0.108,0.142,0.161))+UV.x*0.18;
+		float angle = curl*UV.y*(0.55-press);
+		mat2 turn = mat2(vec2(cos(angle),sin(angle)),vec2(-sin(angle),cos(angle)));
+		float r = max(0.0001,length(VERTEX.xz));
+		vec2 dir = turn*VERTEX.xz/r;
+		float target = handle_fit.x;
+		float axial = dot(dir,handle_fit.zw);
+		if (hardware.x > 0.0) {
+			float y = hardware.x-1.0+VERTEX.y;
+			target = (0.027+0.005*(y+0.255)/0.83)*inversesqrt(1.0-0.1884*axial*axial);
+			target = mix(target,0.039,1.0-smoothstep(0.009,0.029,abs(y-0.126)));
+			target = mix(target,0.039,smoothstep(0.29,0.33,y));
+			float band = min(abs(y-0.18),abs(y-0.26));
+			target = mix(target,0.042,hardware.y*(1.0-smoothstep(0.01,0.032,band)));
+			target = mix(target,0.039,hardware.z*(1.0-smoothstep(0.012,0.03,abs(y-0.22))));
+		}
+		target += hardware.w*COLOR.g*smoothstep(0.36,0.88,-axial);
+		float pad = 1.0-smoothstep(0.052,0.098,r);
+		float fit = (target-handle_fit.y)*pad;
+		float slack = UV.y*(1.0-press)*(target>0.0 ? 0.002 : 0.009);
+		float radius = max(target,r+fit+slack-0.002*press);
+		VERTEX.xz = dir*mix(r,radius,digit);
+		NORMAL.xz = turn*NORMAL.xz;
+		contact = digit*(1.0-smoothstep(0.0,0.009,radius-target))*(0.1+0.13*press);
+		float weight = smoothstep(-0.062,0.007,VERTEX.z-wrist.z)*(1.0-digit);
 		VERTEX = mix(VERTEX,wrist+bend*(VERTEX-wrist),weight);
 		NORMAL = normalize(mix(NORMAL,bend*NORMAL,weight));
 	}
@@ -106,7 +135,7 @@ void fragment(){
 	float wear = abrasion*rubbed*threadbare;
 	ALBEDO = mix(ALBEDO,glove ? vec3(0.49,0.29,0.15) : vec3(0.25,0.26,0.19),wear*0.63);
 	float wet = damp*(glove ? 1.0 : smoothstep(0.12,0.47,local.y));
-	ALBEDO *= 1.0-0.39*wet;
+	ALBEDO *= (1.0-0.39*wet)*(1.0-contact);
 	ROUGHNESS = mix(ROUGHNESS,0.28,wet*0.86);
 	SPECULAR = 0.19+0.24*wet;
 	EMISSION = ALBEDO*0.075;

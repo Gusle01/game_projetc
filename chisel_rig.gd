@@ -57,6 +57,7 @@ func setup(owner_tool):
 		add_child(palm)
 		var mat = tool.left_glove if side<0 else tool.glove_material
 		var cuff = tool.make_hand(palm,mat,tool.SUPPORT_GRIPS[1] if side<0 else tool.GRIPS[2])
+		tool.fit_hand(palm,0.037 if side<0 else 0.035,0.03596 if side<0 else 0.0372)
 		hands.append([palm,cuff,mat,tool.left_sleeve if side<0 else tool.sleeve,side])
 
 func hold(hand,center,axis):

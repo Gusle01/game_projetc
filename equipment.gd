@@ -67,6 +67,7 @@ var penetration = 0.0
 var surge = 0.0
 var percussion = 0.0
 const BIT_TIP = Vector3(0,0.18,-0.615)
+var trigger: MeshInstance3D
 var feed = 0.0
 var spin = 0.0
 var age = 0.0
@@ -338,6 +339,7 @@ func equip(index,level=0,attachment=0,quality=0,head_level=0,fitting=0):
 		precision_rig.free()
 		precision_rig = null
 		grip.show()
+	trigger = null
 	cart_side = 0.0
 	crouch = 0.0
 	twist = 0.0
@@ -411,6 +413,12 @@ func hands():
 	grip.add_child(support)
 	left_glove = workwear(true)
 	left_cuff = make_hand(support,left_glove,SUPPORT_GRIPS[kind])
+
+func fit_hand(palm,radius,rest_radius,hardware=Vector4.ZERO):
+	var mesh = palm.get_child(0)
+	var axis = palm.basis.orthonormalized()
+	mesh.set_instance_shader_parameter("handle_fit",Vector4(radius,rest_radius,axis.x.z,axis.z.z))
+	mesh.set_instance_shader_parameter("hardware",hardware)
 
 func make_hand(parent,material,shape=null):
 	var glove = part(parent,Vector3.ZERO,shape if shape else GRIPS[GRIP_BY_TOOL[kind]],"70442e")
@@ -529,6 +537,8 @@ func drill(solar):
 	for j in 4:
 		collar(grip,-0.081-j*0.012,0.006,0.043,"3e403f")
 	collar(grip,-0.132,0.021,0.049,"69645b")
+	trigger = block(grip,Vector3(0,0.052,-0.041),Vector3(0.032,0.027,0.016),"d46c24")
+	trigger.name = "Trigger"
 	# A second handle is bolted to the forward housing, clear of the rotating chuck.
 	var brace = block(grip,Vector3(SIDE_HANDLE.x*0.5,0.18,SIDE_HANDLE.z),Vector3(0.266,0.055,0.064),"57718b")
 	brace.name = "SideBracket"
@@ -983,6 +993,19 @@ func animate(dt, swing, speed):
 		support.position = SIDE_HANDLE
 	rear.basis = shaft_palm(rear.position,1)
 	support.basis = shaft_palm(support.position,-1)
+	if kind==1:
+		var bands = float(rank>0)
+		var profile = Vector4(1.0+support.position.y,bands,bands*float(module==1),0)
+		fit_hand(rear,0.02854,0.0372,Vector4(1,0,0,0))
+		fit_hand(support,0.030,0.03596,profile)
+	elif kind>=2:
+		var travel = 0.009*(1.0-smoothstep(0.0,0.58,feed))
+		trigger.position.z = -0.032-travel
+		fit_hand(rear,0.040,0.0372,Vector4(0,0,0,travel))
+		fit_hand(support,0.0395,0.04092)
+	else:
+		fit_hand(rear,0.022,0.031)
+		fit_hand(support,0.031,0.03208)
 	solve_arm(grip.transform*rear.transform,cuff,glove_material,sleeve,1)
 	solve_arm(grip.transform*support.transform,left_cuff,left_glove,left_sleeve,-1)
 

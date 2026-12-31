@@ -190,6 +190,7 @@ func arms(tool,body):
 		palm.basis = push_basis(side,0.0)
 		var mat = tool.workwear(true)
 		var cuff = tool.make_hand(palm,mat,preload("res://workshop/barrow_grip.res"))
+		tool.fit_hand(palm,0.029/0.82,0.03596)
 		var arm = Node3D.new()
 		rig.add_child(arm)
 		var canvas = tool.part(arm,Vector3.ZERO,tool.canvas_shape(),"34463e")

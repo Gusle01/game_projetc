@@ -64,7 +64,7 @@ func frame(t):
 		var target = tray.transform*Vector3(side*0.297,0.045,0)
 		var origin = Vector3(side*0.235,-0.025,0.31)
 		var basis3 = Basis.from_euler(Vector3(0.1,side*0.24,0)).slerp(Basis(Vector3.BACK,side*PI/2),grip)
-		station.hold(hand,origin.lerp(target,grip),tray.basis*basis3)
+		station.hold(hand,origin.lerp(target,grip),tray.basis*basis3,0.024,grip)
 	for grain in grains:
 		var age = (t-grain[2])*2.65
 		var chip = grain[0]
