@@ -35,6 +35,8 @@ const OFFICE = -35
 const CERTIFICATES = -36
 const LAPIDARY = -37
 const CUTTING = -38
+const AUCTION = -39
+var auction = preload("res://auction_panel.gd").new()
 var certificates = preload("res://certificate_panel.gd").new()
 const BUILD = -26
 const FACILITY = -27
@@ -629,6 +631,9 @@ func refresh_content():
 		action.hide()
 		book.refresh()
 		return
+	if shop==AUCTION:
+		auction.draw(self)
+		return
 	if shop==ASSAY:
 		card.custom_minimum_size.x = 820
 		shade.material = backdrop
@@ -845,6 +850,7 @@ func refresh_content():
 			appraisal.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			appraisal.disabled = game.cash<80
 			dialogue.summary.bind_offer(appraisal,appraisal.text,"",game.cash,game.cash-80)
+		choice(Loc.t("보석 경매"),auction.open.bind(self),actions).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	if shop==0 and not game.workshop.cargo.is_empty():
 		choice(Loc.t("창고 물건 확인   ·   %d개   /   %d원") % [game.workshop.cargo.size(),game.workshop.quote()],workbench.open.bind(self,2))
 	if shop==0:
@@ -1040,6 +1046,9 @@ func exit_game():
 	game.notification(NOTIFICATION_WM_CLOSE_REQUEST)
 
 func dismiss():
+	if shop==AUCTION:
+		show_page(0)
+		return
 	if shop in [LAPIDARY,CUTTING]:
 		show_page(CERTIFICATES)
 		return

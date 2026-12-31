@@ -52,6 +52,10 @@ func begin(p,details,c):
 	confirm = m.choice("",apply,details)
 	if done:
 		describe(c.gem)
+		if not c.gem.sold:
+			m.info.text = Loc.t("매입소에서 진 박사에게 감정받고 경매에 출품할 수 있습니다.")
+		elif c.gem.get("auction",{}).get("won",false):
+			m.info.text = Loc.t("경매 낙찰   ·   %s")%Loc.t(preload("res://gem_auction.gd").BUYERS[c.gem.auction.rounds.back().leader])
 		confirm.text = Loc.t("판매 완료" if c.gem.sold else "보석 판매")
 		confirm.disabled = c.gem.sold
 	else:

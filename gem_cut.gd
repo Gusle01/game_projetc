@@ -74,7 +74,11 @@ static func commit(g,id,style,path):
 static func sell(g,id):
 	var c = g.quality.certificates.get(id,{})
 	if not g.lodge.inside or not c.has("gem") or c.gem.sold: return false
-	var amount = price(g,c,c.gem)
+	settle(g,c,price(g,c,c.gem))
+	return true
+
+static func settle(g,c,amount):
+	if c.gem.sold or amount<=0: return false
 	var debt = mini(g.travel.debt,amount)
 	g.travel.debt -= debt
 	g.cash += amount-debt
