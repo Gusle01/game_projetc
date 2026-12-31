@@ -12,6 +12,9 @@ signal soil_released(origin,velocity,tint)
 const SPADE_EDGE = Vector3(0,0.595,0.035)
 var spade_pivot = SPADE_EDGE
 var loaded_soil = false
+var scoop_load = 0.0
+var recoil_axis = Vector3.BACK
+var drill_brace = 0.0
 var sifted = false
 var ring_rate = 1.26
 var soil_color = Color.WHITE
@@ -294,7 +297,12 @@ const GRIP_BY_TOOL = [0,2,1,1]
 const GRIPS = [preload("res://workshop/spade_glove.res"),preload("res://workshop/drill_glove.res"),preload("res://workshop/pick_glove.res")]
 const WRIST = Vector3(0.069,-0.014,0.116)
 
-func contact(color,water=0.0):
+func contact(color,water=0.0,volume=1,normal=Vector3.ZERO):
+	# Use the reflected view ray in tool space, including the mirrored pick.
+	recoil_axis = Vector3.BACK
+	if kind==1 and normal.length_squared()>0.001:
+		var face = global_basis.orthonormalized().inverse()*normal.normalized()
+		recoil_axis = Vector3.BACK.lerp(Vector3.FORWARD.bounce(face),0.32).normalized()
 	abrasion = minf(1.0,abrasion+0.0035+0.0015*resistance)
 	cloth_tint = color if cloth_dust==0 else cloth_tint.lerp(color,0.25)
 	cloth_dust = minf(1.0,cloth_dust+0.12+0.16*water)
@@ -304,6 +312,8 @@ func contact(color,water=0.0):
 	dust_color = color if dirt==0.0 else dust_color.lerp(color,0.38)
 	dirt = minf(1.0,dirt+0.16+0.17*water)
 	if scoop:
+		# The volume is the number of cells actually removed in this cut.
+		scoop_load = clampf(0.18+0.52*smoothstep(1.0,7.0,volume)+0.45*water,0,1)
 		sifted = false
 		loaded_soil = not reduced
 		soil_color = color
@@ -362,6 +372,12 @@ func equip(index,level=0,attachment=0,quality=0,head_level=0,fitting=0):
 	spin = 0.0
 	fins = null
 	embedded = false
+	scoop_load = 0.0
+	recoil_axis = Vector3.BACK
+	drill_brace = 0.0
+	pressure = 0.0
+	surge = 0.0
+	penetration = 0.0
 	edge_part = fitting
 	head_tier = head_level if index==1 else 0
 	grade = quality
@@ -831,6 +847,18 @@ func animate(dt, swing, speed):
 			pry = smoothstep(0.055,release_at,t)*(1.0-smoothstep(release_at,release_at+0.17,t))
 			snap = sin(PI*smoothstep(release_at,release_at+0.30,t))
 
+	# Release stored energy only once the tip unlocks. A broken face
+	# still allows follow-through. The rebound peaks before the arms catch it.
+	var recoil = 0.0
+	if lodged:
+		var phase = smoothstep(release_at,release_at+0.25,t)
+		recoil = sin(PI*phase)*smoothstep(0.72,1.4,hardness)
+	var payload = 0.0
+	if kind==0 and windup==0 and not reduced:
+		payload = scoop_load*smoothstep(0.20,0.46,t)*(1.0-smoothstep(release_phase-0.09,release_phase,t))
+	# Shoulders follow sustained motor load rather than each percussion cycle.
+	var thrust = clampf(pressure,0,1.35)*feed if kind>=2 and drilling else 0.0
+	drill_brace = 0.0 if reduced else lerpf(drill_brace,thrust,1.0-exp(-dt*(10.0 if thrust>drill_brace else 16.0)))
 	var rebound = sin(PI*smoothstep(0.22,0.58,t))*resistance
 	var lift = sin(PI*smoothstep(0.42,1,t))
 	if lodged: rebound = 0.36*snap
@@ -846,7 +874,11 @@ func animate(dt, swing, speed):
 	# Drive both elbows from the trunk. The contact point remains fixed
 	# while the upper body follows through and recovers after the strike.
 	var effort = (0.63*load_back+hit*resistance-0.41*lift) if kind<2 else feed*0.47
-	if lodged: effort -= 0.57*pry+0.94*snap
+	if lodged: effort -= 0.57*pry+0.94*snap+0.36*recoil
+	if kind==0: effort += payload*0.37
+	if kind>=2:
+		effort += 0.53*drill_brace-0.29*surge
+		brace = 0.31*drill_brace
 	transfer = 0.0 if reduced else lerpf(transfer,effort,1.0-exp(-dt*15.0))
 	torso = 0.0 if reduced else lerpf(torso,burden,1.0-exp(-dt*5.0))
 	var gait = 0.0 if reduced else stride_weight*(1.0-hit)*(1.0-windup)*(1.0-feed)
@@ -863,7 +895,8 @@ func animate(dt, swing, speed):
 	if kind==0:
 		bend = smoothstep(0.1,0.74,windup) if windup>0 else 1.0-smoothstep(0.14,0.67,t)
 		turn = 0.085*bend+0.16*lift*(cart_side if cart_side!=0 else -1.0)
-		tension = bend*(0.75+mud*0.23)+0.57*lift
+		bend += 0.32*payload
+		tension = bend*(0.75+mud*0.23)+0.57*lift+0.29*payload
 	elif kind==1:
 		bend = hit*0.31
 		turn = -0.29*load_back+0.19*hit-0.064*rebound
@@ -871,10 +904,10 @@ func animate(dt, swing, speed):
 		if lodged:
 			turn -= 0.15*pry+0.24*snap
 			bend -= 0.12*pry+0.17*snap
-			tension = 0.52*hit+0.65*pry+0.21*snap
+			tension = 0.52*hit+0.65*pry+0.21*snap+0.28*recoil
 	else:
-		bend = 0.26*feed
-		turn = -0.12*feed
+		bend = 0.26*feed+0.23*drill_brace
+		turn = -0.12*feed-0.05*drill_brace
 		tension = feed*(0.48+0.46*pressure)
 	var response = 1.0-exp(-dt*22.0)
 	crouch = 0.0 if reduced else lerpf(crouch,bend,response)
@@ -911,6 +944,10 @@ func animate(dt, swing, speed):
 				grip.rotation.x -= 0.10*pry
 				grip.position = grip.position.lerp(pivot-grip.basis*POINT,lock)
 				grip.position += Vector3(0.044,-0.042,0.155)*snap*hardness
+				var released_tip = grip.transform*POINT
+				grip.rotation.x += 0.105*recoil
+				grip.rotation.z += 0.075*recoil*recoil_axis.x
+				grip.position = released_tip+0.108*recoil*recoil_axis-grip.basis*POINT
 			elif not reduced and windup==0:
 				# Follow through the broken face, then catch the weight low.
 				var through = sin(PI*smoothstep(0.0,0.36,t))
@@ -924,7 +961,7 @@ func animate(dt, swing, speed):
 				grip.rotation.y -= 0.048*arc
 			grip.position.x -= 0.046*lift
 		else:
-			scoop_soil(t,hit,load_back,strength)
+			scoop_soil(t,hit,load_back,strength,payload)
 		grip.position.z += compression*0.042
 		grip.rotation.x += compression*0.082
 	else:
@@ -1009,7 +1046,7 @@ func animate(dt, swing, speed):
 	solve_arm(grip.transform*rear.transform,cuff,glove_material,sleeve,1)
 	solve_arm(grip.transform*support.transform,left_cuff,left_glove,left_sleeve,-1)
 
-func scoop_soil(t,hit,load_back,strength):
+func scoop_soil(t,hit,load_back,strength,payload):
 	# Brace the edge at the reticle. Lower the handle about that edge before
 	# pulling the loaded blade back and rolling the shaft to empty it.
 	var plant = smoothstep(0.39,0.73,windup)
@@ -1024,7 +1061,7 @@ func scoop_soil(t,hit,load_back,strength):
 		last_buried = buried
 		blades[0].set_shader_parameter("buried",buried)
 	var drag = 0.0 if reduced else clampf(resistance-0.46,0,1)*0.075
-	var carry = smoothstep(0.26,0.54+drag,t)*(1.0-smoothstep(release_phase,1.0,t))
+	var carry = smoothstep(0.26,0.54+drag+0.058*payload,t)*(1.0-smoothstep(release_phase,1.0,t))
 	var roll = smoothstep(0.39,release_phase,t)*(1.0-smoothstep(release_phase,1.0,t))
 	var weight = 0.0 if reduced else resistance
 	var rest = grip.position + Vector3(0.015,-0.126,0.095)*load_back
@@ -1049,6 +1086,10 @@ func scoop_soil(t,hit,load_back,strength):
 	var side = cart_side if cart_side!=0 else -1.0
 	var raised = Basis.from_euler(Vector3(-0.79,0.52,0.13+side*0.29*roll))
 	var edge = Vector3(-0.075+side*0.16*roll,0.045-0.103*weight-0.046*roll,-1.03-0.077*weight)
+	edge += Vector3(0,-0.085,0.049)*payload
+	# The hands rise briefly as the last clods leave the blade.
+	if not reduced and windup==0:
+		edge.y += 0.095*scoop_load*sin(PI*smoothstep(release_phase,release_phase+0.17,t))
 	if cart_side!=0: edge += Vector3(side*0.14,0.21,-0.05)*roll
 	edge += Vector3(0.052,0.052,-0.084)*sin(PI*carry)*strength
 	grip.position = grip.position.lerp(edge-raised*SPADE_EDGE,carry*strength)
@@ -1068,7 +1109,7 @@ func scoop_soil(t,hit,load_back,strength):
 			lump.position.y = 0.4+0.078*(i/2)+0.05*(1.0-gather)
 			lump.position.z = 0.042+0.016*gather-0.022*slip
 			lump.rotation.z = 0.46*i-side*slip*(0.82-0.54*mud)
-			lump.scale = Vector3(1.15,1.22,0.74+0.19*mud)*(0.38+0.62*gather)*(1.0-0.34*slip)
+			lump.scale = Vector3(1.15,1.22,0.68+0.19*mud+0.31*scoop_load)*(0.38+0.62*gather)*(1.0-0.34*slip)
 		if loaded_soil and not sifted and tip>0.18:
 			sifted = true
 			var spill = scoop.global_transform*Vector3(side*0.092,0.49,0.055)
@@ -1119,6 +1160,8 @@ func bore(dt,swing,hit,strength):
 		grip.rotation.x += (0.30 if solar else 0.36)*feed
 		var hammer_load = pressure*(0.44 if solar else 1.0)
 		var ripple = sin(percussion)+0.28*sin(2.0*percussion)
+		# Roll against motor torque about the bit before pinning its tip.
+		grip.rotation.z += (0.050 if solar else -0.052)*drill_brace
 		grip.rotation.z += 0.021*hammer_load*ripple
 		grip.rotation.x += 0.009*hammer_load*cos(percussion)
 		# Brace under load, then let the hands follow the bit through the rock.
