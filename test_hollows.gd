@@ -4,7 +4,8 @@ func _initialize(): run.call_deferred()
 
 func run():
 	var scene = load("res://main.tscn")
-	var path = "user://hollow_%d.save" % Time.get_ticks_usec()
+	var path = "user://hollow_%d_%d.save" % [OS.get_process_id(),Time.get_ticks_usec()]
+	assert(not FileAccess.file_exists(path) and not FileAccess.file_exists(path+".bak"))
 	var g = scene.instantiate()
 	g.save_path = path
 	root.add_child(g)
@@ -44,10 +45,14 @@ func run():
 	assert(g.deposits.loose[seam].grade==grade and g.cash==cash)
 	# Released pieces can start on the exposed face, offset from the cell center.
 	var target = g.deposits.loose[seam].global_position
-	g.player.position = target+Vector3(0,-0.6,0.35)
+	# Sight along the open face. Looking down through the ceiling can
+	# legitimately select another loose item one cell above the quartz.
+	g.player.position = target+Vector3(0,-g.camera.position.y,0.8)
 	g.camera.look_at(target)
+	g.pickup_hint()
+	assert(g.pickup_target==seam and g.pickup_in_reach)
 	g.pickup()
-	assert(g.bag==[2] and g.quality.best[2]==grade)
+	assert(g.bag==[2] and not g.deposits.loose.has(seam) and g.quality.best[2]==grade)
 	g.player.position = Vector3(plan[2][0])
 	var count = g.deposits.loose.size()
 	h.claim()
@@ -62,6 +67,7 @@ func run():
 			break
 	assert(gold)
 	g.free()
-	DirAccess.remove_absolute(path)
+	for suffix in ["",".bak"]:
+		if FileAccess.file_exists(path+suffix): DirAccess.remove_absolute(path+suffix)
 	print("HOLLOWS PASS")
 	quit()

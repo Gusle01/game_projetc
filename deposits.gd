@@ -13,18 +13,20 @@ var clusters = {}
 # A single instanced mesh per vein cell. Decorative crystals stay on the
 # rock, separate from the one collectible and its picking shape.
 func expose_cluster(cell):
-	if not terrain or not veins.members.has(cell) or not visible_ores.has(cell): return
+	if not terrain or not visible_ores.has(cell) or not Assay.FEED.has(ores[cell]): return
 	var obj = visible_ores[cell]
 	var faces = veins.faces(terrain,cell)
 	var damage = terrain.fractures.get(cell,{}).get("fraction",0.0)
-	var exposure = minf(1.0,0.24+0.23*(faces-1)+0.69*damage)
+	var exposure = minf(1.0,0.24+0.23*maxi(0,faces-1)+0.69*damage)
 	# Limit the visible crown while the crystal is still in the wall.
 	# Always derive it from the unmodified grade size, including on reload.
 	if not obj.has_meta("full_size"): obj.set_meta("full_size",obj.scale)
-	obj.scale = obj.get_meta("full_size")*lerpf(0.36,1.0,exposure)
+	obj.scale = obj.get_meta("full_size")*lerpf(0.73,1.0,exposure)
 	for part in [obj]+obj.get_children():
 		if part.material_override is ShaderMaterial:
 			part.set_instance_shader_parameter("brushed",exposure)
+			part.set_instance_shader_parameter("matrix_cover",1.0-exposure)
+	if not veins.members.has(cell): return
 	var tips = []
 	var next = veins.next_cell(terrain,cell)
 	for side in veins.DIRECTIONS:
@@ -61,6 +63,7 @@ func expose_cluster(cell):
 		clusters[cell] = group
 	if obj.material_override is ShaderMaterial:
 		clusters[cell].set_instance_shader_parameter("brushed",exposure)
+		clusters[cell].set_instance_shader_parameter("matrix_cover",1.0-exposure)
 	var batch = clusters[cell].multimesh
 	batch.instance_count = tips.size()
 	for i in tips.size(): batch.set_instance_transform(i,tips[i])
@@ -214,7 +217,7 @@ func reveal(removed,flash=false,impact_normal=Vector3.ZERO,precise=null,method=0
 				if p==precise and grade<4:
 					grade += 1
 					obj.queue_free()
-					obj = graded(ores[p],grade)
+					obj = graded(ores[p],grade,p)
 				var cut = (DroppedItem.INTACT if p==precise else method) if Assay.FEED.has(ores[p]) else 0
 				var piece = release(p,ores[p],obj,start,grade,cut)
 				if peel:
@@ -233,7 +236,7 @@ func reveal(removed,flash=false,impact_normal=Vector3.ZERO,precise=null,method=0
 					crystal_layers[p.y][p] = obj
 				obj.position = exposed_position(cell,p)
 				if flash: sparkle(obj.position - Vector3(offset)*0.17)
-			if visible_ores.has(p) and veins.members.has(p): exposed[p] = true
+			if visible_ores.has(p) and Assay.FEED.has(ores[p]): exposed[p] = true
 	for p in exposed: expose_cluster(p)
 	# Rebuilding a chunk can remove the resting surface of a sleeping body.
 	if not removed.is_empty():
@@ -244,10 +247,64 @@ func reveal(removed,flash=false,impact_normal=Vector3.ZERO,precise=null,method=0
 
 func mineral_at(cell):
 	var kind = ores[cell]
-	return graded(kind,Quality.at(world_seed,cell,kind))
+	return graded(kind,Quality.at(world_seed,cell,kind),cell)
 
-func graded(kind,q):
+# Natural deposits retain the same silhouette from the wall to inspection.
+# Inventory stacks have no source cell and share the base mesh and collider.
+const FORMS = 5
+var natural_meshes = {}
+
+func natural_form(kind,source):
+	if not source is Vector3i or not Assay.FEED.has(kind): return 0
+	return 1+posmod(hash([world_seed,source,kind,0x1545]),FORMS)
+
+func shaped_mesh(original,kind,form):
+	var key = kind*FORMS+form
+	if natural_meshes.has(key): return natural_meshes[key]
+	var surface = SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	surface.set_smooth_group(-1)
+	var phase = kind*2.31+form*4.73
+	var cleavage = Vector3(cos(phase),0.65,sin(phase)).normalized()
+	var stretch = Vector3(1.0+0.18*sin(phase),1.0+0.16*cos(phase),1.0-0.13*sin(phase))
+	# Sample the same displacement at shared corners to keep every edge closed.
+	var corners = original.get_faces()
+	if kind==53:
+		# Retain the octahedral habit, with chipped ridges between the tips.
+		var facets = PackedVector3Array()
+		for i in range(0,corners.size(),3):
+			var a = corners[i]
+			var b = corners[i+1]
+			var c = corners[i+2]
+			var ab = (a+b)*0.54
+			var bc = (b+c)*0.54
+			var ca = (c+a)*0.54
+			facets.append_array(PackedVector3Array([a,ab,ca,ab,b,bc,ca,bc,c,ab,bc,ca]))
+		corners = facets
+	for v in corners:
+		var p = v*stretch
+		p.x += v.y*0.23*sin(phase)
+		p.z += v.y*0.18*cos(phase)
+		p *= 1.0+0.083*sin(v.dot(Vector3(23,17,31))+phase)
+		p -= cleavage*maxf(0.0,p.dot(cleavage)-0.148)*0.78
+		surface.add_vertex(p)
+	surface.generate_normals()
+	natural_meshes[key] = surface.commit()
+	return natural_meshes[key]
+
+func graded(kind,q,source=null):
 	var obj = loot_model(kind)
+	var form = natural_form(kind,source)
+	if form:
+		var original = obj.mesh
+		obj.mesh = shaped_mesh(original,kind,form)
+		for part in obj.get_children():
+			if part.mesh==original:
+				part.mesh = shaped_mesh(original,kind,1+form%FORMS)
+				part.rotation.y += form*0.61
+			elif part.material_override==host_material:
+				part.rotation.y += form*1.17
+				part.scale.x *= 0.95+0.14*sin(form*2.4)
 	obj.visibility_range_end = 18.0
 	for part in obj.get_children(): part.visibility_range_end = 18.0
 	if not q: return obj
@@ -259,7 +316,7 @@ func graded(kind,q):
 		set_purity(mat,kind,q)
 		for child in obj.get_children():
 			if child.material_override==obj.material_override: child.material_override = mat
-		mat.set_shader_parameter("tint",Color(COLORS[kind]).lerp(tint,0.08+q*0.05))
+		mat.set_shader_parameter("tint",Color(COLORS[kind]).lerp(tint,0.04+q*0.023 if Assay.FEED.has(kind) else 0.08+q*0.05))
 	else:
 		mat.emission_enabled = true
 		mat.emission = mat.emission.lerp(tint,0.13*q)
@@ -281,7 +338,11 @@ func release(key,kind,obj,pos,q=0,cut=0):
 	# Picking keeps the gaps between crystals. Movement uses a shared convex
 	# envelope including the side crystals, with the same rotation and scale.
 	obj.position = Vector3.ZERO
-	var shape_id = kind+(q+cut*5)*Catalog.VALUES.size()
+	var shape_id = kind+(q+cut*5+natural_form(kind,key)*15)*Catalog.VALUES.size()
+	if weight>0:
+		for part in [obj]+obj.get_children():
+			if part.material_override is ShaderMaterial:
+				part.set_instance_shader_parameter("matrix_cover",0.0)
 	if not aim_shapes.has(shape_id):
 		var faces = obj.transform * obj.mesh.get_faces()
 		for part in obj.get_children():
@@ -339,7 +400,7 @@ func restore_drops(saved):
 		elif not ores.has(key) or collected.has(key): continue
 		var q = data[4] if data.size()>4 else 0
 		var cut = clampi(data[5],0,DroppedItem.INTACT) if data.size()>5 else 0
-		var body = release(key,data[0],graded(data[0],q),data[1].origin,q,cut)
+		var body = release(key,data[0],graded(data[0],q,key),data[1].origin,q,cut)
 		body.restore(data)
 
 func location(cell):
@@ -668,9 +729,9 @@ func add_host(obj,kind,gem):
 	if not host_material:
 		host_material = StandardMaterial3D.new()
 		host_material.albedo_texture = preload("res://nature/rock_face.res")
-		host_material.albedo_color = Color("ada49a")
+		host_material.albedo_color = Color("aaaeb1")
 		host_material.uv1_triplanar = true
-		host_material.uv1_scale = Vector3.ONE*2.3
+		host_material.uv1_scale = Vector3.ONE*3.8
 		host_material.roughness = 0.94
 	var host = MeshInstance3D.new()
 	host.mesh = nugget(100+kind)

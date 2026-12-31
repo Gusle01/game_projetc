@@ -18,12 +18,19 @@ uniform int ore_id = -1;
 uniform bool coin = false;
 uniform bool rough_ore = false;
 uniform bool crystal = false;
+instance uniform float matrix_cover = 0.0;
 instance uniform float damage = 0.0;
 varying vec3 local;
 varying vec3 eye_local;
+varying vec2 facet_uv;
 
 void vertex() {
 	local = VERTEX;
+	// Choose a stable projection per flat face. Oblique facets otherwise
+	// stretch tiny inclusions into long lines when the stone is rotated.
+	vec3 face_axis = abs(NORMAL);
+	facet_uv = face_axis.x>face_axis.y && face_axis.x>face_axis.z ? VERTEX.zy :
+		(face_axis.y>face_axis.z ? VERTEX.xz : VERTEX.xy);
 	eye_local = transpose(mat3(MODELVIEW_MATRIX)) * -(MODELVIEW_MATRIX*vec4(VERTEX,1.0)).xyz;
 }
 
@@ -38,6 +45,7 @@ void fragment() {
 	vec3 body = tint * (0.40 + 0.37*facet + 0.23*height);
 	vec3 lustre = mix(tint,vec3(1.0),crystal ? 0.61 : 0.34);
 	vec2 sample_at = local.xy + local.z*vec2(-0.71,0.63);
+	if (crystal || rough_ore) sample_at = facet_uv;
 	vec4 grain = texture(geology,sample_at*1.75);
 	float fleck = smoothstep(0.39,0.61,grain.g+0.25*(grain.b-0.5));
 	if (rough_ore) {
@@ -160,11 +168,36 @@ void fragment() {
 		body *= 0.16;
 		lustre *= 0.18;
 	}
+	// Expose mineral lenses along the bedding as the wall is chipped.
+	// Cover is instance-local so a nearby loose piece stays clean.
+	float shell = 0.0;
+	float richness = 0.0;
+	if (purity>=0.0) {
+		richness = smoothstep(0.07,0.88,purity);
+		float value = dot(body,vec3(0.2126,0.7152,0.0722));
+		float visible = (1.0-clay)*(crystal ? 1.0 : fleck);
+		body = mix(body,mix(vec3(value),body,0.66+0.48*richness),visible);
+		lustre *= 1.0+visible*(0.57*richness-0.27);
+		if (matrix_cover>0.0) {
+			float vein = abs(sin(dot(local,vec3(10.0,26.0,-7.0))+3.4*grain.g));
+			float field = 0.55*vein+0.29*grain.r+0.16*grain.a;
+			float limit = 1.0-matrix_cover*(0.92-0.24*richness);
+			shell = smoothstep(limit-0.075,limit+0.055,field)*smoothstep(0.0,0.12,matrix_cover);
+			vec3 shale = vec3(0.093,0.082,0.074)*(0.28+grain.r+0.62*grain.b);
+			body = mix(body,shale,shell);
+			lustre *= 1.0-shell;
+		}
+	}
 	ALBEDO = body;
 	ROUGHNESS = crystal ? 0.29+0.17*grain.g : (rough_ore ? 0.89-0.62*fleck : 0.38);
 	METALLIC = crystal ? 0.15 : (rough_ore ? 0.71*fleck : 0.57);
 	if (rough_ore || crystal) ROUGHNESS = clamp(ROUGHNESS+fresh*0.16*chips-edge*0.09,0.12,0.98);
-	ROUGHNESS = mix(ROUGHNESS,0.97,clay);
+	if (purity>=0.0) {
+		float exposed = crystal ? 1.0 : fleck;
+		ROUGHNESS = clamp(ROUGHNESS+exposed*(0.13-0.27*richness),0.11,0.98);
+	}
+	ROUGHNESS = mix(ROUGHNESS,0.97,max(clay,shell));
+	METALLIC *= 1.0-shell;
 	METALLIC *= 1.0-clay;
 	if (water>0.0) {
 		float sheet = water*smoothstep(0.18,0.62,grain.r+0.23*sin(local.y*26.0+cleaned*16.0));
@@ -178,7 +211,7 @@ void fragment() {
 		ROUGHNESS = mix(ROUGHNESS,0.1,max(sheet,dome));
 		lustre += vec3(0.64,1.12,1.51)*sheet;
 	}
-	EMISSION = glow*tint*(0.12+height*0.86)*(0.35+grain.g)+body * (crystal ? 0.115 : 0.048)
+	EMISSION = (1.0-shell)*glow*tint*(0.12+height*0.86)*(0.35+grain.g)+body * (crystal ? 0.115 : 0.048)
 		+ target_light * vec3(1.0,0.76,0.40) * (0.026+0.46*rim)
 		+ lustre * (0.14*stripe + 0.16*rim + 0.035*height);
 }

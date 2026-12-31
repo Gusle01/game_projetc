@@ -353,8 +353,8 @@ void fragment() {
 		base += vec3(0.093,0.074,0.051)*fresh*mask;
 		// Match the asymmetric recess in CutDetail. Polished flanks catch
 		// the lamp on opposite sides of the narrow point track.
+		vec3 stroke = vec3(0.0);
 		if (d<0.34) {
-			vec3 stroke = vec3(0.0);
 			if (j>=0) {
 				stroke = pick_strokes[j];
 			} else {
@@ -385,6 +385,15 @@ void fragment() {
 			float floor_mask = smoothstep(0.025,0.14,depth)*(1.0-smoothstep(0.11,0.27,d));
 			float exposed = smoothstep(0.38,1.13,amount)*mask*(0.62*fresh+0.30*pit+1.48*floor_mask);
 			exposed *= smoothstep(0.19,0.63,chips.r+0.16*coarse.g)*smoothstep(0.15,0.66,seam_tint.a);
+			// Keep hairline inclusions at the first strike. Later strikes
+			// uncover a wider strip through the floor of the actual recess.
+			float seam_width = 0.025+0.15*smoothstep(0.48,1.10,amount);
+			float along_ore = dot(offset,stroke);
+			float across_ore = dot(offset,cross(axis_n,stroke));
+			float ribbon = abs(across_ore-0.32*along_ore-0.024*sin(along_ore*28.0+site.y)+grit*0.047);
+			float core_ore = (1.0-smoothstep(0.009,seam_width,ribbon))*mask;
+			core_ore *= smoothstep(0.015,0.085,depth)*smoothstep(0.27,0.8,seam_tint.a);
+			exposed = max(exposed,core_ore*step(0.5,dot(stroke,stroke)));
 			vec3 fleck = seam_tint.rgb/max(seam_tint.a,0.15);
 			base = mix(base,fleck*(0.42+chips.r),min(1.0,exposed));
 			rough = mix(rough,0.26,min(1.0,exposed));

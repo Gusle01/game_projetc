@@ -99,7 +99,7 @@ func examine():
 	rig.add_child(shade)
 	pivot = Node3D.new()
 	rig.add_child(pivot)
-	var stone = game.deposits.graded(item.kind,item.grade)
+	var stone = game.deposits.graded(item.kind,item.grade,item.pickup_key)
 	pivot.add_child(stone)
 	var bounds = stone.transform*stone.get_aabb()
 	for child in stone.get_children():

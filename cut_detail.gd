@@ -83,7 +83,15 @@ func refine(cuts,index,terrain,vertices,axes,tints,minerals,indices):
 				offset -= n*split_depth
 			var weight = 1.0-smoothstep(0.106,0.206,radius)
 			if site.has("mineral") and not seams.is_empty():
-				var cover = clampf(weight+split_depth*18.0,0,1)*site.fraction
+				# Illuminate a narrow ribbon at the bottom of a real cut. Extend
+				# its two ends along the cleavage as the face loses material.
+				var axis = site.travel
+				var run = delta.dot(axis)
+				var crosscut = delta.dot(n.cross(axis))
+				var path = 0.024*sin(28.0*run+site.point.y)+0.32*run
+				var ribbon = 1.0-smoothstep(0.014,0.048+0.06*site.fraction,absf(crosscut-path))
+				ribbon *= 1.0-smoothstep(0.12,0.17+0.23*site.fraction,absf(run))
+				var cover = clampf(weight+split_depth*18.0+ribbon,0,1)*site.fraction
 				if cover>0:
 					seams[i] = Color.hex(seams[i]).lerp(site.mineral,cover).to_rgba32()
 			if weight==0: continue
