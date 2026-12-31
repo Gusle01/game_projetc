@@ -14,9 +14,14 @@ var lateral = 0.0
 var scooping = false
 var wave: Tween
 var planted = false
+var scraping = false
+var soil_water = 0.0
 var blade_axis = Vector3.RIGHT
 
 func clear_plant(g):
+	if scraping:
+		g.sound.stop_scrape()
+		scraping = false
 	if planted:
 		if g.mining.clod: g.mining.clod.hide()
 		g.terrain.mat.set_shader_parameter("spade_cut",Vector4.ZERO)
@@ -187,7 +192,7 @@ func advance_bore(g,dt,pressed):
 	g.tool.pressure = load*hardness*lerpf(0.72,1.16,bite)*(1.0-0.93*free_run)
 	percussion = fmod(percussion+dt*TAU*(13.0 if solar else 10.5)*rpm,TAU)
 	g.tool.percussion = percussion
-	g.sound.drive(rpm,g.tool.pressure,solar,free_run)
+	g.sound.drive(rpm,g.tool.pressure,solar,free_run,layer,g.tool.penetration)
 	if not g.tool.reduced and load>0.0:
 		var chatter = 0.78+0.38*g.tool.penetration+0.16*sin(percussion*2.0)
 		var buzz = 0.0015*g.tool.pressure*chatter*(0.53 if solar else 1.0)
@@ -286,20 +291,24 @@ func advance(g,dt,pressed,held=false):
 	# Leave the terrain solid while the player drives the blade and levers
 	# the handle. Only the validated stroke below can release a load.
 	if planted and g.tool.reduced: clear_plant(g)
-	if g.equipped==0 and phase>=0.39 and phase<1.0 and not g.tool.reduced:
-		if not planted:
-			planted = true
-			g.sound.players.soil.pitch_scale = 0.79
-			g.sound.play("soil")
-			blade_axis = g.camera.global_basis.x.slide(normal).normalized()
-			if blade_axis.length_squared()<0.5: blade_axis = normal.cross(g.camera.global_basis.y).normalized()
-			g.terrain.mat.set_shader_parameter("spade_axis",blade_axis)
-			g.terrain.mat.set_shader_parameter("spade_normal",normal)
+	if g.equipped==0 and phase>=0.39 and phase<1.0:
+		if not scraping:
+			scraping = true
+			var cell = target_cell(g.terrain,point,normal)
+			soil_water = maxf(g.Rules.moisture(g,cell),g.atmosphere.seepage.mud_at(point))
 		var pressure = smoothstep(0.39,0.74,phase)
 		var pry = smoothstep(0.65,1.0,phase)
-		g.mining.lift_soil(point,normal,blade_axis,pressure,pry)
-		g.terrain.mat.set_shader_parameter("spade_pry",pry)
-		g.terrain.mat.set_shader_parameter("spade_cut",Vector4(point.x,point.y,point.z,pressure))
+		g.sound.scrape(pressure,pry,soil_water,g.tool.cycle_scale)
+		if not g.tool.reduced:
+			if not planted:
+				planted = true
+				blade_axis = g.camera.global_basis.x.slide(normal).normalized()
+				if blade_axis.length_squared()<0.5: blade_axis = normal.cross(g.camera.global_basis.y).normalized()
+				g.terrain.mat.set_shader_parameter("spade_axis",blade_axis)
+				g.terrain.mat.set_shader_parameter("spade_normal",normal)
+			g.mining.lift_soil(point,normal,blade_axis,pressure,pry)
+			g.terrain.mat.set_shader_parameter("spade_pry",pry)
+			g.terrain.mat.set_shader_parameter("spade_cut",Vector4(point.x,point.y,point.z,pressure))
 
 	var hard = g.Rules.required(g.terrain,target_cell(g.terrain,point,normal))>g.Rules.SOFT
 	if hard and progress==0 and phase>=0.48 and not g.tool.reduced:

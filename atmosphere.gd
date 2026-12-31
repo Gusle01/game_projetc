@@ -183,6 +183,7 @@ var acoustic_cell = Vector3i.ZERO
 var acoustic_revision = -1
 var openness = 0.0
 var enclosing_span = 1.0
+var longest_span = 1.0
 
 # Sample the same grid the player excavates. One long shaft alone should
 # sound narrower than a chamber with comparable length in several axes.
@@ -194,6 +195,7 @@ func cavity_size():
 	acoustic_revision = terrain.revision
 	var volume = 1.0
 	enclosing_span = 15.0
+	longest_span = 1.0
 	for axis in terrain.AXES:
 		var span = 1
 		for side in terrain.SIGNS:
@@ -201,6 +203,7 @@ func cavity_size():
 				if terrain.solid(cell+axis*side*i): break
 				span += 1
 		enclosing_span = minf(enclosing_span,span)
+		longest_span = maxf(longest_span,span)
 		volume *= span
 	openness = smoothstep(1.5,9.0,pow(volume,1.0/3.0))
 	return openness
@@ -313,4 +316,4 @@ func update(dt):
 	dust.emitting = floating
 	art.show_room(room)
 	var space = cavity_size() if blend>0 else 0.0
-	game.sound.space(blend,room>=0,space,depth,enclosing_span)
+	game.sound.space(blend,room>=0,space,depth,enclosing_span,longest_span)

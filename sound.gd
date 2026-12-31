@@ -4,6 +4,7 @@ const RATE = 22050
 var echo_level = 70
 var cave_bus = ""
 var reverb = AudioEffectReverb.new()
+var reflections = AudioEffectDelay.new()
 var stride = 0.0
 var last_mix = -1.0
 var last_room = false
@@ -133,15 +134,27 @@ func air_cut():
 	clip.data = data
 	return clip
 
-func contact(layer):
+# The attack and the stone resonance are separate from the tool ringing.
+# Each surface has two short, inharmonic modes and its own decay rate.
+const STONE_MODES = {
+	1: Vector3(426,1531,24),
+	2: Vector3(1781,3217,13),
+	5: Vector3(154,683,32),
+	7: Vector3(563,1942,18)
+}
+var alternates = {}
+var second_hit = {}
+
+func contact(layer,variant=0):
 	var sample = AudioStreamWAV.new()
 	sample.mix_rate = RATE
 	sample.format = AudioStreamWAV.FORMAT_16_BITS
 	var data = PackedByteArray()
 	var rng = RandomNumberGenerator.new()
-	rng.seed = 407+layer
-	var onsets = [0.043,0.087,0.164]
-	var brittle = layer in [1,2,5,7]
+	rng.seed = 407+layer+variant*103
+	var onsets = [0.043,0.087,0.164] if variant==0 else [0.026,0.113,0.185]
+	var brittle = STONE_MODES.has(layer)
+	var modes = STONE_MODES.get(layer,Vector3.ZERO)
 	var frames = int(RATE*0.31)
 	data.resize(frames*2)
 	var hz = [88,312,832,174,136,71,485,532][layer]
@@ -162,6 +175,10 @@ func contact(layer):
 			6: tail = 0.48*sin(phase*(0.63+1.6*t))+filtered
 			7: tail = 0.36*sin(phase*1.33)+0.24*sin(phase*2.5)
 		var wave = 0.7*sin(phase)*exp(-31*t)+tail*pow(1.0-t/0.31,2)
+		if brittle:
+			var ring = sin(TAU*modes.x*t)*0.46+sin(TAU*modes.y*t)*0.28*exp(-15*t)
+			var grit = (noise-filtered)*exp(-90*t)
+			wave = wave*0.62+ring*exp(-modes.z*t)+0.64*grit
 		# Three small, staggered impacts trail the initial strike.
 		var chip = 0.0
 		for onset in onsets:
@@ -203,6 +220,52 @@ func tool_voice(index):
 	sample.data = data
 	return sample
 
+# Short grains of grit against a blade or a rotating bit. Generated once,
+# with a separate RNG so audio never changes the mine layout.
+func friction(rotating):
+	var sample = AudioStreamWAV.new()
+	sample.format = AudioStreamWAV.FORMAT_16_BITS
+	sample.mix_rate = RATE
+	sample.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	sample.loop_end = RATE/2
+	var rng = RandomNumberGenerator.new()
+	rng.seed = 5802 if rotating else 105
+	var data = PackedByteArray()
+	data.resize(sample.loop_end*2)
+	var low = 0.0
+	var mid = 0.0
+	var grit = 0.0
+	var drag = 0.0
+	for i in sample.loop_end:
+		var t = float(i)/RATE
+		var noise = rng.randf_range(-1,1)
+		low = lerpf(low,noise,0.065)
+		mid = lerpf(mid,noise,0.47)
+		grit *= 0.983
+		if rng.randf()<0.007: grit = rng.randf_range(0.32,1.0)
+		drag = lerpf(drag,grit,0.012)
+		var wave = (mid-low)*(0.48+grit)+low*1.4+drag*noise
+		if rotating:
+			var flute = pow(0.5+0.5*cos(TAU*42*t+0.43*sin(TAU*6*t)),4)
+			wave = (0.62*wave+0.28*sin(TAU*254*t)+0.12*sin(TAU*1246*t))*(0.34+1.36*flute)
+		var fade = minf(1.0,minf(i,sample.loop_end-1-i)/70.0)
+		data.encode_s16(i*2,roundi(tanh(wave)*fade*24900))
+	sample.data = data
+	return sample
+
+func scrape(pressure,pry,water,rate):
+	var blade = players.scrape
+	if muted or effects<=0:
+		stop_scrape()
+		return
+	blade.pitch_scale = (1.12-0.36*water-0.29*pry)*sqrt(rate)
+	base_db.scrape = -18.0+6.0*sin(PI*pressure)+3.0*sin(PI*pry)-8.0*pry-2.0*water
+	update_level("scrape")
+	if not blade.playing: play("scrape")
+
+func stop_scrape():
+	players.scrape.stop()
+
 func _ready():
 	cave_bus = "Cavern_"+str(get_instance_id())
 	AudioServer.add_bus()
@@ -211,7 +274,14 @@ func _ready():
 	reverb.damping = 0.62
 	reverb.predelay_msec = 38
 	reverb.wet = 0.0
+	reflections.feedback_active = false
+	reflections.tap1_pan = -0.37
+	reflections.tap2_pan = 0.42
+	AudioServer.add_bus_effect(slot,reflections)
 	AudioServer.add_bus_effect(slot,reverb)
+	sync_echo()
+	clips.scrape = friction(false)
+	clips.grinding = friction(true)
 	clips.swing = air_cut()
 	clips.inhale = breath_sample(true)
 	clips.exhale = breath_sample(false)
@@ -228,6 +298,7 @@ func _ready():
 	clips.boot = tone(84,0.165,true)
 	for layer in Mining.SURFACES.size():
 		clips[Mining.SURFACES[layer]] = contact(layer)
+		if STONE_MODES.has(layer): alternates[Mining.SURFACES[layer]] = contact(layer,1)
 	clips.vein = chime([392,587,784,1175])
 	for note in [48,53,55,57,60,62,64,67,69,72]:
 		clips[note] = tone(440*pow(2.0,(note-69)/12.0),1.6)
@@ -253,7 +324,7 @@ func _ready():
 	for key in clips:
 		var player = AudioStreamPlayer.new()
 		player.stream = clips[key]
-		if key in Mining.SURFACES or key in AMBIENT or key in ["earth_fall","stone_skip","fracture","drip","swing","foot","boot","dig","blast","steel","solar","drill","ring","rotary","hammering"]:
+		if key in Mining.SURFACES or key in AMBIENT or key in ["earth_fall","stone_skip","fracture","drip","swing","foot","boot","dig","blast","steel","solar","drill","ring","rotary","hammering","scrape","grinding"]:
 			player.bus = cave_bus
 		base_db[key] = -22 if key is int or key in AMBIENT else -10
 		if key is String and key=="swing": base_db[key] = -18
@@ -508,15 +579,22 @@ func rotary_motor(hammer=false):
 	sample.data = data
 	return sample
 
-func drive(speed,pressure,solar,free_run=0.0):
-	for key in ["rotary","hammering"]:
+const MOTOR_LAYERS = ["rotary","hammering","grinding"]
+
+func drive(speed,pressure,solar,free_run=0.0,material=1,depth=0.0):
+	var bite = clampf(pressure,0,1)*smoothstep(0.03,0.64,depth)*(1.0-free_run)
+	for key in MOTOR_LAYERS:
 		var player = players[key]
-		if muted or effects<=0:
+		if muted or effects<=0 or (key=="grinding" and bite<0.01):
 			if player.playing: player.stop()
 			continue
 		if key=="rotary":
 			player.pitch_scale = (1.27 if solar else 1.0)*(0.58+0.53*speed-0.14*pressure+0.13*free_run)
-			base_db[key] = -24.0+speed*11
+			base_db[key] = -24.0+speed*11-1.6*bite
+		elif key=="grinding":
+			var timbre = [0.68,0.96,1.36,0.79,0.74,0.65,0.86,1.08][material]
+			player.pitch_scale = timbre*(1.21 if solar else 1.0)*(0.72+0.38*speed-0.17*bite)
+			base_db[key] = -14.0+linear_to_db(bite)
 		else:
 			player.pitch_scale = (1.32 if solar else 1.0)*(0.98+0.12*pressure)
 			base_db[key] = -46.0+minf(1.0,pressure)*(30 if solar else 37)
@@ -524,7 +602,7 @@ func drive(speed,pressure,solar,free_run=0.0):
 		if not player.playing: play(key)
 
 func stop_motor():
-	for key in ["rotary","hammering"]:
+	for key in MOTOR_LAYERS:
 		if players.has(key): players[key].stop()
 
 func impact(tool_index,y,ore=false,layer_index=-1,tier=0,partial=false,boring=false):
@@ -541,6 +619,9 @@ func impact(tool_index,y,ore=false,layer_index=-1,tier=0,partial=false,boring=fa
 	for key in layers:
 		players[key].pitch_scale = pitch*randf_range(0.96,1.04)*(1.18 if partial else 1.0)
 		if key==surface:
+			if alternates.has(key):
+				second_hit[key] = not second_hit.get(key,false)
+				players[key].stream = alternates[key] if second_hit[key] else clips[key]
 			var enclosed = (1.0-clampf(last_span,0,1))*smoothstep(4.0,20.0,-y)
 			players[key].pitch_scale *= resonance*(1.0-0.045*enclosed)
 		if key==body: players[key].pitch_scale *= lerpf(1.0,resonance,0.5)
@@ -559,8 +640,9 @@ func _exit_tree():
 
 var last_size = -1.0
 var last_span = -1.0
+var last_length = -1.0
 
-func space(amount,room,openness=0.0,depth=0.0,span=1.0):
+func space(amount,room,openness=0.0,depth=0.0,span=1.0,length=1.0):
 	# Early reflections depend on the nearest opposing walls, while
 	# the length of the decay still follows the entire excavated volume.
 	var width = 1.0 if room else smoothstep(1.0,8.0,span)
@@ -568,7 +650,15 @@ func space(amount,room,openness=0.0,depth=0.0,span=1.0):
 	var deep = smoothstep(12.0,420.0,depth)
 	size += deep*0.12*(1.0-size)
 	var wet = amount*lerpf(0.23,0.48,size)*echo_level/100.0
-	if is_equal_approx(last_mix,wet) and room==last_room and is_equal_approx(size,last_size) and width==last_span: return
+	if is_equal_approx(last_mix,wet) and room==last_room and is_equal_approx(size,last_size) and width==last_span and last_length==length: return
+	last_length = length
+	# Two wall returns before the diffuse tail. The existing cavity scan
+	# provides the shortest and longest spans in metres, including the shaft.
+	var ms_per_metre = 1000.0/343.0
+	reflections.tap1_delay_ms = 4.0+ms_per_metre*lerpf(1.0,8.0,width)
+	reflections.tap2_delay_ms = reflections.tap1_delay_ms+ms_per_metre*maxf(length,span)
+	reflections.tap1_level_db = -12.0-4.0*width+linear_to_db(maxf(wet*2.6,0.001))
+	reflections.tap2_level_db = reflections.tap1_level_db-4.0
 	last_span = width
 	last_size = size
 	last_mix = wet
@@ -587,8 +677,10 @@ func space(amount,room,openness=0.0,depth=0.0,span=1.0):
 func sync_echo():
 	var slot = AudioServer.get_bus_index(cave_bus)
 	var active = reverb.wet>0 and effects>0 and not muted
-	if slot>0 and AudioServer.is_bus_effect_enabled(slot,0)!=active:
-		AudioServer.set_bus_effect_enabled(slot,0,active)
+	if slot<=0: return
+	for i in 2:
+		if AudioServer.is_bus_effect_enabled(slot,i)!=active:
+			AudioServer.set_bus_effect_enabled(slot,i,active)
 
 # Filtered air, triggered at the start of each half of the chest cycle.
 func breath_sample(inhale):
