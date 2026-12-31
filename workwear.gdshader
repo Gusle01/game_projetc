@@ -117,22 +117,29 @@ void fragment(){
 		RIM = 0.12;
 		RIM_TINT = 0.63;
 	}
+	// Larger patches bridge individual grains. Grip pressure wipes the palm clean.
+	float clumps = texture(grain_map,plane*3.4).r;
+	float cuff = glove ? 0.0 : 1.0-smoothstep(0.0,0.065,abs(UV.y-0.132));
 	float deposit = buildup*smoothstep(0.34,0.74,fleck+0.29*(texture(grain_map,plane*38.0).r-0.5));
 	// Dust catches first on the knuckles and the folds close to the cuff.
 	float specks = texture(grain_map,plane*67.0).b;
 	float exposed = glove ? 1.0-smoothstep(0.015,0.15,local.z) : smoothstep(-0.28,0.44,local.y);
 	float patch = smoothstep(0.85-0.43*buildup,1.0-0.38*buildup,0.55*fleck+0.45*specks);
 	deposit = clamp(deposit*(0.29+0.48*exposed)+patch*exposed*buildup*0.62,0.0,0.92);
-	ALBEDO = mix(ALBEDO,residue*(0.62+0.76*fleck),deposit);
+	float crust = smoothstep(0.68-0.24*buildup,0.79-0.23*buildup,0.51*clumps+0.31*fleck+0.18*specks);
+	deposit = max(deposit,buildup*crust*(0.26+0.41*exposed+0.21*cuff))*(1.0-3.0*contact);
+	vec3 powder = residue*(0.72+0.77*fleck)+vec3(0.047,0.039,0.029)*(1.0-smear);
+	ALBEDO = mix(ALBEDO,powder,deposit);
 	ROUGHNESS = mix(ROUGHNESS,0.98,deposit);
 	// Wet soil lodges in the creases and dries under subsequent dry cuts.
 	float streak = texture(grain_map,plane*vec2(46.0,9.0)).g;
-	float mud = smear*smoothstep(0.36,0.72,streak+0.22*fleck)*(glove ? 0.85 : 0.28);
+	float mud = smear*smoothstep(0.36,0.72,streak+0.22*fleck)*(glove ? 0.85 : 0.28+0.35*cuff);
+	mud *= (0.56+0.44*crust)*(1.0-2.0*contact);
 	ALBEDO = mix(ALBEDO,residue*0.38,mud);
 	ROUGHNESS = mix(ROUGHNESS,0.39,mud);
 	float rubbed = glove ? smoothstep(0.024,0.106,abs(local.x)+0.5*abs(local.z)) : smoothstep(0.27,0.46,abs(local.y));
 	float threadbare = smoothstep(0.36,0.67,fleck+0.13*sin(plane.y*410.0));
-	float wear = abrasion*rubbed*threadbare;
+	float wear = abrasion*rubbed*threadbare*(1.0-max(mud,deposit));
 	ALBEDO = mix(ALBEDO,glove ? vec3(0.49,0.29,0.15) : vec3(0.25,0.26,0.19),wear*0.63);
 	float wet = damp*(glove ? 1.0 : smoothstep(0.12,0.47,local.y));
 	ALBEDO *= (1.0-0.39*wet)*(1.0-contact);

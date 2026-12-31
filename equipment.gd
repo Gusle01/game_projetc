@@ -121,7 +121,55 @@ var mud = 0.0
 var residue_by_tool = {}
 var release_phase = 0.71
 
+var drying_time = 0.0
+
+func soil_state():
+	var tools = residue_by_tool.duplicate(true)
+	tools[kind] = [dirt,mud,dust_color]
+	return {"cloth":[cloth_dust,glove_mud,cloth_tint],"tools":tools}
+
+func soil_layer(raw):
+	if raw is Array and raw.size()==3 and raw[0] is float and raw[1] is float and raw[2] is Color:
+		if is_finite(raw[0]) and is_finite(raw[1]):
+			return [clampf(raw[0],0,1),clampf(raw[1],0,1),raw[2].clamp()]
+	return [0.0,0.0,Color.WHITE]
+
+func restore_soil(state):
+	clean()
+	if not state is Dictionary: return
+	var cloth = soil_layer(state.get("cloth"))
+	cloth_dust = cloth[0]
+	glove_mud = cloth[1]
+	cloth_tint = cloth[2]
+	var tools = state.get("tools")
+	if tools is Dictionary:
+		for i in 4:
+			var layer = soil_layer(tools.get(i))
+			if i==kind:
+				dirt = layer[0]
+				mud = layer[1]
+				dust_color = layer[2]
+			elif layer[0]>0:
+				residue_by_tool[i] = layer
+	apply_dust()
+
+# Only moisture evaporates. The pigment stays until the next wash at home.
+func dry_soil(dt):
+	drying_time += dt
+	if drying_time<0.25: return
+	var elapsed = drying_time
+	drying_time = 0.0
+	for i in residue_by_tool:
+		if i!=kind:
+			var layer = residue_by_tool[i]
+			layer[1] = maxf(0.0,layer[1]-elapsed/48.0)
+	if glove_mud<=0 and mud<=0: return
+	glove_mud = maxf(0.0,glove_mud-elapsed/26.0)
+	mud = maxf(0.0,mud-elapsed/36.0)
+	apply_dust()
+
 func clean():
+	drying_time = 0.0
 	glove_mud = 0.0
 	cloth_dust = 0.0
 	residue_by_tool.clear()
@@ -792,6 +840,7 @@ func track_contact(point,normal):
 	if across.x>0.1: slope_roll = clampf(atan2(across.y,across.x),-0.24,0.24)
 
 func animate(dt, swing, speed):
+	if not display_only: dry_soil(dt)
 	if reduced or (windup==0 and swing==0):
 		aim_offset = Vector3.ZERO
 		slope_roll = 0.0

@@ -34,6 +34,15 @@ void fragment() {
 	ALBEDO = enamel*(0.89-0.55*joint-0.42*grip);
 	METALLIC = mix(0.19,0.78,wear);
 	ROUGHNESS = clamp(packed_map.g*0.81+0.15,0.35,0.95);
+	// Short diagonal cuts expose steel under worn enamel. Fade subpixel lines.
+	float line = local.y+0.32*local.x-0.18*local.z;
+	float width = max(0.00015,fwidth(line));
+	float cut = abs(fract(line*64.0)-0.5)/64.0;
+	float score = (1.0-smoothstep(0.00025,0.00055+width,cut))*min(1.0,0.0007/width);
+	score *= wear_level*smoothstep(0.37,0.71,packed_map.g+0.21*chips.r)*(1.0-grip);
+	ALBEDO = mix(ALBEDO,vec3(0.54,0.56,0.59),score);
+	METALLIC = mix(METALLIC,0.91,score);
+	ROUGHNESS = mix(ROUGHNESS,0.29,score);
 	float grit = buildup*smoothstep(0.33,0.76,packed_map.g+0.38*(1.0-packed_map.r))*0.71;
 	float trapped = clamp(joint+grip+0.32*(1.0-packed_map.r),0.0,1.0);
 	grit = max(grit,buildup*trapped*0.93);

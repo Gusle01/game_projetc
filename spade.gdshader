@@ -99,7 +99,9 @@ void fragment() {
 		float lines = abs(sin(travel.x*174.0+travel.y*17.0+grain*1.7));
 		float grooves = (1.0-smoothstep(0.018,0.16,lines))*smoothstep(0.25,0.72,grain+cuts*0.36);
 		float pitting = smoothstep(0.51,0.84,texture(arm,UV*4.1).r+0.17*grain);
-		float scuff = grooves*wear_level*(0.18+0.82*edge);
+		float resolved = 1.0-smoothstep(0.002,0.011,fwidth(travel.x));
+		float scuff = grooves*resolved*wear_level*(0.18+0.82*edge);
+		dirt *= 1.0-0.84*scuff;
 		float oxide = wear_level*pitting*(1.0-edge)*0.45;
 		worn = mix(worn,vec3(0.146,0.065,0.025),oxide);
 		packed_map.g = mix(packed_map.g,0.92,oxide);

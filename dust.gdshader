@@ -6,6 +6,8 @@ uniform float lamp_power = 0.0;
 uniform vec2 scatter = vec2(1.0,0.64);
 uniform vec3 lamp_origin;
 uniform vec3 lamp_axis = vec3(0,0,-1);
+uniform vec4 impact_tint : source_color = vec4(1.0);
+varying vec3 tint;
 varying float fade;
 void vertex() {
 	vec3 center = (VIEW_MATRIX * MODEL_MATRIX[3]).xyz;
@@ -15,17 +17,22 @@ void vertex() {
 	float radius = length(ray-lamp_axis*along)/max(0.01,along);
 	float lit = 1.0-smoothstep(0.22*scatter.y,scatter.y,radius);
 	fade = smoothstep(0.65,1.85,-center.z) * (0.006+1.65*scatter.x*lit*lit*lamp_power)/(1.0+0.043*center.z*center.z);
-	if (disturbance.w>0.0 && along>0.0) {
+	tint = shaft_tint.rgb;
+	if (disturbance.w>0.0 && along>0.0 && lamp_power>0.0) {
 		vec3 delta = MODEL_MATRIX[3].xyz-disturbance.xyz;
 		float cloud = (1.0-smoothstep(0.18,2.1,length(delta)))*disturbance.w;
 		center.y += cloud*0.057*sin(4.0*delta.x+disturbance.w*5.2);
-		fade *= 1.0+2.8*cloud*lit*lamp_power;
+		float alignment = clamp(along/max(0.01,length(ray)),0.0,1.0);
+		float phase = 0.54+0.72*pow(alignment,12.0);
+		float scatter_light = cloud*lit*lamp_power;
+		tint *= mix(vec3(1.0),impact_tint.rgb,min(1.0,scatter_light));
+		fade *= 1.0+3.1*scatter_light*phase;
 	}
 	POSITION = PROJECTION_MATRIX * vec4(center + VERTEX*size,1.0);
 }
 void fragment() {
 	float d = length(UV-vec2(0.5))*2.0;
 	float glint = pow(max(0.0,1.0-d*2.2),3.0);
-	ALBEDO = COLOR.rgb*shaft_tint.rgb*(1.0+1.4*glint);
+	ALBEDO = COLOR.rgb*tint*(1.0+1.4*glint);
 	ALPHA = COLOR.a * fade * (1.0-smoothstep(0.08,1.0,d))*0.72;
 }

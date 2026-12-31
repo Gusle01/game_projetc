@@ -18,6 +18,7 @@ static func write(game):
 		"quality": game.quality.state(),
 		"assay": game.assay.state(),
 		"workwear":game.tool.abrasion,
+		"soil":game.tool.soil_state(),
 		"refinery": game.refinery.state(),
 		"social": game.social.state(),
 		"hollows": game.hollows.state(),
@@ -117,7 +118,6 @@ static func restore(game):
 	game.orders.restore(data.get("orders",{}))
 	game.quality.restore(data.get("quality",{}))
 	game.tool.abrasion = clampf(data.get("workwear",0.0),0,1)
-	game.tool.apply_dust()
 	game.assay.restore(data.get("assay",{}))
 	game.refinery.restore(data.get("refinery",{}))
 	game.layout.data = data.get("layout",{})
@@ -158,5 +158,6 @@ static func restore(game):
 	game.Preferences.apply(game,data)
 	game.rail.restore(data.get("rail",{}))
 	game.equip(data.get("equipped",2 if game.drill else 0))
+	game.tool.restore_soil(data.get("soil",{}))
 	game.message(Loc.t("이전 탐험을 이어갑니다"))
 	return true
