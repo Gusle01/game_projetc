@@ -11,7 +11,7 @@ var extent = 0.7
 var quiet = false
 var transition: Tween
 
-func setup(g,kind,stage=-1,grade=0,source=null):
+func setup(g,kind,stage=-1,grade=0,source=null,gem_record=null):
 	quiet = g.tool.reduced
 	var compact = stage>=0
 	custom_minimum_size = Vector2(148,118) if compact else Vector2(248,202)
@@ -39,7 +39,9 @@ func setup(g,kind,stage=-1,grade=0,source=null):
 		vp.add_child(light)
 	# Only the preview owns this finish. Selecting a quote must never
 	# polish loose items or the next raw sample of the same mineral.
-	var sample = g.deposits.graded(kind,grade,source) if source!=null else g.deposits.loot_model(kind)
+	var sample
+	if gem_record: sample = preload("res://gem_cut.gd").model(g,gem_record)
+	else: sample = g.deposits.graded(kind,grade,source) if source!=null else g.deposits.loot_model(kind)
 	var original = sample.material_override
 	finish = original.duplicate()
 	sample.material_override = finish

@@ -187,11 +187,13 @@ func refresh_gallery():
 		var id = ids[index]
 		var serial = game.quality.exhibits.get(id,0)
 		var record = game.quality.certificates.get(serial)
-		var model = replica(id) if not record else game.deposits.graded(id,record.grade,game.assay.source(record.tag))
+		var model
+		if record and record.has("gem"): model = preload("res://gem_cut.gd").model(game,record)
+		else: model = replica(id) if not record else game.deposits.graded(id,record.grade,game.assay.source(record.tag))
 		if record:
 			for part in [model]+model.get_children():
 				part.visibility_range_end = 0.0
-				if part.material_override is ShaderMaterial: part.set_instance_shader_parameter("brushed",1.0)
+				if not record.has("gem") and part.material_override is ShaderMaterial: part.set_instance_shader_parameter("brushed",1.0)
 		display.add_child(model)
 		gallery.exhibited.append(model)
 		model.position = p+Vector3.UP*1.8
@@ -199,6 +201,8 @@ func refresh_gallery():
 		var caption = game.LOOT[id]
 		if record:
 			caption += "  ·  "+game.quality.label(record.grade)+"\n%d g   /   %.1f%%"%[record.lot.x,100.0*record.lot.y/record.lot.x]
+		if record and record.has("gem"):
+			caption = game.LOOT[id]+"  ·  %d g\n"%record.gem.grams+preload("res://gem_cut.gd").name_of(record.gem.style)
 		placard(display,caption,p+Vector3(0,0.55,0.69),0.003 if record else 0.004)
 	placard(display,Loc.t("도감 복제품   ·   %d종    /    G  다음 전시") % ids.size(),Vector3(0,2.98,-5.32),0.0048)
 

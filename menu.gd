@@ -34,6 +34,7 @@ const MAP = -25
 const OFFICE = -35
 const CERTIFICATES = -36
 const LAPIDARY = -37
+const CUTTING = -38
 var certificates = preload("res://certificate_panel.gd").new()
 const BUILD = -26
 const FACILITY = -27
@@ -1039,7 +1040,7 @@ func exit_game():
 	game.notification(NOTIFICATION_WM_CLOSE_REQUEST)
 
 func dismiss():
-	if shop==LAPIDARY:
+	if shop in [LAPIDARY,CUTTING]:
 		show_page(CERTIFICATES)
 		return
 	if shop==CERTIFICATES:
@@ -1249,6 +1250,9 @@ func house_page():
 			choice(Loc.t("원석 감정서"),show_page.bind(CERTIFICATES),museum).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			choice(Loc.t("마당으로 나가기"),leave_house,museum).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			info.text = Loc.t("발견물 %d / 50종   ·   G로 전시 교체") % game.discovered.size()
+		CUTTING:
+			certificates.work(self,true)
+			return
 		LAPIDARY:
 			certificates.work(self)
 			return

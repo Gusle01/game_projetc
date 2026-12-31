@@ -68,9 +68,10 @@ func run():
 	g.player.position = Vector3(0,-27.46,1.5)
 	g.player.rotation = Vector3.ZERO
 	g.camera.rotation.x = -0.05
+	# Clear the ray corridor before excavation registers visible crystals and lights.
+	for z in range(-4,2): t.ores.erase(Vector3i(0,-26,z))
 	for z in range(1,6):
 		for x in [-1,1]: t.excavate(Vector3(x,-26,z),1.6)
-	for z in range(-4,2): t.ores.erase(Vector3i(0,-26,z))
 	for tick in 4: await physics_frame
 	var target = g.blasting.trace(4)
 	assert(target)

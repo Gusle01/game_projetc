@@ -2,6 +2,7 @@ extends RefCounted
 
 const Loc = preload("res://locales.gd")
 const Specimen = preload("res://specimen.gd")
+const Cut = preload("res://gem_cut.gd")
 var bench
 var selected = 0
 var menu
@@ -59,7 +60,10 @@ func render(m):
 	var kind = cert.kind
 	var types = q.champions.keys()
 	var ids = []
+	var gems = []
 	for id in all:
+		var entry = all[id]
+		if entry.has("gem") and not entry.gem.sold or Cut.available(g,id): gems.append(id)
 		if all[id].kind==kind: ids.append(id)
 	var nav = row(m.options)
 	var pos = types.find(kind)
@@ -69,6 +73,9 @@ func render(m):
 			name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		var next = types[posmod(pos+delta,types.size())]
 		m.choice(Loc.t("◀ 이전 광물" if delta<0 else "다음 광물 ▶"),choose.bind(q.champions[next].grade),nav).disabled = types.size()==1
+	if gems.size()>1 or (gems.size()==1 and selected!=gems[0]):
+		var alternate = gems[(gems.find(selected)+1)%gems.size()]
+		m.choice(Loc.t("다음 보석"),choose.bind(alternate),nav)
 	var body = row(m.options)
 	var cell = g.assay.source(cert.tag)
 	view = Specimen.new()
@@ -123,29 +130,43 @@ func render(m):
 	var stage = cert.get("finish",0)
 	var caption = [Loc.t("세척 · 연마"),Loc.t("세척 완료 · 연마하기"),Loc.t("연마 완료")][stage]
 	if stage<2 and not q.carrying(selected): caption = Loc.t("가방에 원석 필요")
-	var start = m.choice(caption,m.show_page.bind(m.LAPIDARY),actions)
-	start.disabled = stage==2 or not q.carrying(selected) or not g.lodge.inside
+	var cutting = stage==2 and kind in Cut.KINDS
+	if cutting:
+		if cert.has("gem"):
+			caption = Cut.name_of(cert.gem.style)+"  %d g"%cert.gem.grams
+			m.info.text = Loc.t("판매 완료" if cert.gem.sold else "보석 보관 중")+"   ·   "+Loc.t("아래 수치는 원석 기록입니다.")
+		elif not q.carrying(selected): caption = Loc.t("가방에 원석 필요")
+		elif not Cut.available(g,selected): caption = Loc.t("보관 중인 원석")
+		else: caption = Loc.t("보석 세공")
+	var start = m.choice(caption,m.show_page.bind(m.CUTTING if cutting else m.LAPIDARY),actions)
+	start.disabled = not g.lodge.inside or (not cert.has("gem") and not Cut.available(g,selected) if cutting else stage==2 or not q.carrying(selected))
 	start.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var other = q.next_unfinished(selected)
 	if other:
 		m.choice(Loc.t("다음 작업 원석"),choose.bind(other),actions).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	m.choice(Loc.t("전시 해제" if q.exhibits.get(kind)==selected else "박물관에 복제품 전시"),pin,actions).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 
-func work(m):
+func work(m,cutting=false):
 	menu = m
 	m.card.custom_minimum_size.x = 802
 	var g = m.game
 	m.title.text = Loc.t("원석 세척과 연마")
 	m.info.text = Loc.t("단계를 마칠 때마다 저장됩니다. 중량과 순도는 유지됩니다.")
 	m.choice(Loc.t("원석 감정서"),m.show_page.bind(m.CERTIFICATES))
-	if not g.lodge.inside or not g.quality.carrying(selected):
+	var saved = g.quality.certificates.get(selected,{})
+	var allowed = (saved.has("gem") or Cut.available(g,selected)) if cutting else g.quality.carrying(selected)
+	if not g.lodge.inside or not allowed:
 		m.info.text = Loc.t("가방에 원석 필요")
 		return
 	var cert = g.quality.certificates[selected]
 	m.balance.text = "%s    #%05d    ·    %d g    ·    %.1f%%"%[g.LOOT[cert.kind],selected,cert.lot.x,100.0*cert.lot.y/cert.lot.x]
 	var body = row(m.options)
 	m.options.move_child(body,0)
-	bench = preload("res://lapidary.gd").new()
+	if cutting:
+		m.title.text = Loc.t("보석 세공")
+		m.info.text = Loc.t("드래그로 회전 · 휠로 확대 · 더블 클릭으로 초기화") if saved.has("gem") else Loc.t("확정하면 원석은 보석으로 바뀌며 되돌릴 수 없습니다.")
+		bench = preload("res://cutting_table.gd").new()
+	else: bench = preload("res://lapidary.gd").new()
 	body.add_child(bench)
 	var details = VBoxContainer.new()
 	details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
