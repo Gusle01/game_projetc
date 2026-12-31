@@ -25,6 +25,8 @@ func remember_cut(cell):
 	var normals = PackedVector3Array()
 	marks.resize(3)
 	normals.resize(3)
+	var strokes = PackedVector3Array()
+	strokes.resize(3)
 	var count = 0
 	for key in recent_cuts:
 		var cut = fractures[key]
@@ -32,11 +34,14 @@ func remember_cut(cell):
 			var p = mark.point
 			marks[count] = Vector4(p.x,p.y,p.z,0.35+0.96*mark.get("fraction",0.4))
 			normals[count] = mark.normal
+			if not mark.get("drilled",true):
+				strokes[count] = mark.get("travel",Vector3.ZERO)
 			count += 1
 			if count==3: break
 		if count==3: break
 	mat.set_shader_parameter("scars",marks)
 	mat.set_shader_parameter("scar_normals",normals)
+	mat.set_shader_parameter("pick_strokes",strokes)
 	mat.set_shader_parameter("scar_count",count)
 
 const LIMIT = 500

@@ -246,6 +246,9 @@ func lift_soil(point,normal,across,pressure,pry):
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 		var rng = RandomNumberGenerator.new()
 		rng.seed = 8412
+		# Duplicate the two tear lines with buried skirts. The vertex shader
+		# moves the strips apart without rebuilding geometry on each frame.
+		var grid = PackedVector3Array()
 		for row in 9:
 			for col in 11:
 				var x = (col-5)*0.2
@@ -254,11 +257,23 @@ func lift_soil(point,normal,across,pressure,pry):
 				var h = (1.0-smoothstep(0.09,1.12,rim))*(0.094+0.035*z)
 				h += rng.randf_range(-0.023,0.023)-0.034*rim
 				if col in [3,7]: h -= 0.028
-				st.set_color(Color(Color("825231").lightened(rng.randf_range(0,0.075)),0.0))
-				st.add_vertex(Vector3(0.265*x,h,-0.105+0.225*z))
-				if col>0 and row>0:
-					var i = row*11+col
-					for id in [i-12,i-11,i,i-12,i,i-1]: st.add_index(id)
+				grid.append(Vector3(0.265*x+rng.randf_range(-0.011,0.011),h,-0.105+0.225*z))
+		var start = 0
+		for strip in 3:
+			var lo = [0,3,7][strip]
+			var hi = [3,7,10][strip]
+			var stride = hi-lo+3
+			for row in 9:
+				for col in range(lo-1,hi+2):
+					var v = grid[row*11+clampi(col,lo,hi)]
+					if col<lo or col>hi: v.y = -0.12
+					st.set_uv(Vector2(strip*0.5,0))
+					st.set_color(Color(0.51,0.32,0.19,0))
+					st.add_vertex(v)
+					if col>lo-1 and row>0:
+						var i = start+row*stride+col-lo+1
+						for id in [i-stride-1,i-stride,i,i-stride-1,i,i-1]: st.add_index(id)
+			start += 9*stride
 		st.generate_normals()
 		clod = MeshInstance3D.new()
 		clod.mesh = st.commit()
@@ -274,8 +289,43 @@ func lift_soil(point,normal,across,pressure,pry):
 var drill_dust: CPUParticles3D
 var swarf: CPUParticles3D
 var swarf_layer = -1
+var tailings: CPUParticles3D
+
+# Gravity projected onto the face locates the lower lip. A horizontal
+# floor has no downhill tangent, so leave the grit at the bore mouth.
+static func powder_origin(at,normal,depth):
+	var downhill = Vector3.DOWN.slide(normal)
+	var radius = lerpf(0.035,0.15,smoothstep(0.0,0.47,depth))
+	return at+normal*0.036+downhill.normalized()*radius*smoothstep(0.0,0.28,downhill.length())
+
+func spill_powder(at,normal,depth,bite,quality):
+	if not tailings:
+		tailings = CPUParticles3D.new()
+		tailings.emitting = false
+		tailings.local_coords = false
+		tailings.lifetime = 0.46
+		tailings.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+		tailings.emission_sphere_radius = 0.024
+		tailings.gravity = Vector3.DOWN*9.81
+		tailings.spread = 24
+		tailings.scale_amount_curve = taper
+		tailings.scale_amount_min = 0.009
+		tailings.scale_amount_max = 0.024
+		tailings.initial_velocity_min = 0.12
+		tailings.initial_velocity_max = 0.43
+		tailings.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(tailings)
+	var budget = 42 if quality==2 else 18
+	if tailings.amount!=budget: tailings.amount = budget
+	tailings.mesh = swarf.mesh
+	tailings.color = swarf.color.lightened(0.21)
+	tailings.position = powder_origin(at,normal,depth)
+	tailings.direction = (normal*0.35+Vector3.DOWN.slide(normal)).normalized()
+	tailings.emitting = bite>0.08 and normal.y<0.96
+
 
 func stop_cutting():
+	if tailings: tailings.emitting = false
 	if drill_dust and drill_dust.emitting: drill_dust.emitting = false
 	if swarf and swarf.emitting: swarf.emitting = false
 
@@ -308,6 +358,7 @@ func cutting(at,normal,layer,quality,depth=0.0,load_factor=1.0):
 		swarf.color = Color("c39663" if layer==0 else ("a9ddff" if layer==2 else "c4b9a5"))
 	# Chips give way to finer dust as the flights carry powder out of the bore.
 	var bite = smoothstep(0.12,0.94,depth)*clampf(load_factor,0,1)
+	spill_powder(at,normal,depth,bite,quality)
 	swarf.scale_amount_max = lerpf(0.29,0.15,bite)
 	swarf.initial_velocity_max = lerpf(1.45,2.6,bite)
 	if not drill_dust:

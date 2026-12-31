@@ -20,6 +20,7 @@ func clear_plant(g):
 	if planted:
 		if g.mining.clod: g.mining.clod.hide()
 		g.terrain.mat.set_shader_parameter("spade_cut",Vector4.ZERO)
+		g.terrain.mat.set_shader_parameter("spade_pry",0.0)
 		planted = false
 
 var prompt = ""
@@ -295,7 +296,9 @@ func advance(g,dt,pressed,held=false):
 			g.terrain.mat.set_shader_parameter("spade_axis",blade_axis)
 			g.terrain.mat.set_shader_parameter("spade_normal",normal)
 		var pressure = smoothstep(0.39,0.74,phase)
-		g.mining.lift_soil(point,normal,blade_axis,pressure,smoothstep(0.65,1.0,phase))
+		var pry = smoothstep(0.65,1.0,phase)
+		g.mining.lift_soil(point,normal,blade_axis,pressure,pry)
+		g.terrain.mat.set_shader_parameter("spade_pry",pry)
 		g.terrain.mat.set_shader_parameter("spade_cut",Vector4(point.x,point.y,point.z,pressure))
 
 	var hard = g.Rules.required(g.terrain,target_cell(g.terrain,point,normal))>g.Rules.SOFT

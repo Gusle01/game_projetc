@@ -28,6 +28,8 @@ uniform float split_front = 2.0;
 uniform int scar_count = 0;
 uniform vec4 scars[3];
 uniform vec3 scar_normals[3];
+uniform vec3 pick_strokes[3];
+uniform float spade_pry = 0.0;
 uniform vec3 bore_axis = vec3(0.0,1.0,0.0);
 uniform vec4 bore = vec4(0.0);
 uniform vec4 spade_cut = vec4(0.0);
@@ -41,6 +43,12 @@ uniform int source_count = 0;
 uniform vec4 sources[3];
 
 void vertex() {
+	// Clod strips share edges at insertion. Open the lips toward the blade.
+	if (COLOR.a<0.5 && spade_pry>0.0) {
+		float edge = smoothstep(-0.33,0.015,VERTEX.z);
+		VERTEX.x += (UV.x*2.0-1.0)*0.032*spade_pry*edge;
+		VERTEX.y += (0.5-abs(UV.x-0.5))*0.052*spade_pry*edge;
+	}
 	seam_tint = CUSTOM0;
 	axis = MODEL_NORMAL_MATRIX * NORMAL;
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -266,7 +274,14 @@ void fragment() {
 		float y = dot(offset,along)-0.18*x*x+grit*0.042;
 		float reach = 1.0-smoothstep(0.12,0.235,abs(x)+grit*0.07);
 		float pressure = spade_cut.w*reach*max(0.0,dot(n,spade_normal));
-		float slit = 1.0-smoothstep(0.006,0.038,abs(y));
+		// Split from the cutting edge toward the back of the rising clod.
+		float advance = spade_pry*0.34;
+		float split_x = abs(x)-0.106+0.013*sin(47.0*y+sign(x))+grit*0.025;
+		float opened = smoothstep(-0.04,0.02,y)*(1.0-smoothstep(advance,advance+0.04,y))*spade_pry;
+		float tear_width = 0.008+0.025*opened;
+		float torn = (1.0-smoothstep(0.002,tear_width,abs(split_x)))*opened;
+		base *= 1.0-0.85*torn*pressure;
+		float slit = 1.0-smoothstep(0.006,0.038+0.013*spade_pry,abs(y));
 		float bank = 1.0-smoothstep(0.003,0.039,abs(abs(y)-0.047));
 		base = mix(base,vec3(0.085,0.038,0.014)*(0.45+dirt),pressure*bank);
 		base *= 1.0-0.88*slit*pressure;
@@ -336,6 +351,34 @@ void fragment() {
 		base *= 1.0-0.62*pit;
 		base = mix(base,base*0.06,mask*core);
 		base += vec3(0.093,0.074,0.051)*fresh*mask;
+		// Match the asymmetric recess in CutDetail. Polished flanks catch
+		// the lamp on opposite sides of the narrow point track.
+		if (d<0.34) {
+			vec3 stroke = vec3(0.0);
+			if (j>=0) {
+				stroke = pick_strokes[j];
+			} else {
+				// The aimed mark replaces its cached copy in the loop above.
+				for (int k=0; k<scar_count; k++) {
+					if (distance(aim,scars[k].xyz)<0.01) stroke = pick_strokes[k];
+				}
+			}
+			if (dot(stroke,stroke)>0.5) {
+				vec3 side = cross(axis_n,stroke);
+				float runout = dot(offset,stroke);
+				float across = dot(offset,side)+0.009*grit;
+				float width = 0.026+0.039*opening+0.024*smoothstep(-0.09,0.14,runout);
+				float cut = abs(across)/width;
+				float length_mask = smoothstep(-0.135,-0.045,runout)*(1.0-smoothstep(0.09,0.28,runout))*mask;
+				float flank = (1.0-smoothstep(0.67,1.18,cut))*length_mask;
+				float edge = (1.0-smoothstep(0.03,0.31,abs(cut-0.89)))*length_mask;
+				float striae = 0.5+0.5*sin(440.0*across+grit*3.0);
+				base += vec3(0.19,0.16,0.12)*(edge+flank*0.34*striae);
+				base *= 1.0-0.72*flank*(1.0-smoothstep(0.0,0.42,cut));
+				rough = mix(rough,0.35+0.14*striae,flank);
+				NORMAL = normalize(NORMAL-mat3(VIEW_MATRIX)*side*sign(across)*flank*0.65);
+			}
+		}
 		if (seam_tint.a>0.15) {
 			// The recessed floor exposes a growing band of the real seam.
 			float depth = max(0.0,-dot(offset,axis_n));
