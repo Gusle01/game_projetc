@@ -15,6 +15,27 @@ var certificates = {}
 var champions = {}
 var exhibits = {}
 
+func carrying(id):
+	if not certificates.has(id): return false
+	var cert = certificates[id]
+	return cert.tag in specimens.get(Vector2i(cert.kind,cert.grade),[])
+
+func surface(tag):
+	return certificates.get(int(tag/Assay.STRIDE),{}).get("finish",0)
+
+# Walk only the carried tags so sold exhibits never clog the work queue.
+func next_unfinished(current):
+	var ids = []
+	for tags in specimens.values():
+		for tag in tags:
+			var id = int(tag/Assay.STRIDE)
+			if id!=current and certificates.has(id) and surface(tag)<2: ids.append(id)
+	if ids.is_empty(): return 0
+	ids.sort()
+	for id in ids:
+		if id>current: return id
+	return ids.front()
+
 # Records survive sale. Recollecting a dropped specimen can certify it,
 # but can never mint a new find or another premium.
 func register(world,kind,q,tag):

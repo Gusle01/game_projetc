@@ -2,6 +2,20 @@ extends RefCounted
 
 # Korean source text → English, Japanese
 const TEXT = {
+	"다음 작업 원석": ["Next unfinished stone", "次の未研磨の原石"],
+	"세척 · 연마": ["Wash & polish", "洗浄・研磨"],
+	"세척 완료 · 연마하기": ["Washed · Polish", "洗浄済み・磨く"],
+	"연마 완료": ["Polished", "研磨済み"],
+	"가방에 원석 필요": ["Stone needed in bag", "原石をバッグに入れてください"],
+	"원석 세척과 연마": ["Wash & polish", "原石の洗浄と研磨"],
+	"단계를 마칠 때마다 저장됩니다. 중량과 순도는 유지됩니다.": ["Each stage is saved on completion. Weight and purity stay the same.", "工程ごとに完了時に保存されます。重量と純度は変わりません。"],
+	"연마 시작": ["Start polishing", "研磨を始める"],
+	"01   물 세척": ["01   Rinse", "01   水洗い"],
+	"02   천 연마": ["02   Buff with cloth", "02   布で磨く"],
+	"왼쪽 버튼을 누른 채 원석을 쓸어 흙을 씻어내세요.": ["Hold the left mouse button and sweep over the stone to rinse off the dirt.", "左ボタンを押したまま原石全体をなぞって土を洗い流します。"],
+	"왼쪽 버튼을 누른 채 같은 면을 여러 번 문질러 광택을 내세요.": ["Hold the left mouse button and rub each surface several times to bring out its shine.", "左ボタンを押したまま同じ面を何度かこすって光沢を出します。"],
+	"세척 완료": ["Washed", "洗浄完了"],
+	"물기가 마르면 깨끗한 결정면을 확인하고 연마를 시작하세요.": ["Inspect the clean facets as the water dries, then start polishing.", "水が乾いたら結晶面を確認し、研磨を始めましょう。"],
 	"원석 감정서": ["Ore certificates", "原石鑑定書"],
 	"기록 %d개   ·   광물 %d종": ["%d records   ·   %d minerals", "記録 %d 件   ·   鉱物 %d 種"],
 	"판매 후에도 감정서와 전시용 복제품이 남습니다.": ["Certificates and replicas remain after a sale.", "売却後も鑑定書と展示用レプリカは残ります。"],

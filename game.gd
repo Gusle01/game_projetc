@@ -258,6 +258,7 @@ func _ready():
 	add_child(rail)
 	rail.setup(self)
 	deposits.terrain = terrain
+	deposits.quality = quality
 	terrain.ores = deposits.ores
 	add_child(deposits)
 	deposits.ore_landed.connect(ore_landing,CONNECT_DEFERRED)

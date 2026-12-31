@@ -2,6 +2,7 @@ extends RefCounted
 
 const Loc = preload("res://locales.gd")
 const Specimen = preload("res://specimen.gd")
+var bench
 var selected = 0
 var menu
 var view
@@ -76,7 +77,7 @@ func render(m):
 	view.custom_minimum_size = Vector2(300,253)
 	view.vp.size = Vector2i(600,506)
 	view.frame_stone()
-	view.set_finish(float(cert.lot.y)/cert.lot.x,1.0)
+	view.set_finish(float(cert.lot.y)/cert.lot.x,1.0 if cert.get("finish",0) or cert.tag%g.assay.STRIDE>=3 else 0.0)
 	var facts = VBoxContainer.new()
 	facts.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	facts.add_theme_constant_override("separation",9)
@@ -118,4 +119,37 @@ func render(m):
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.add_theme_font_size_override("font_size",17)
 		m.select_tab(b,target==selected)
-	m.choice(Loc.t("전시 해제" if q.exhibits.get(kind)==selected else "박물관에 복제품 전시"),pin)
+	var actions = row(m.options)
+	var stage = cert.get("finish",0)
+	var caption = [Loc.t("세척 · 연마"),Loc.t("세척 완료 · 연마하기"),Loc.t("연마 완료")][stage]
+	if stage<2 and not q.carrying(selected): caption = Loc.t("가방에 원석 필요")
+	var start = m.choice(caption,m.show_page.bind(m.LAPIDARY),actions)
+	start.disabled = stage==2 or not q.carrying(selected) or not g.lodge.inside
+	start.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var other = q.next_unfinished(selected)
+	if other:
+		m.choice(Loc.t("다음 작업 원석"),choose.bind(other),actions).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	m.choice(Loc.t("전시 해제" if q.exhibits.get(kind)==selected else "박물관에 복제품 전시"),pin,actions).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+
+func work(m):
+	menu = m
+	m.card.custom_minimum_size.x = 802
+	var g = m.game
+	m.title.text = Loc.t("원석 세척과 연마")
+	m.info.text = Loc.t("단계를 마칠 때마다 저장됩니다. 중량과 순도는 유지됩니다.")
+	m.choice(Loc.t("원석 감정서"),m.show_page.bind(m.CERTIFICATES))
+	if not g.lodge.inside or not g.quality.carrying(selected):
+		m.info.text = Loc.t("가방에 원석 필요")
+		return
+	var cert = g.quality.certificates[selected]
+	m.balance.text = "%s    #%05d    ·    %d g    ·    %.1f%%"%[g.LOOT[cert.kind],selected,cert.lot.x,100.0*cert.lot.y/cert.lot.x]
+	var body = row(m.options)
+	m.options.move_child(body,0)
+	bench = preload("res://lapidary.gd").new()
+	body.add_child(bench)
+	var details = VBoxContainer.new()
+	details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	details.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	details.add_theme_constant_override("separation",16)
+	body.add_child(details)
+	bench.begin(self,details,cert)

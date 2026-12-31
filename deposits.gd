@@ -6,6 +6,7 @@ const DroppedItem = preload("res://dropped_item.gd")
 const Catalog = preload("res://catalog.gd")
 const COLORS = Catalog.COLORS
 var veins = preload("res://veins.gd").new()
+var quality
 var ores := {}
 var visible_ores := {}
 var clusters = {}
@@ -314,6 +315,11 @@ func graded(kind,q,source=null):
 	if mat is ShaderMaterial:
 		mat.set_shader_parameter("grade",float(q))
 		set_purity(mat,kind,q,source)
+		if quality and form:
+			var finish = quality.certificates.get(Assay.serial(source),{}).get("finish",0)
+			if finish:
+				mat.set_shader_parameter("cleaned",1.0)
+				mat.set_shader_parameter("polish",1.0 if finish==2 else 0.0)
 		for child in obj.get_children():
 			if child.material_override==obj.material_override: child.material_override = mat
 		if q: mat.set_shader_parameter("tint",Color(COLORS[kind]).lerp(tint,0.04+q*0.023 if Assay.FEED.has(kind) else 0.08+q*0.05))

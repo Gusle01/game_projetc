@@ -9,6 +9,10 @@ uniform bool rejected = false;
 uniform float crack = 0.0;
 uniform float water = 0.0;
 uniform float cleaned = 0.0;
+uniform float polish = 0.0;
+// Used only by the fixed-camera workbench. The live mask stays off shared materials.
+uniform int work_stage = -1;
+uniform sampler2D strokes : filter_linear, repeat_disable;
 instance uniform float target_light = 0.0;
 instance uniform float brushed = -1.0;
 uniform float glow = 0.0;
@@ -92,11 +96,16 @@ void fragment() {
 		float seal = 1.0-smoothstep(0.004,0.013,abs(stamp-0.082));
 		body *= 0.66+0.38*grain.g+0.19*grain.b+0.55*border-0.53*rim_line-0.46*seal;
 	}
+	float rubbed = 0.0;
+	if (work_stage >= 0) rubbed = texture(strokes, SCREEN_UV).r;
+	float washed = work_stage == 0 ? rubbed : cleaned;
+	float buff = work_stage == 1 ? rubbed : polish;
+	float wet = work_stage == 0 ? rubbed * water : water;
 	float clay = 0.0;
 	if (purity>=0.0) {
 		vec4 grit = texture(geology,sample_at*8.7);
 		float pocket = grain.r*0.57+grain.g*0.24+grit.b*0.19+grain.a*0.19;
-		float clear_coat = max(cleaned,brushed);
+		float clear_coat = max(washed,brushed);
 		float threshold = 0.48+purity*0.15+clear_coat*0.28+height*0.074;
 		clay = smoothstep(threshold-0.05,threshold+0.04,pocket)*(1.0-clear_coat);
 		vec3 earth = mix(vec3(0.069,0.034,0.017),vec3(0.36,0.24,0.14),grit.g);
@@ -154,12 +163,13 @@ void fragment() {
 	}
 	// Loose host soil sits above the mineral finish. Field brushing only
 	// removes this coating, never changes the measured mineral fraction.
-	if (brushed>=0.0 && brushed<1.0) {
+	if (brushed>=0.0 && brushed<1.0 && washed<1.0) {
 		vec4 soil = texture(geology,sample_at*5.7);
 		float cover = 0.56*grain.g+0.32*soil.b+0.12*soil.r;
 		float soil_patch = cover+0.26*(grain.r-0.5)+0.18*sin(local.x*41.0+local.y*13.0+soil.a*3.0);
 		float mask = smoothstep(0.21,0.60,soil_patch-0.27*brushed)*(1.0-brushed*brushed);
 		vec3 loam = mix(vec3(0.055,0.025,0.014),vec3(0.37,0.206,0.087),soil.g);
+		mask *= 1.0-washed;
 		body = mix(body,loam*(0.42+grain.r)*facet,mask);
 		lustre *= 1.0-mask;
 		clay = max(clay,mask);
@@ -199,13 +209,25 @@ void fragment() {
 	ROUGHNESS = mix(ROUGHNESS,0.97,max(clay,shell));
 	METALLIC *= 1.0-shell;
 	METALLIC *= 1.0-clay;
-	if (water>0.0) {
-		float sheet = water*smoothstep(0.18,0.62,grain.r+0.23*sin(local.y*26.0+cleaned*16.0));
+	if (work_stage == 1) {
+		ROUGHNESS = mix(0.74,ROUGHNESS,buff);
+		lustre *= 0.56+0.44*buff;
+	}
+	if (buff>0.0) {
+		float finish = buff*(crystal ? 1.0 : mix(0.31,1.0,fleck));
+		float glint = 1.0-smoothstep(0.0,0.13,abs(band-0.36));
+		ROUGHNESS = mix(ROUGHNESS,0.095,finish);
+		NORMAL = normalize(mix(NORMAL,n,0.68*finish));
+		ALBEDO *= 1.0+0.09*finish;
+		lustre += finish*(vec3(0.42,0.57,0.71)+vec3(1.8,2.1,2.3)*(glint+0.4*rim));
+	}
+	if (wet>0.0) {
+		float sheet = wet*smoothstep(0.18,0.62,grain.r+0.23*sin(local.y*26.0+cleaned*16.0));
 		// Rounded highlights break up the continuous film as the sample drains.
 		vec2 lattice = sample_at*46.0;
 		vec2 bead = fract(lattice)-0.5;
 		float seed = fract(sin(dot(floor(lattice),vec2(19.1,71.7)))*318.31);
-		float dome = (1.0-smoothstep(0.09,0.24,length(bead)))*step(0.68,seed)*water;
+		float dome = (1.0-smoothstep(0.09,0.24,length(bead)))*step(0.68,seed)*wet;
 		NORMAL = normalize(NORMAL+vec3(bead,0.0)*dome*2.9);
 		lustre += vec3(1.4,1.8,2.0)*dome;
 		ROUGHNESS = mix(ROUGHNESS,0.1,max(sheet,dome));

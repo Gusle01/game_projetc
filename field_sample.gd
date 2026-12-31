@@ -41,7 +41,7 @@ func cycle(delta):
 		var fraction = float(lot.y)/lot.x
 		reading.text = Loc.t("표본  %d g   ·   추정 순도 %.1f%%") % [lot.x,100.0*fraction]
 		meter.value = 100.0*fraction
-		if view.finish is ShaderMaterial: view.set_finish(fraction,1.0 if tag%Assay.STRIDE>=3 else 0.0)
+		if view.finish is ShaderMaterial: view.set_finish(fraction,1.0 if tag%Assay.STRIDE>=3 or g.quality.surface(tag)>0 else 0.0)
 	view.refresh()
 
 func label(parent,text,px,tint):
