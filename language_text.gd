@@ -2,6 +2,19 @@ extends RefCounted
 
 # Korean source text → English, Japanese
 const TEXT = {
+	"원석 감정서": ["Ore certificates", "原石鑑定書"],
+	"기록 %d개   ·   광물 %d종": ["%d records   ·   %d minerals", "記録 %d 件   ·   鉱物 %d 種"],
+	"판매 후에도 감정서와 전시용 복제품이 남습니다.": ["Certificates and replicas remain after a sale.", "売却後も鑑定書と展示用レプリカは残ります。"],
+	"직접 채굴한 원석을 주우면 감정서가 등록됩니다.": ["Pick up a mined stone to record it here.", "採掘した原石を拾うと鑑定書が登録されます。"],
+	"◀ 이전 광물": ["◀ Previous mineral", "◀ 前の鉱物"],
+	"다음 광물 ▶": ["Next mineral ▶", "次の鉱物 ▶"],
+	"채굴 기록   ·   현장 감정 전": ["Field appraisal pending", "採掘記録   ·   現場鑑定前"],
+	"순도 %.1f%%": ["Purity %.1f%%", "純度 %.1f%%"],
+	"최대 중량": ["Heaviest", "最大重量"],
+	"최고 순도": ["Purest", "最高純度"],
+	"최고 등급": ["Best grade", "最高等級"],
+	"전시 해제": ["Remove replica", "展示を解除"],
+	"박물관에 복제품 전시": ["Display replica in museum", "博物館にレプリカを展示"],
 	"물에 담가 흙을 씻는 중": ["Rinsing off soil","水に浸して土を洗浄中"],
 	"체를 흔들어 자갈을 거르는 중": ["Screening out gravel","ふるいで砂利を分離中"],
 	"자갈 %d g 제거": ["Removed %d g of gravel","砂利 %d g を除去"],

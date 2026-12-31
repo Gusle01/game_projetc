@@ -3,6 +3,7 @@ extends RigidBody3D
 var kind: int
 var grade = 0
 var pickup_key
+var origin_cell = null
 enum { NORMAL, CHIPPED, INTACT }
 var cut = NORMAL
 var brushed = 0.0
@@ -14,8 +15,10 @@ func size_factor():
 
 func appraisal(world):
 	var assay = preload("res://assay.gd")
-	if brushed<1 or not assay.FEED.has(kind): return cut
-	return cut+3*assay.premium(assay.sample(world,kind,grade),cut)
+	if not assay.FEED.has(kind): return cut
+	var tag = assay.serial(origin_cell)*assay.STRIDE+cut
+	if brushed>=1: tag += 3*assay.premium(assay.sample(world,kind,grade,origin_cell),cut)
+	return tag
 
 func focus(active):
 	for part in [model]+model.get_children():
@@ -94,7 +97,7 @@ func add_aim_shape(mesh_shape):
 	add_child(area)
 
 func state():
-	return [kind,transform,linear_velocity,angular_velocity,grade,cut,brushed]
+	return [kind,transform,linear_velocity,angular_velocity,grade,cut,brushed,origin_cell]
 
 func restore(data):
 	transform = data[1]

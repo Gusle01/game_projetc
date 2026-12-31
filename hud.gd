@@ -415,7 +415,7 @@ func draw_reticle():
 	var q = game.deposits.loose[game.pickup_target].grade
 	var item = game.LOOT[kind]
 	if kind in game.quality.MINERALS: item = game.quality.label(q)+" "+item+"   "+money(game.quality.market(kind,game.quality.assessed(kind,q,game.deposits.loose[game.pickup_target].appraisal(game.deposits.world_seed))))
-	var grams = game.deposits.grams(kind,q)
+	var grams = roundi(1000*game.deposits.loose[game.pickup_target].mass) if game.assay.FEED.has(kind) else 0
 	if grams>0: item += "   %d g"%grams
 	var tier = game.Catalog.TIERS[kind]
 	var key = game.keys.key(KEY_F)

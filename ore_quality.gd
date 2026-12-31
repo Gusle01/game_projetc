@@ -10,6 +10,31 @@ const SIZES = [1.0,1.07,1.14,1.22,1.3]
 var bag = {}
 var cargo = []
 # Sparse per-grade records. Low trit stores cut, quotient stores assessed %.
+const Assay = preload("res://assay.gd")
+var certificates = {}
+var champions = {}
+var exhibits = {}
+
+# Records survive sale. Recollecting a dropped specimen can certify it,
+# but can never mint a new find or another premium.
+func register(world,kind,q,tag):
+	var cell = Assay.source(tag)
+	if cell==null: return
+	var id = Assay.serial(cell)
+	if certificates.has(id):
+		certificates[id].tag = maxi(certificates[id].tag,tag)
+		return
+	var lot = Assay.sample(world,kind,q,cell)
+	var entry = {"kind":kind,"grade":q,"tag":tag,"lot":lot,"date":Time.get_date_string_from_system()}
+	certificates[id] = entry
+	if not champions.has(kind):
+		champions[kind] = {"mass":id,"purity":id,"grade":id}
+	var best_ids = champions[kind]
+	var pure = certificates[best_ids.purity].lot
+	if lot.y*pure.x>pure.y*lot.x: best_ids.purity = id
+	if lot.x>certificates[best_ids.mass].lot.x: best_ids.mass = id
+	if q>certificates[best_ids.grade].grade: best_ids.grade = id
+
 var specimens = {}
 var cargo_tags = []
 var first = {}
@@ -33,9 +58,12 @@ static func value(kind,q):
 	return roundi(Catalog.VALUES[kind]*FACTORS[q])
 
 func state():
-	return {"bag":bag,"specimens":specimens,"cargo_tags":cargo_tags,"cargo":cargo,"first":first,"best":best,"record":record}
+	return {"certificates":certificates,"champions":champions,"exhibits":exhibits,"bag":bag,"specimens":specimens,"cargo_tags":cargo_tags,"cargo":cargo,"first":first,"best":best,"record":record}
 
 func restore(data):
+	certificates = {}
+	champions = {}
+	exhibits = {}
 	specimens = {}
 	cargo_tags = []
 	for key in state():
@@ -51,7 +79,7 @@ func log_find(kind,q,depth):
 # Only premium copies need a separate entry. The original integer inventories
 # remain the authority for quantities and all existing crafting recipes.
 static func assessed(kind,q,tag):
-	return roundi(value(kind,q)*(1.0+floori(tag/3.0)*0.01))
+	return roundi(value(kind,q)*(1.0+floori((tag%Assay.STRIDE)/3.0)*0.01))
 
 func tag_at(kind,q,records=specimens,index=0):
 	var tags = records.get(Vector2i(kind,q),[])
@@ -62,7 +90,7 @@ func add(kind,q,store=bag,tag=0,records=specimens):
 		var key = Vector2i(kind,q)
 		if not records.has(key): records[key] = []
 		records[key].append(tag)
-		records[key].sort()
+		records[key].sort_custom(func(a,b): return a%Assay.STRIDE<b%Assay.STRIDE if a%Assay.STRIDE!=b%Assay.STRIDE else a<b)
 	if q<=0: return
 	if not store.has(kind): store[kind] = []
 	store[kind].append(q)

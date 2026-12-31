@@ -778,6 +778,7 @@ func collect_item(key):
 	var tag = deposits.loose[key].appraisal(deposits.world_seed)
 	var kind = deposits.take(key)
 	quality.add(kind,q,quality.bag,tag)
+	quality.register(deposits.world_seed,kind,q,tag)
 	if key is Vector3i:
 		career.collect(kind,key)
 		trail.record(kind,q)
@@ -787,7 +788,7 @@ func collect_item(key):
 	engraving.collect(key)
 	bag.append(kind)
 	if q>0 or discovered.has(kind) or Catalog.TIERS[kind]==0 or hud.discovery.outranks(kind):
-		hud.feed.push(kind,not discovered.has(kind),q)
+		hud.feed.push(kind,not discovered.has(kind),q,tag)
 	discover(kind,["find","ring","rare","hero","legend"][q])
 	if q>=2 and not tool.reduced: trail.burst(player.position+Vector3.UP*0.95-camera.global_basis.z*1.4)
 	pickup_target = null

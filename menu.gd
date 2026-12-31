@@ -32,6 +32,8 @@ const PAGE_SIZE = 6
 const KEYS = -23
 const MAP = -25
 const OFFICE = -35
+const CERTIFICATES = -36
+var certificates = preload("res://certificate_panel.gd").new()
 const BUILD = -26
 const FACILITY = -27
 const TRAVEL = -24
@@ -446,8 +448,8 @@ func discard_one(kind=-1):
 	var tag = game.quality.tag_at(kind,q)
 	game.quality.pop_grade(kind,q)
 	game.bag.erase(kind)
-	var piece = game.deposits.drop(kind,game.player.position+Vector3.UP*0.88,q,tag%3)
-	if tag>=3: piece.clean_to(1.0)
+	var piece = game.deposits.drop(kind,game.player.position+Vector3.UP*0.88,q,tag%3,game.assay.source(tag))
+	if tag%game.assay.STRIDE>=3: piece.clean_to(1.0)
 	game.SaveData.write(game)
 	refresh()
 	info.text = Loc.t("%s 1개를 내려놓았습니다") % game.LOOT[kind]
@@ -1036,6 +1038,9 @@ func exit_game():
 	game.notification(NOTIFICATION_WM_CLOSE_REQUEST)
 
 func dismiss():
+	if shop==CERTIFICATES:
+		show_page(-9)
+		return
 	if shop==ASSAY:
 		if assay_panel.manual:
 			assay_panel.set_manual(self,false)
@@ -1235,8 +1240,13 @@ func house_page():
 			options.add_child(life_links)
 			choice(Loc.t("공방과 창고   [U]"),workbench.open.bind(self),life_links).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			choice(Loc.t("주민과 축제   [N]"),game.social.panel.open.bind(-1,-9),life_links).size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			choice(Loc.t("마당으로 나가기"),leave_house)
+			var museum = HBoxContainer.new()
+			options.add_child(museum)
+			choice(Loc.t("원석 감정서"),show_page.bind(CERTIFICATES),museum).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			choice(Loc.t("마당으로 나가기"),leave_house,museum).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			info.text = Loc.t("발견물 %d / 50종   ·   G로 전시 교체") % game.discovered.size()
+		CERTIFICATES:
+			certificates.render(self)
 		-10:
 			title.text = Loc.t("제작대")
 			info.text = Loc.t("재료는 가방에서 소모돼요. 탐지기는 T로 전환하세요.")

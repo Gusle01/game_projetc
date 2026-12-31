@@ -11,7 +11,7 @@ var extent = 0.7
 var quiet = false
 var transition: Tween
 
-func setup(g,kind,stage=-1):
+func setup(g,kind,stage=-1,grade=0,source=null):
 	quiet = g.tool.reduced
 	var compact = stage>=0
 	custom_minimum_size = Vector2(148,118) if compact else Vector2(248,202)
@@ -39,7 +39,7 @@ func setup(g,kind,stage=-1):
 		vp.add_child(light)
 	# Only the preview owns this finish. Selecting a quote must never
 	# polish loose items or the next raw sample of the same mineral.
-	var sample = g.deposits.loot_model(kind)
+	var sample = g.deposits.graded(kind,grade,source) if source!=null else g.deposits.loot_model(kind)
 	var original = sample.material_override
 	finish = original.duplicate()
 	sample.material_override = finish
@@ -71,6 +71,15 @@ func setup(g,kind,stage=-1):
 	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(picture)
 	picture.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	reset()
+
+func frame_stone():
+	var stone = pivot.get_child(0)
+	var bounds = stone.transform*stone.get_aabb()
+	for child in stone.get_children():
+		bounds = bounds.merge(stone.transform*child.transform*child.get_aabb())
+	stone.position -= bounds.get_center()
+	extent = maxf(bounds.size.length()*1.03,0.5)
 	reset()
 
 func reset():

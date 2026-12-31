@@ -75,7 +75,7 @@ func examine():
 	var item = game.deposits.loose.get(game.pickup_target)
 	if not item or not available(item.kind): return
 	key = item.pickup_key
-	lot = Assay.sample(game.deposits.world_seed,item.kind,item.grade)
+	lot = Assay.sample(game.deposits.world_seed,item.kind,item.grade,item.origin_cell)
 	previous.clear()
 	for node in [item,game.tool,game.lower_body,game.hud,game.hint,game.notice]:
 		if node.visible:
@@ -99,7 +99,7 @@ func examine():
 	rig.add_child(shade)
 	pivot = Node3D.new()
 	rig.add_child(pivot)
-	var stone = game.deposits.graded(item.kind,item.grade,item.pickup_key)
+	var stone = game.deposits.graded(item.kind,item.grade,item.origin_cell)
 	pivot.add_child(stone)
 	var bounds = stone.transform*stone.get_aabb()
 	for child in stone.get_children():

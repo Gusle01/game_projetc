@@ -307,16 +307,16 @@ func graded(kind,q,source=null):
 				part.scale.x *= 0.95+0.14*sin(form*2.4)
 	obj.visibility_range_end = 18.0
 	for part in obj.get_children(): part.visibility_range_end = 18.0
-	if not q: return obj
+	if not q and not form: return obj
 	obj.scale = Vector3.ONE*Quality.SIZES[q]
 	var tint = Color(Quality.COLORS[q])
 	var mat = obj.material_override.duplicate()
 	if mat is ShaderMaterial:
 		mat.set_shader_parameter("grade",float(q))
-		set_purity(mat,kind,q)
+		set_purity(mat,kind,q,source)
 		for child in obj.get_children():
 			if child.material_override==obj.material_override: child.material_override = mat
-		mat.set_shader_parameter("tint",Color(COLORS[kind]).lerp(tint,0.04+q*0.023 if Assay.FEED.has(kind) else 0.08+q*0.05))
+		if q: mat.set_shader_parameter("tint",Color(COLORS[kind]).lerp(tint,0.04+q*0.023 if Assay.FEED.has(kind) else 0.08+q*0.05))
 	else:
 		mat.emission_enabled = true
 		mat.emission = mat.emission.lerp(tint,0.13*q)
@@ -326,19 +326,21 @@ func graded(kind,q,source=null):
 func grams(kind,q):
 	return Assay.sample(world_seed,kind,q).x if Assay.FEED.has(kind) else 0
 
-func release(key,kind,obj,pos,q=0,cut=0):
+func release(key,kind,obj,pos,q=0,cut=0,source=null):
 	var body = DroppedItem.new()
 	body.grade = q
 	body.cut = cut
 	body.pickup_key = key
 	var weight = grams(kind,q)
 	if weight>0:
-		body.mass = weight*0.001
+		body.origin_cell = key if key is Vector3i else source
+		# Density varies while the shared collision geometry stays grade-sized.
+		body.mass = Assay.sample(world_seed,kind,q,body.origin_cell).x*0.001
 		obj.scale *= pow(weight/900.0,1.0/3.0)*body.size_factor()
 	# Picking keeps the gaps between crystals. Movement uses a shared convex
 	# envelope including the side crystals, with the same rotation and scale.
 	obj.position = Vector3.ZERO
-	var shape_id = kind+(q+cut*5+natural_form(kind,key)*15)*Catalog.VALUES.size()
+	var shape_id = kind+(q+cut*5+natural_form(kind,body.origin_cell)*15)*Catalog.VALUES.size()
 	if weight>0:
 		for part in [obj]+obj.get_children():
 			if part.material_override is ShaderMaterial:
@@ -383,8 +385,8 @@ func release(key,kind,obj,pos,q=0,cut=0):
 	add_child(body)
 	return body
 
-func drop(kind,pos,q=0,cut=0):
-	var body = release(next_id,kind,graded(kind,q),pos,q,cut)
+func drop(kind,pos,q=0,cut=0,source=null):
+	var body = release(next_id,kind,graded(kind,q,source),pos,q,cut,source)
 	next_id += 1
 	return body
 
@@ -400,7 +402,8 @@ func restore_drops(saved):
 		elif not ores.has(key) or collected.has(key): continue
 		var q = data[4] if data.size()>4 else 0
 		var cut = clampi(data[5],0,DroppedItem.INTACT) if data.size()>5 else 0
-		var body = release(key,data[0],graded(data[0],q,key),data[1].origin,q,cut)
+		var source = key if key is Vector3i else (data[7] if data.size()>7 else null)
+		var body = release(key,data[0],graded(data[0],q,source),data[1].origin,q,cut,source)
 		body.restore(data)
 
 func location(cell):
@@ -718,9 +721,9 @@ func crystal(kind):
 # shares these finishes, including when a dropped item is restored.
 var finishes = {}
 
-func set_purity(mat,kind,q):
+func set_purity(mat,kind,q,source=null):
 	if not Assay.FEED.has(kind): return
-	var portion = Assay.sample(world_seed,kind,q)
+	var portion = Assay.sample(world_seed,kind,q,source)
 	mat.set_shader_parameter("purity",float(portion.y)/portion.x)
 
 var host_material

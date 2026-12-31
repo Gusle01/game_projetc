@@ -55,7 +55,7 @@ var weight_key = Vector3i.ZERO
 var ore_grams = 0
 
 func ore_weight():
-	var key = Vector3i(game.deposits.world_seed,game.bag.hash(),game.quality.bag.hash())
+	var key = Vector3i(game.deposits.world_seed,game.bag.hash(),game.quality.bag.hash()^game.quality.specimens.hash())
 	if key!=weight_key:
 		weight_key = key
 		ore_grams = 0
@@ -65,6 +65,11 @@ func ore_weight():
 		for kind in grades:
 			for q in grades[kind]:
 				ore_grams += game.deposits.grams(kind,q)-game.deposits.grams(kind,0)
+		for pair in game.quality.specimens:
+			for tag in game.quality.specimens[pair]:
+				var cell = game.assay.source(tag)
+				if cell!=null:
+					ore_grams += game.assay.sample(game.deposits.world_seed,pair.x,pair.y,cell).x-game.deposits.grams(pair.x,pair.y)
 	return ore_grams*0.001
 
 func cart_target():

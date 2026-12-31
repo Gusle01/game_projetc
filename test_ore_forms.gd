@@ -20,7 +20,7 @@ func run():
 			assert(a.mesh==b.mesh and a.mesh not in forms.values())
 			assert(a.mesh.get_faces().size()>0)
 			for v in a.mesh.get_faces(): assert(v.is_finite())
-			var lot = d.Assay.sample(d.world_seed,kind,1)
+			var lot = d.Assay.sample(d.world_seed,kind,1,cell)
 			assert(is_equal_approx(a.material_override.get_shader_parameter("purity"),float(lot.y)/lot.x))
 			forms[form] = a.mesh
 			a.free()

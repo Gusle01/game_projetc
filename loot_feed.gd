@@ -13,7 +13,7 @@ func _ready():
 	custom_minimum_size.x = 282
 	add_theme_constant_override("separation",6)
 
-func push(kind,first,q=0):
+func push(kind,first,q=0,tag=0):
 	var entry
 	for previous in entries:
 		if previous.kind==kind and previous.grade==q:
@@ -23,10 +23,16 @@ func push(kind,first,q=0):
 	if not entry:
 		entry = make_entry(kind,first)
 		entry.grade = q
+		entry.grams = 0
+		entry.value = 0
 		if entries.size()==3: remove_entry(entries.pop_back())
 	entries.push_front(entry)
 	move_child(entry.box,0)
 	entry.count += 1
+	var game = get_parent().game
+	if game.assay.FEED.has(kind):
+		entry.grams += game.assay.sample(game.deposits.world_seed,kind,q,game.assay.source(tag)).x
+		entry.value += Quality.assessed(kind,q,tag)
 	entry.life = LIFETIME
 	entry.box.modulate.a = 1
 	refresh_entry(entry)
@@ -36,10 +42,10 @@ func refresh_entry(entry):
 	var tier = Catalog.TIERS[kind]
 	entry.name.text = Catalog.NAMES[kind]+"  +%d" % entry.count
 	var hud = get_parent()
-	var grams = hud.game.deposits.grams(kind,entry.grade)
+	var grams = entry.grams
 	if grams>0:
-		var value = hud.game.quality.market(kind,Quality.value(kind,entry.grade)*entry.count)
-		entry.note.text = Quality.label(entry.grade)+"  ·  %d g  ·  "%(grams*entry.count)+hud.money(value)
+		var value = hud.game.quality.market(kind,entry.value)
+		entry.note.text = Quality.label(entry.grade)+"  ·  %d g  ·  "%(grams)+hud.money(value)
 		entry.note.add_theme_color_override("font_color",Color(Quality.COLORS[entry.grade]))
 		return
 	if entry.grade>0 or kind in Quality.MINERALS:

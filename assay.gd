@@ -1,6 +1,6 @@
 extends RefCounted
 
-# Lots are pooled by mine, material and grade, just like the inventory.
+# Legacy inventory lots without a cell retain their original sample.
 # Percentages and prices are game balance parameters, not lab measurements.
 const FEED = {0:0.19,2:0.53,4:0.38,5:0.44,8:0.61,9:0.32,10:0.08,11:0.27,13:0.24,33:0.34,34:0.48,35:0.22,37:0.19,38:0.29,41:0.26,43:0.65,44:0.31,46:0.38,50:0.17,51:0.26,52:0.32,53:0.51}
 const STEPS = 4
@@ -25,8 +25,21 @@ func available(g):
 		if g.bag.count(kind)>g.reserved(kind): kinds.append(kind)
 	return kinds
 
-static func sample(world,kind,grade):
-	var seed_value = hash([world,kind,grade,0x360])
+# Existing inventory, warehouse and freight transfers carry a single integer.
+# The low 300 values preserve old appraisal tags (premium * 3 + cut).
+const STRIDE = 300
+
+static func serial(cell):
+	if not cell is Vector3i: return 0
+	return 1+(-cell.y*13+cell.z+6)*13+cell.x+6
+
+static func source(tag):
+	var id = int(tag/STRIDE)-1
+	if id<0: return null
+	return Vector3i(id%13-6,-int(id/169),int(id/13)%13-6)
+
+static func sample(world,kind,grade,cell=null):
+	var seed_value = hash([world,kind,grade,0x360,cell]) if cell is Vector3i else hash([world,kind,grade,0x360])
 	var grams = 520+posmod(seed_value,680)+grade*85
 	var fraction = FEED[kind]*(0.78+posmod(seed_value>>10,45)*0.01)+grade*0.067
 	return Vector2i(grams,roundi(grams*minf(0.92,fraction)))
@@ -45,9 +58,14 @@ func quote(g,kind,step):
 	var mass = 0
 	var valuable = 0
 	var base = g.quality.sell_amount(kind,count)
+	var offset = 0
+	var previous = -1
 	for i in count:
 		var grade = grades[-1-i] if i<grades.size() else 0
-		var portion = sample(g.deposits.world_seed,kind,grade)
+		offset = offset+1 if grade==previous else 0
+		previous = grade
+		var tag = g.quality.tag_at(kind,grade,g.quality.specimens,offset)
+		var portion = sample(g.deposits.world_seed,kind,grade,source(tag))
 		mass += portion.x
 		valuable += portion.y
 	var t = float(step)/STEPS
@@ -90,7 +108,7 @@ func split(g,kind,sifted=false):
 	if not FEED.has(kind) or g.bag.count(kind)<=g.reserved(kind): return {}
 	var grades = g.quality.bag.get(kind,[])
 	var grade = 0 if grades.is_empty() else grades.back()
-	var raw = sample(g.deposits.world_seed,kind,grade)
+	var raw = sample(g.deposits.world_seed,kind,grade,source(g.quality.tag_at(kind,grade)))
 	var mud = roundi((raw.x-raw.y)*0.24)
 	var tail = raw.x-raw.y-mud
 	var parts = []
