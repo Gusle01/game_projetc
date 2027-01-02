@@ -10,9 +10,9 @@ func run():
 	game.save_path = path
 	root.add_child(game)
 	for tick in 15: await physics_frame
-	assert(game.LOOT.size()==50 and game.VALUES.size()==50)
-	assert(game.deposits.COLORS.size()==50 and game.Catalog.TIERS.size()==50)
-	for i in 50:
+	assert(game.LOOT.size()==54 and game.VALUES.size()==54)
+	assert(game.deposits.COLORS.size()==54 and game.Catalog.TIERS.size()==54)
+	for i in game.LOOT.size():
 		assert(game.Catalog.hint(i)!="")
 		if i not in game.Catalog.CHESTS and i not in [30,31,32]: assert(game.deposits.ores.values().has(i))
 	game.progress.upgrade(0)
@@ -29,6 +29,7 @@ func run():
 		game.menu.dismiss()
 	assert(game.progress.delay(200)<before)
 	game.drill = true
+	game.forge.ranks[2] = 2
 	game.equip(2)
 	var steps = 0
 	var start = Time.get_ticks_usec()
@@ -52,6 +53,7 @@ func run():
 		game.player.position = landing
 	print("depth ",game.player.position.y," steps ",steps," elapsed ms ",(Time.get_ticks_usec()-start)/1000)
 	assert(game.player.position.y < -500 and game.player.position.y > -504)
+	assert(game.career.ended and game.menu.shop==game.menu.ENDING)
 	assert(game.expedition.visited.size()==10)
 	assert(game.progress.events.size()==10 and game.expedition.opened.size()==5)
 	for k in 10: assert(game.progress.order.has(k) and game.progress.events.has(k))

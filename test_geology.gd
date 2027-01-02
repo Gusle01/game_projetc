@@ -11,8 +11,12 @@ func inspect(t):
 		var v = arrays[Mesh.ARRAY_VERTEX]
 		var n = arrays[Mesh.ARRAY_NORMAL]
 		var c = arrays[Mesh.ARRAY_COLOR]
-		assert(v==t.sections[index][1].shape.get_faces())
-		for i in v.size():
+		var collision = t.sections[index][1].shape.get_faces()
+		var indices = arrays[Mesh.ARRAY_INDEX]
+		assert(indices.size()==collision.size() and v.size()<indices.size())
+		for j in indices.size():
+			var i = indices[j]
+			assert(v[i]==collision[j])
 			assert(n[i].is_normalized())
 			var key = [v[i],n[i],c[i]]
 			result[key] = result.get(key,0)+1
@@ -27,6 +31,8 @@ func run():
 	var t = g.terrain
 	var texture = t.mat.get_shader_parameter("geology")
 	assert(texture.get_size()==Vector2(512,512) and texture.get_image().has_mipmaps())
+	g.steel = true
+	g.equip(1)
 	for y in range(0,-21,-1): g.dig(Vector3(0,y,4))
 	for x in range(-4,5):
 		for y in [-7,-8,-16]: g.dig(Vector3(x,y,3))

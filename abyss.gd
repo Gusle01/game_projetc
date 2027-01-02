@@ -14,6 +14,8 @@ func stone(p,size,hue,glow=false):
 	if glow:
 		b.material_override.emission_enabled = true
 		b.material_override.emission = Color(hue)*0.7
+	elif size.length()>0.6:
+		b.material_override = preload("res://finishes.gd").aged(hue,false)
 	return b
 
 func build(i,base):
@@ -56,7 +58,7 @@ func build(i,base):
 	if hot:
 		for j in 9:
 			var rock = Vector3(cos(PI*j/8)*2.1,y+1.35+sin(PI*j/8)*2.1,-3.3)+game.expedition.offset(8)
-			stone(rock,Vector3(0.58,0.88,0.65),"6e3a38").rotation.z = PI*j/8
+			stone(rock,Vector3(0.57+0.065*sin(j*7),0.89,0.63+0.06*cos(j*3)),"6e3a38").rotation.z = PI*j/8
 			stone(rock+Vector3.BACK*0.35,Vector3(0.12,0.47,0.08),"ff9631",true).rotation.z = PI*j/8
 	else:
 		Parts.ball(self,base+Vector3(0,2.5,-1),Vector3.ONE*1.12,"b1faff")

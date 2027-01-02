@@ -43,6 +43,9 @@ static func save_local(game,path=PATH):
 	var config = ConfigFile.new()
 	var data = capture(game)
 	data.language = Loc.language
+	data.quality_mode = game.graphics.quality
+	data.frame_limit = game.graphics.limit
+	data.show_fps = game.graphics.show_fps
 	for key in data:
 		config.set_value("settings",key,data[key])
 	return config.save(path)==OK
@@ -53,7 +56,12 @@ static func load_local(game,path=PATH):
 	if config.load(path)!=OK or not config.has_section("settings"): return
 	var data = capture(game)
 	data.key_schema = 1
+	data.quality_mode = 2
+	data.frame_limit = 0
+	data.show_fps = false
 	for key in data:
 		var value = config.get_value("settings",key,data[key])
 		if typeof(value)==typeof(data[key]): data[key] = value
 	apply(game,data)
+	game.graphics.restore(data)
+	if game.atmosphere.game!=null: game.graphics.apply(game)

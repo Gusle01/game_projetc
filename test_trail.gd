@@ -29,11 +29,14 @@ func run():
 	assert(not t.treasure[0].visible and t.lids[0].rotation.x< -1.8)
 	var cell = p+Vector3i(0,1,-3)
 	assert(g.deposits.ores[cell]==3)
+	g.steel = true
+	g.equip(1)
 	g.dig(Vector3(cell))
 	assert(g.deposits.loose.has(cell) and g.bag.is_empty())
 	# Aim directly at the test ingot even when the same strike released other ore.
-	g.player.position = Vector3(cell)+Vector3(0,-0.6,0.55)
-	g.camera.look_at(Vector3(cell))
+	var ingot = g.deposits.loose[cell].position
+	g.player.position = ingot+Vector3(0,-0.6,0.77)
+	g.camera.look_at(ingot)
 	assert(g.nearest_item()==cell)
 	press(g,KEY_F)
 	assert(g.bag.has(3) and t.current.count==1)

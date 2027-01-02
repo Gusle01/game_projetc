@@ -91,6 +91,7 @@ func tick(dt):
 		if mined>=1.0:
 			mined -= 1.0
 			copper += 1
+			game.office.report.auto += 1
 	if recipe>=0:
 		refined += work/REFINE_SECONDS
 		if refined>=1.0:
@@ -130,7 +131,7 @@ func toggle():
 
 func sell(raw):
 	if not game.workshop.surface(): return
-	var amount = copper*game.VALUES[0] if raw else revenue()
+	var amount = game.quality.market(0,copper*game.VALUES[0]) if raw else revenue()
 	if amount<=0: return
 	if raw: copper = 0
 	else: stock.fill(0)
@@ -175,9 +176,8 @@ func panel(m):
 	for i in 2:
 		var b = m.choice([Loc.t("시설 건설   %d / 3") % built.count(true),Loc.t("생산과 판매   %d / %d") % [units(),slots()]][i],switch.bind(i),nav)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		if i==tab:
-			b.add_theme_stylebox_override("normal",m.style("936031"))
-			b.add_theme_color_override("font_color",Color("fff0bd"))
+		m.select_tab(b,i==tab)
+	m.choice(Loc.t("광산 사무실"),game.office.open,nav).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	m.info.text = feedback if feedback else (Loc.t("집과 상점을 확장하면 채굴과 정제가 빨라집니다") if tab==0 else Loc.t("플레이 중에만 가동   ·   채굴기 → 가방 순서로 사용   ·   보관분 제외"))
 	if not surface: m.info.text = Loc.t("지하에서는 현황만 볼 수 있어요   ·   지상에서 관리하세요")
 	if tab==0:
@@ -191,7 +191,7 @@ func panel(m):
 	if recipe>=0: furnace = Loc.t("%s   ·   %d초 남음") % [GOODS[recipe],ceili((1-refined)*REFINE_SECONDS/speed)]
 	for raw in [true,false]:
 		var i = 0 if raw else 1
-		var amount = copper*game.VALUES[0] if raw else revenue()
+		var amount = game.quality.market(0,copper*game.VALUES[0]) if raw else revenue()
 		var b = m.choice("",sell.bind(raw))
 		var label = Loc.t("채굴기 구리   %d / %d") % [copper,capacity()] if raw else Loc.t("완제품   %d / %d") % [units(),slots()]
 		var detail = mining if raw else furnace

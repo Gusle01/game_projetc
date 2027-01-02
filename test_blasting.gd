@@ -32,6 +32,8 @@ func run():
 	assert(not b.armed)
 	# Open a shaft and knock out support under two stacked sand cells.
 	var cell = Vector3i(0,-4,2)
+	g.steel = true
+	g.equip(1)
 	g.dig(Vector3(0,-7,2))
 	assert(not t.solid(cell) and not t.solid(cell+Vector3i.DOWN))
 	assert(b.debris.get_child_count()>0 and b.debris.get_child_count()<=b.MAX_DEBRIS)
@@ -41,6 +43,7 @@ func run():
 	assert(chunk.position.y<initial)
 	for y in [0,-2,-4,-6,-8]:
 		g.dig(Vector3(0,y,4))
+	g.equip(0)
 	g.player.position = Vector3(0,-8.42,4)
 	g.player.velocity = Vector3.ZERO
 	g.camera.rotation.x = -1.54

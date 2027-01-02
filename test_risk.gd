@@ -59,6 +59,8 @@ func run():
 	g.player.position = Vector3(layout[3])
 	r.tick(0.1,0)
 	var vein = layout[3]+Vector3i(0,1,-3)
+	g.drill = true
+	g.equip(2)
 	g.dig(Vector3(vein))
 	for dx in [-1,0,1]:
 		assert(g.deposits.loose.has(vein+Vector3i(dx,absi(dx),0)))

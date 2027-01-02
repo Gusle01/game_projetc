@@ -15,6 +15,19 @@ func run():
 	for tick in 10: await physics_frame
 	var hud = g.hud
 	assert(hud.money(10)=="10원" and hud.money(1234567)=="1,234,567원")
+	assert(hud.shortcuts().size()==4)
+	g.player.position.y = -5
+	assert(hud.shortcuts().size()==5)
+	g.travel.stones = 1
+	assert(hud.shortcuts().back()[0]=="R")
+	g.travel.stones = 0
+	g.travel.stock = 1
+	assert(hud.shortcuts().back()[0]=="Z")
+	g.travel.stock = 0
+	g.bag.resize(g.capacity)
+	g.bag.fill(0)
+	assert(hud.shortcuts().front()==["Tab","가방 정리"] and hud.shortcuts().back()[0]=="V")
+	g.bag.clear()
 	hud.compact = true
 	assert(hud.shortcuts().is_empty())
 	g.home()
@@ -30,6 +43,9 @@ func run():
 	for id in [-1,0]:
 		m.show_page(id)
 		for i in 5: await process_frame
+		assert(m.title.horizontal_alignment==m.balance.horizontal_alignment)
+		assert(m.sort_bar.get_child(0).disabled)
+		assert(m.sort_bar.get_child(0).get_theme_stylebox("disabled").bg_color==Color(m.Palette.MINT))
 		assert(m.page_count==2 and m.columns.visible)
 		assert(m.inventory[0].selling.text=="1개" and m.inventory[0].price.text=="50원")
 		assert(m.inventory[3].price.text=="전량 보관")

@@ -138,6 +138,7 @@ func tick(dt,falling):
 		1,3,4: damage = duration*{1:5,3:4,4:7}[i]
 		5: damage = maxf(0,elapsed-maxf(oxygen(),before))*10
 	if gear.has(GUARD[i]): damage *= 0.25 if i==0 else 0.2
+	if i==1 and game.building.services.ventilated: damage *= 0.5
 	if i==0 and game.building.nearby(6,4): damage *= 0.5
 	if falling< -11 and game.player.is_on_floor() and not gear.has(2):
 		damage += 10
@@ -148,12 +149,12 @@ func tick(dt,falling):
 	game.travel.rescue()
 	return true
 
-func chain(removed,fallen):
+func chain(removed,fallen,power):
 	for cell in removed:
 		if seams.get(cell)!=3: continue
 		for other in seams:
 			if seams[other]==3 and absi(other.x-cell.x)<=(4 if gear.has(3) else 1):
-				removed.append_array(game.terrain.excavate(Vector3(other),0.55,fallen))
+				removed.append_array(game.terrain.excavate(Vector3(other),0.55,fallen,power))
 		return
 
 func prompt():
@@ -227,7 +228,7 @@ func panel(m):
 	for j in 2:
 		var tab = m.choice([Loc.t("탐험 장비"),Loc.t("위험 지도")][j],switch_tab.bind(j==1),tabs)
 		tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		tab.disabled = map_open==(j==1)
+		m.select_tab(tab,map_open==(j==1))
 	if map_open:
 		m.info.text = Loc.t("구역 안에서 5초 조사 후 E   ·   고대 봉인은 발판 3곳에서 E   ·   구조비 20% · 최소 50원")
 		for i in NAMES.size():

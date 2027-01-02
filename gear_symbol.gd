@@ -7,9 +7,13 @@ const MINT = Color("67ebc7")
 
 func _draw():
 	var o = Vector2.ZERO
-	if kind<2:
+	if kind==1:
+		draw_line(Vector2(-11,12),Vector2(8,-8),GOLD,4,true)
+		draw_colored_polygon(PackedVector2Array([Vector2(-10,-12),Vector2(0,-12),Vector2(8,-9),Vector2(13,-1),Vector2(14,9),Vector2(6,-3),Vector2(-3,-7),Vector2(-10,-7)]),STEEL)
+		draw_circle(Vector2(5,-6),2,Color("35404a"))
+	elif kind==0:
 		draw_line(Vector2(-10,11),Vector2(7,-6),GOLD,4,true)
-		draw_colored_polygon(PackedVector2Array([Vector2(0,-9),Vector2(10,-14),Vector2(15,-5),Vector2(8,3)]),STEEL if kind==1 else Color("d98448"))
+		draw_colored_polygon(PackedVector2Array([Vector2(0,-9),Vector2(10,-14),Vector2(15,-5),Vector2(8,3)]),Color("d98448"))
 		draw_circle(Vector2(-9,10),5,STEEL,false,2,true)
 	elif kind<4:
 		draw_line(Vector2(-7,3),Vector2(-10,13),STEEL,6,true)

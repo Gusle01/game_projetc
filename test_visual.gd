@@ -44,7 +44,11 @@ func run():
 	for cell in cells: d.ores[cell] = [2,5,13][cell.x]
 	d.reveal(cells)
 	assert(d.loose[cells[0]].get_child(1).mesh is ArrayMesh)
-	assert(d.loose[cells[0]].get_child(1).get_child_count()==2)
+	var cluster = d.loose[cells[0]].model
+	assert(cluster.get_child_count()==3)
+	assert(cluster.get_child(0).material_override==cluster.material_override)
+	assert(cluster.get_child(1).material_override==cluster.material_override)
+	assert(cluster.get_child(2).material_override==d.host_material)
 	d.illuminate(Vector3.ZERO)
 	assert(d.pool.size()==2 and d.pool[1].position==Vector3.RIGHT)
 	d.take(cells[0])

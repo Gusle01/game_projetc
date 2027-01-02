@@ -2,7 +2,10 @@ extends Node3D
 
 const Batch = preload("res://village_batch.gd")
 
+var kit = preload("res://village_kit.gd").new()
 var weather = preload("res://weather.gd").new()
+var surroundings
+var field
 var game
 var sun
 var env
@@ -13,6 +16,36 @@ var surface_sun = 0.0
 var surface_ambient = 0.0
 var surface_tint = Color.WHITE
 var daylight = 1.0
+var twilight = 0.0
+
+const ENTRY = preload("res://settlement/large_castle_door.res")
+const SCONCE = preload("res://settlement/industrial_wall_lamp.res")
+const PENDANT = preload("res://settlement/hanging_industrial_lamp.res")
+const WINDOW = preload("res://settlement/modular_factory_facade.res")
+const CABINET = preload("res://settlement/wooden_display_shelves_01.res")
+var bulbs = {}
+
+func fixture(library, origin, size, facing=0.0):
+	var frame = Transform3D(Basis(Vector3.UP,facing),origin).scaled_local(size)
+	for id in library.get_item_list():
+		var node = MeshInstance3D.new()
+		node.mesh = library.get_item_mesh(id)
+		node.transform = frame * library.get_item_mesh_transform(id)
+		for surface in node.mesh.get_surface_count():
+			var mat = node.mesh.surface_get_material(surface)
+			if library==WINDOW and surface==1:
+				var pane = mat.duplicate()
+				pane.emission_enabled = true
+				pane.emission_energy_multiplier = 0.62
+				node.set_surface_override_material(surface,pane)
+				windows.append(pane)
+			elif mat.emission_enabled:
+				if not bulbs.has(mat):
+					bulbs[mat] = mat.duplicate()
+					bulbs[mat].emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
+					bulbs[mat].emission = Color("ffcb85")
+				node.set_surface_override_material(surface,bulbs[mat])
+		add_child(node)
 
 func glow(pos, dimensions):
 	var obj = game.box(self,pos,dimensions,"ffce74")
@@ -29,6 +62,7 @@ func lantern(pos):
 
 func build(environment, sunlight):
 	game = get_parent()
+	kit.town = self
 	add_child(weather)
 	weather.setup(game)
 	env = environment
@@ -37,18 +71,15 @@ func build(environment, sunlight):
 	sun.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
 	for i in game.shops.size():
 		var p = game.shops[i]
-		var tint = game.COLORS[i]
 		lantern(p+Vector3(0,2.2,2.5))
 		for side in [-1,1]:
-			glow(p+Vector3(side*1.29,1.93,1.59),Vector3(0.15,0.28,0.04))
-			game.box(self,p+Vector3(side*1.54,2.11,1.61),Vector3(0.13,0.78,0.15),"643d32").rotate_z(-side*0.69)
-		for j in range(-4,5):
-			game.box(self,p+Vector3(j*0.41,2.26,2.03),Vector3(0.41,0.19,0.08),tint if j%2==0 else "fff2c4")
-		game.box(self,p+Vector3(0,0.39,1.68),Vector3(3.25,0.66,0.11),"aa6741")
-		for j in range(-5,6):
-			game.box(self,p+Vector3(j*0.29,0.4,1.745),Vector3(0.024,0.69,0.03),"844833")
-		game.box(self,p+Vector3(0,2.98,2.01),Vector3(1.96,0.55,0.09),"54332c")
-		game.box(self,p+Vector3(0,3.91,0),Vector3(4,0.17,0.26),"713e34")
+			fixture(PENDANT,p+Vector3(side*1.25,2.57,1.53),Vector3.ONE*0.60)
+		game.box(self,p+Vector3(0,2.93,0.26),Vector3(3.74,0.68,3.34),"59372b").material_override = game.WOOD
+		for x in [-1.63,1.63]:
+			game.box(self,p+Vector3(x,2.44,1.71),Vector3(0.21,0.58,0.22),"523527").material_override = game.WOOD
+			game.box(self,p+Vector3(x*0.79,2.39,1.77),Vector3(0.82,0.115,0.12),"503424").rotate_z(sign(x)*0.65)
+		game.box(self,p+Vector3(0,2.56,1.89),Vector3(3.97,0.18,0.44),"594737").material_override = game.WOOD
+		kit.facade(i,p)
 		roof(i,p)
 		var shop = preload("res://storefront.gd").new()
 		add_child(shop)
@@ -62,44 +93,21 @@ func build(environment, sunlight):
 		fill.light_color = Color("ffebc6")
 		fill_lights.append(fill)
 	meadow()
+	surroundings = preload("res://woodland.gd").new()
+	add_child(surroundings)
+	surroundings.build(self)
+	kit.blossoms = surroundings.flowerbed()
 	var life = preload("res://village_life.gd").new()
 	add_child(life)
 	life.build(self)
+	kit.lodge()
 	for side in [-1,1]:
-		game.box(self,Vector3(0,4.2,11+side*1.48),Vector3(8,0.28,3.66),"ae4633").rotate_x(side*0.42)
-		game.box(self,Vector3(side*3.34,2,8.42),Vector3(0.31,3.2,0.34),"7e4934")
-		var pos = Vector3(side*2.1,2.06,8.37)
-		game.box(self,pos,Vector3(1.69,1.58,0.18),"713e34")
-		glow(pos+Vector3.FORWARD*0.11,Vector3(1.48,1.35,0.06))
-		for size in [Vector3(1.55,0.09,0.1),Vector3(0.09,1.4,0.1)]:
-			game.box(self,pos+Vector3.FORWARD*0.17,size,"723f36")
-		game.box(self,pos+Vector3(0,-0.82,-0.16),Vector3(1.86,0.17,0.43),"874628")
-		lantern(pos+Vector3.FORWARD)
 		for z in [-6,0,6]:
 			var post = Vector3(side*8.7,1.75,z)
 			game.box(self,post,Vector3(0.16,2.5,0.16),"754431")
 			glow(post+Vector3.UP*1.4,Vector3(0.35,0.54,0.35))
 			game.box(self,post+Vector3.UP*1.7,Vector3(0.52,0.1,0.52),"513634")
 			lantern(post+Vector3.UP*1.25)
-	game.box(self,Vector3(0,3.56,11),Vector3(7,0.92,3.5),"b46a49")
-	game.box(self,Vector3(0,4.3,11),Vector3(7,0.7,1.55),"b46a49")
-	game.box(self,Vector3(-2,4.85,11),Vector3(0.85,2,0.88),"814032")
-	game.box(self,Vector3(0.5,1.61,8.31),Vector3.ONE*0.16,"ffb949")
-	game.box(self,Vector3(0,3.04,8.14),Vector3(2.23,0.2,1.07),"864734").rotate_x(-0.22)
-	for i in 30:
-		var a = i*TAU/30
-		var mesh = CylinderMesh.new()
-		mesh.height = 10.0+sin(i*1.5)*4
-		mesh.bottom_radius = 9
-		mesh.top_radius = 1
-		mesh.radial_segments = 7
-		var hill = MeshInstance3D.new()
-		hill.mesh = mesh
-		hill.position = Vector3(sin(a)*32,2,cos(a)*32)
-		var mat = StandardMaterial3D.new()
-		mat.albedo_color = Color("598580") if i%2 else Color("719899")
-		hill.material_override = mat
-		add_child(hill)
 
 	Batch.combine(self)
 	Batch.combine(game)
@@ -107,132 +115,119 @@ func build(environment, sunlight):
 func update(t):
 	var elevation = sin(TAU*(t-0.25))
 	daylight = smoothstep(-0.17,0.32,elevation)
-	var sunset = 1.0-smoothstep(0,0.38,abs(elevation))
+	var sunset = (1.0-smoothstep(0.13,0.72,abs(elevation)))*smoothstep(-0.33,0.13,elevation)
 	weather.forecast(t)
-	var cloud = weather.rain+0.35*weather.mist
-	var dusk = sunset*(1.0-cloud)
-	sun.rotation_degrees = Vector3(-max(7.0,elevation*68),-72+t*144,0)
-	sun.light_energy = daylight*(0.15+max(elevation,0.0)*0.37)*(1.0-0.76*cloud)
-	sun.light_color = Color("fff6e6").lerp(Color("ff9960"),dusk)
-	env.ambient_light_color = Color("92b7ff").lerp(Color("fff4e0"),daylight).lerp(Color("ffab91"),dusk*0.56).lerp(Color("b9d4ee"),cloud*0.64)
-	env.ambient_light_energy = lerp(0.21,0.34,daylight)
+	var cloud = weather.rain
+	twilight = sunset*(1.0-cloud)
+	# Godot lights point along -Z. Use the opposite direction for the disc.
+	# At night reuse the directional shadow map for the moon.
+	var altitude = deg_to_rad(68.0)*elevation
+	var azimuth = TAU*(t-0.5)+1.34
+	var solar = Basis.from_euler(Vector3(-altitude,azimuth,0)).z
+	var night = elevation<0.0
+	sun.rotation = Vector3(-absf(altitude),azimuth+(PI if night else 0.0),0)
+	var strength = smoothstep(0.0,0.18,absf(elevation))
+	var beam = 0.105 if night else 0.54+0.88*elevation
+	sun.light_energy = strength*beam*(1.0-0.91*cloud)
+	sun.light_color = Color("9dbeff") if night else Color("ffefd8").lerp(Color("ff994d"),twilight)
+	# Distant trees need no second shadow cascade under faint moonlight.
+	var mode = DirectionalLight3D.SHADOW_ORTHOGONAL if night or game.graphics.quality<2 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	if sun.directional_shadow_mode!=mode:
+		sun.directional_shadow_mode = mode
+		sun.directional_shadow_max_distance = 19.0 if mode==DirectionalLight3D.SHADOW_ORTHOGONAL else 38.0
+	sun.shadow_enabled = game.graphics.quality>0 and (not night or not game.tool.reduced)
+	sun.shadow_blur = 1.26+0.68*twilight+0.45*cloud
+	sun.shadow_opacity = 0.94-0.42*cloud
+	env.ambient_light_color = Color("8facf4").lerp(Color("c4d9f3"),daylight).lerp(Color("ffd4ae"),twilight*0.34).lerp(Color("b9cce2"),cloud*0.68)
+	env.ambient_light_energy = lerpf(0.155,0.34,daylight)+0.08*cloud*daylight
 	surface_sun = sun.light_energy
 	surface_tint = env.ambient_light_color
 	surface_ambient = env.ambient_light_energy
+	game.terrain.mat.set_shader_parameter("sky_light",daylight)
 	sky.set_shader_parameter("daylight",daylight)
 	sky.set_shader_parameter("cloud",cloud)
-	sky.set_shader_parameter("dusk",dusk)
-	sky.set_shader_parameter("disc",Vector3(-sin(TAU*t)*0.47,0.48+elevation*1.31,-1).normalized())
-	sky.set_shader_parameter("moon",Vector3(-0.38+cos(TAU*t)*0.09,-elevation*0.78,-1).normalized())
-	var lamps = 1.0-daylight*(1.0-0.51*cloud)
-	for fill in fill_lights: fill.light_energy = 0.49*daylight
+	sky.set_shader_parameter("dusk",sunset)
+	sky.set_shader_parameter("disc",solar)
+	sky.set_shader_parameter("drift",weather.breeze)
+	sky.set_shader_parameter("reduced",game.tool.reduced)
+	var lamps = maxf(0.43*twilight,1.0-daylight*(1.0-0.51*cloud))
+	for bulb in bulbs.values():
+		bulb.emission_energy_multiplier = 0.28+lamps*3.8
+	for fill in fill_lights: fill.light_energy = 0.53*daylight
 	for l in lights:
 		l.visible = lamps>0.01
 		l.light_energy = lamps*2
+	if kit.glass_material:
+		kit.glass_material.emission = Color("6481a2").lerp(Color("ffaf54")*1.4,lamps)
+		kit.glass_material.emission_energy_multiplier = 0.27+lamps*0.58
 	for mat in windows: mat.emission = Color("ffad44")*(0.2+lamps)
-
-func pine(parent,base,j):
-	var crown = Node3D.new()
-	parent.add_child(crown)
-	crown.position = base+Vector3.UP*1.6
-	weather.foliage.append(crown)
-	parent = crown
-	base = Vector3.DOWN*1.6
-	if abs(j)==2:
-		for k in [-1,0,1]:
-			Parts.ball(parent,base+Vector3(k*1.1,4.2-abs(k)*1.3,0),Vector3(3.4,4.2,3.6),["669c39","9bc344","44904b"][k+1])
-		return
-	for k in 3:
-		var cone = CylinderMesh.new()
-		cone.height = (3.3+cos(j*4)*0.8)
-		cone.top_radius = 0.08
-		cone.bottom_radius = 2.5-k*0.46
-		cone.radial_segments = 9
-		var node = MeshInstance3D.new()
-		node.mesh = cone
-		node.position = base+Vector3.UP*(2.9+k*1.28+sin(j*3.8)*0.55)
-		var mat = StandardMaterial3D.new()
-		mat.albedo_color = Color(["285a51","32775b","49975e"][k])
-		node.material_override = mat
-		parent.add_child(node)
 
 const Parts = preload("res://character.gd")
 var crowns = []
 var fill_lights = []
 
+# The loft, ridge and industrial fixtures rise together on expansion.
 func roof(i,p):
 	var top = Node3D.new()
 	add_child(top)
 	crowns.append(top)
 	top.position = p+Vector3.UP*3.91
-	match i:
-		0:
-			for side in [-1,1]:
-				game.box(top,Vector3(side*0.64,0.29,0.34),Vector3(1.78,0.18,1.5),"723b29").rotate_z(-side*0.56)
-			Parts.ball(top,Vector3(0,0.55,1.06),Vector3(1.33,1.33,0.32),"ffaf25")
-			Parts.ball(top,Vector3(0,0.55,1.13),Vector3(1.07,1.07,0.32),"ffdb57")
-			game.box(top,Vector3(0,0.55,1.3),Vector3(0.46,0.46,0.07),"b36521").rotate_z(PI/4)
-		1:
-			for j in 3:
-				var x = (j-1)*0.95
-				var h = 1.82-j*0.44
-				game.box(top,Vector3(x,h/2-0.24,0),Vector3(0.68,h+0.48,0.72),"834338")
-				for y in [h-0.35,h]:
-					game.box(top,Vector3(x,y,0),Vector3(0.84,0.17,0.88),"343644")
-		2:
-			Parts.ball(top,Vector3(0,0.35,0),Vector3(2.85,1.47,1.43),"ed9132")
-			for j in [-1,0,1]:
-				Parts.ball(top,Vector3(j*0.61,0.74,0.39),Vector3(0.22,0.76,0.59),"ffe399").rotate_z(-0.43)
-		3:
-			Parts.ball(top,Vector3.ZERO,Vector3(3,2.77,2.91),"357384")
-			var scope = Node3D.new()
-			top.add_child(scope)
-			scope.position = Vector3(0,1,0.63)
-			scope.rotation.z = 0.56
-			game.box(scope,Vector3.RIGHT*0.61,Vector3(2,0.47,0.48),"354057")
-			for x in [0.71,1.58]:
-				game.box(scope,Vector3.RIGHT*x,Vector3(0.18,0.63,0.64),"ffb942")
-			Parts.ball(scope,Vector3.RIGHT*1.7,Vector3(0.22,0.55,0.56),"79faff")
-		4:
-			for side in [-1,1]:
-				game.box(top,Vector3(side*0.91,1,0),Vector3(0.25,2.9,0.44),"65372b").rotate_z(side*0.19)
-				game.box(top,Vector3(0,0.59,0.16),Vector3(0.14,2.57,0.17),"9e6034").rotate_z(side*0.88)
-			game.box(top,Vector3(0,2.42,0),Vector3(2.35,0.21,1.32),"4c3940")
-			Parts.ball(top,Vector3(0,1.69,0.31),Vector3(1.33,1.33,0.38),"394254")
-			Parts.ball(top,Vector3(0,1.69,0.47),Vector3(0.79,0.79,0.26),"ffad32")
+	var pitch = [0.77,0.61,0.84,0.725,0.52][i]
+	var rise = 1.96*tan(pitch)
+	var peak = rise-0.6
+	for side in [-1,1]:
+		kit.piece(top,"Roof_Front_Brick4",Vector3(0,-0.64,0.22+side*1.77),Vector3(0.89,rise/3.0,0.48),0 if side==1 else PI,kit.WALL[i])
+	kit.beam(top,Vector3(0,-0.64,0.21),Vector3(3.86,0.15,3.62))
+	if i!=4:
+		var base = Vector3(0,-0.64-rise*0.16,2.12)
+		kit.piece(top,"Window_Thin_Round1",base,Vector3(0.66,rise*0.29,0.47))
+		kit.piece(top,"WindowShutters_Thin_Round_Open",base,Vector3(0.66,rise*0.29,0.43),0,kit.TRIM[i])
+	for side in [-1,1]:
+		var center = Vector3(side*0.98,peak-rise*0.5,0.21)
+		var span = 1.98/cos(pitch)
+		var tile = game.box(top,center,Vector3(span,0.147,4.22),"473d38")
+		tile.material_override = game.SLATE
+		tile.rotate_z(-side*pitch)
+		game.box(top,center+Vector3(0,-0.05,2.11),Vector3(span,0.18,0.13),"4d3529").rotate_z(-side*pitch)
+	game.box(top,Vector3(0,peak,0.22),Vector3(0.19,0.2,4.34),"493932")
+	kit.beam(top,Vector3(0,-0.615,2.05),Vector3(3.94,0.16,0.24))
+	if i==1 or i==2:
+		var x = -0.95 if i==1 else 1.08
+		var h = 1.83 if i==1 else 1.92
+		kit.piece(top,"Prop_Chimney" if i==1 else "Prop_Chimney2",Vector3(x,-0.49,0),Vector3(0.71,(h+0.49)/(3.18 if i==1 else 3.0),0.72))
+	if i==4:
+		for s in [-1,1]:
+			for z in [-0.56,0.56]:
+				game.box(top,Vector3(s*0.76,0.94,z),Vector3(0.2,3.23,0.2),"4e3429").rotate_z(s*0.14)
+			game.box(top,Vector3(0,1.22,0.68),Vector3(0.1,2.35,0.12),"604531").rotate_z(s*0.61)
+			game.box(top,Vector3(s*0.61,2.77,0),Vector3(1.54,0.14,1.94),"343335").rotate_z(-s*0.4)
+		game.box(top,Vector3(0,2.42,0),Vector3(2.33,0.21,1.6),"523e2d")
+		var pulley = MeshInstance3D.new()
+		var ring = TorusMesh.new()
+		ring.inner_radius = 0.38
+		ring.outer_radius = 0.48
+		pulley.mesh = ring
+		var iron = StandardMaterial3D.new()
+		iron.albedo_color = Color("564538")
+		pulley.material_override = iron
+		top.add_child(pulley)
+		pulley.position = Vector3(0,1.82,0.81)
+		pulley.rotate_x(PI/2)
+		for j in 4:
+			game.box(top,pulley.position,Vector3(0.91,0.05,0.066),"564538").rotate_z(j*PI/4)
 
 func meadow():
 	var rng = RandomNumberGenerator.new()
 	rng.seed = 2367
-	var grass = MultiMesh.new()
-	grass.transform_format = MultiMesh.TRANSFORM_3D
-	grass.instance_count = 1800
-	var blade = QuadMesh.new()
-	blade.size = Vector2(0.078,0.32)
-	var mat = ShaderMaterial.new()
-	mat.shader = preload("res://grass.gdshader")
-	weather.grass = mat
-	blade.material = mat
-	grass.mesh = blade
-	for j in grass.instance_count:
-		var s = rng.randf_range(0.52,1.42)
-		var p = Vector3(rng.randf_range(7,13)*(-1 if j%2 else 1),0.5+s*0.15,rng.randf_range(-6.5,7))
-		grass.set_instance_transform(j,Transform3D(Basis(Vector3.UP,rng.randf()*TAU).scaled(Vector3.ONE*s),p))
-		if j%22==0 or j%22==1:
-			var stem = Node3D.new()
-			add_child(stem)
-			stem.position = Vector3(p.x,0.5,p.z)
-			weather.flowers.append(stem)
-			game.box(stem,Vector3.UP*0.15,Vector3(0.022,0.31,0.022),"408541")
-			Parts.ball(stem,Vector3.UP*0.31,Vector3(0.19,0.12,0.185),["fff1bc","ffd130","ff7366"][j%3])
-			Parts.ball(stem,Vector3.UP*0.37,Vector3.ONE*0.074,"ffbf47")
-	var patch = MultiMeshInstance3D.new()
-	patch.multimesh = grass
-	add_child(patch)
-	for side in [-1,1]:
-		for j in range(-4,5):
-			var base = Vector3(side*rng.randf_range(11,13),0.47,j*3)
-			if side==-1 and j in [-3,-2]: base.x = -14.55
-			for k in 3:
-				Parts.ball(self,base+Vector3(0,0,k*0.53),Vector3(1.6,rng.randf_range(1,2.5),1.48),["589648","72b44b","97c74c"][k])
-			Parts.ball(self,base+Vector3(-side,0,0),Vector3(0.97,0.74,1.1),"858479")
+	field = preload("res://meadow.gd").new()
+	add_child(field)
+	field.build(game.terrain,weather)
+	for j in 54:
+		var p = Vector3(rng.randf_range(7.1,11.1)*(-1 if j%2 else 1),0.5,rng.randf_range(-5.5,6))
+		var stem = Node3D.new()
+		add_child(stem)
+		stem.position = Vector3(p.x,0.5,p.z)
+		weather.flowers.append(stem)
+		game.box(stem,Vector3.UP*0.15,Vector3(0.022,0.31,0.022),"408541")
+		Parts.ball(stem,Vector3.UP*0.31,Vector3(0.127,0.08,0.13),["fff1bc","ffd130","ff7366"][j%3])
+		Parts.ball(stem,Vector3.UP*0.35,Vector3.ONE*0.074,"ffbf47")

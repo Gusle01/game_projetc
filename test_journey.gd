@@ -22,7 +22,7 @@ func run():
 	assert(j.room_status(1).contains("완료"))
 	var nav = m.options.get_child(0)
 	nav.get_child(0).pressed.emit()
-	assert(m.page==8 and m.rows[1].visible and not m.rows[2].visible)
+	assert(m.page==8 and m.rows[5].visible and m.rows[5].detail==game.Catalog.hint(53))
 	m.options.get_child(0).get_child(2).pressed.emit()
 	assert(m.page==0)
 	j.toggle.pressed.emit()

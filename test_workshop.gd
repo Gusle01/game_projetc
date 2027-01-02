@@ -42,9 +42,9 @@ func run():
 	m.book.attempt_button.pressed.emit()
 	assert(w.stamina_cost()==3)
 	w.improve(1)
-	assert(is_equal_approx(w.delay_factor(),0.88))
+	assert(is_equal_approx(w.delay_factor(),0.88*0.92))
 	w.improve(2)
-	assert(is_equal_approx(w.radius_bonus(),0.2) and w.delay_factor()==1)
+	assert(is_equal_approx(w.radius_bonus(),0.2) and is_equal_approx(w.delay_factor(),0.92))
 	var money = g.cash
 	w.improve(1)
 	assert(g.cash==money)

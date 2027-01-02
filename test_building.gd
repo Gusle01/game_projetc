@@ -61,7 +61,7 @@ func run():
 	assert(a.depth==18)
 	press(g,KEY_M)
 	press(g,KEY_G)
-	assert(m.shop==m.BUILD and m.options.get_child_count()==7)
+	assert(m.shop==m.BUILD and m.options.get_child_count()==8 and m.page_count==2)
 	b.choose(0)
 	assert(b.ready_to_place)
 	g.camera.rotation.x = 1.2

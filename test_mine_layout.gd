@@ -25,6 +25,15 @@ func run():
 		root.add_child(g)
 		var t = g.trail
 		var e = g.expedition
+		assert(g.terrain.solid(g.layout.data.capsule))
+		# Seed 19 places the capsule in the ceiling of the first candidate.
+		if sample==0:
+			var original = g.layout
+			g.layout = layout
+			layout.roll(19)
+			assert(layout.data.capsule==Vector3i(-3,-27,-3))
+			assert(not t.clear(Vector3i(-4,-30,-1)))
+			g.layout = original
 		assert(not g.resumed and t.rooms.size()==6 and e.floors.size()==10)
 		assert(g.risk.rooms.size()==8 and g.sites.sites.size()==3 and g.workshop.centers.size()==3)
 		for p in g.terrain.holes:
@@ -45,6 +54,8 @@ func run():
 		for y in range(1,21): early.append(Vector3i(0,-y,4))
 		t.strike(early)
 		assert(t.spent.is_empty() and g.layout.capsule_hint(g.player).is_empty())
+		g.steel = true
+		g.equip(1)
 		g.dig(Vector3(0,-8,4))
 		g.dig(Vector3(6,plan.capsule.y,6))
 		assert(not g.relic and g.cash==0)

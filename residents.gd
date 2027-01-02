@@ -167,6 +167,7 @@ func festival():
 
 func next_day():
 	day += 1
+	game.office.next_day()
 	gifted.fill(false)
 	won = false
 	cards.clear()

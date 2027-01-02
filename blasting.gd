@@ -47,12 +47,12 @@ func toggle():
 	clear_cracks()
 
 func cancel():
+	game.strike.cancel(game)
 	if armed:
 		game.terrain.mat.set_shader_parameter("blast_radius",0.0)
 	armed = false
 	pending = false
 	ready_to_fire = false
-	clear_cracks()
 
 func clear_cracks():
 	if cracking:
@@ -65,12 +65,10 @@ func trace(reach):
 	var result = game.get_world_3d().direct_space_state.intersect_ray(ray)
 	return result if result and result.collider==game.terrain else {}
 
-func cracks():
-	if game.tool.reduced or game.cooldown>game.stroke_time: return
-	var hit = trace(4)
-	if not hit or hit.position.y> -5 or game.terrain.bed(roundi(hit.position.y))!=game.terrain.ROCK: return
-	game.terrain.mat.set_shader_parameter("aim",hit.position)
-	game.terrain.mat.set_shader_parameter("fracture",1.0-game.cooldown/game.stroke_time)
+func cracks(point,normal,amount):
+	game.terrain.mat.set_shader_parameter("aim",point)
+	game.terrain.mat.set_shader_parameter("face_normal",normal)
+	game.terrain.mat.set_shader_parameter("fracture",amount)
 	cracking = true
 
 func tick():
@@ -86,6 +84,8 @@ func tick():
 		if point.y> -3.5 or game.player.position.y>=0: status = Loc.t("지하 4m 아래를 조준하세요")
 		elif abs(cell.x)>6 or abs(cell.z)>6 or cell.y< -game.terrain.LIMIT: status = Loc.t("채굴 구역 밖이에요")
 		elif game.sites.indoors() or game.terrain.protected_cells.has(cell): status = Loc.t("보호 구역이에요")
+		elif game.terrain.solid(cell) and game.Rules.required(game.terrain,cell)>game.Rules.STONE:
+			status = Loc.t("발파 불가 · 단단한 광맥은 도구로 채굴하세요")
 		elif game.cooldown>0 or game.release_to_dig or game.block_mouse: status = Loc.t("잠시 기다려 주세요")
 	ready_to_fire = status.is_empty()
 	game.terrain.mat.set_shader_parameter("aim",point)
@@ -134,12 +134,21 @@ func collapse(cells):
 			body.gravity_scale = 18.0/ProjectSettings.get_setting("physics/3d/default_gravity")
 			body.position = Vector3(p)+Vector3(0.25*(i-1),-0.24,0.16*sin(p.x+i))
 			body.angular_velocity = Vector3(2+i,4,2-i)
+			body.linear_velocity = Vector3((i-1)*0.74,-0.32,0.55*sin(p.x*2+p.z+i))
+			body.continuous_cd = true
+			body.physics_material_override = PhysicsMaterial.new()
+			body.physics_material_override.bounce = 0.09 if sand else 0.24
+			body.physics_material_override.friction = 0.86 if sand else 0.65
 			var shape = CollisionShape3D.new()
 			shape.shape = SphereShape3D.new()
 			shape.shape.radius = 0.11 if sand else 0.16
 			body.add_child(shape)
 			debris.add_child(body)
-			var mesh = game.box(body,Vector3.ZERO,Vector3(1.4,1.1,1.7)*shape.shape.radius,tint)
+			var mesh = MeshInstance3D.new()
+			mesh.mesh = game.mining.shard(3 if sand else 5)
+			mesh.scale = Vector3.ONE*shape.shape.radius*15.0
+			mesh.material_override = preload("res://finishes.gd").aged(tint,false)
+			body.add_child(mesh)
 			var fade = body.create_tween()
 			mesh.visibility_range_begin = 0.38
 			fade.tween_interval(0.85)

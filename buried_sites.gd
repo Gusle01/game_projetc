@@ -53,6 +53,11 @@ func generate(owner):
 		while code.size()<3:
 			var digit = rng.randi_range(1,5)
 			if digit not in code: code.append(digit)
+		# A legacy save can contain hollow rooms before their terrain is rebuilt.
+		var occupied = {}
+		for room in game.hollows.rooms.values():
+			var space = game.hollows.shape(room[0],room[1],room[2])
+			occupied.merge(game.hollows.footprint(room[0],space))
 		for i in 3:
 			var candidates = []
 			if not game.layout.data.is_empty():
@@ -64,7 +69,7 @@ func generate(owner):
 							candidates.append(Vector3i(side*4,1-depth,z))
 			while not candidates.is_empty():
 				var p = candidates.pop_at(rng.randi_range(0,candidates.size()-1))
-				if intact(p):
+				if intact(p,occupied):
 					sites[i] = p
 					break
 		if not sites.has(CABIN) or not sites.has(VAULT):
@@ -88,12 +93,12 @@ func generate(owner):
 		rooms[i] = room
 		art.build(room,i,self)
 
-func intact(p):
+func intact(p,occupied={}):
 	for dx in range(-2,3):
 		for dz in range(-2,3):
 			for dy in range(-1,4):
 				var cell = p+Vector3i(dx,dy,dz)
-				if game.terrain.holes.has(cell) or game.lodge.buried.has(cell) or game.deposits.collected.has(cell): return false
+				if occupied.has(cell) or game.terrain.holes.has(cell) or game.lodge.buried.has(cell) or game.deposits.collected.has(cell): return false
 	return true
 
 func location(i):

@@ -55,12 +55,20 @@ const _FLAVOR = [
 	"수정 속에서 작은 별무리가 소용돌이쳐요.",
 	"작은 물방울 장식이 걸음마다 흔들려요.",
 	"손목을 감싸는 불꽃 무늬가 따뜻해 보여요.",
-	"금빛 테 안쪽에 오래된 맹세가 새겨져 있어요."
+	"금빛 테 안쪽에 오래된 맹세가 새겨져 있어요.",
+	"연녹색 광맥 사이로 은빛 알갱이가 보여요.",
+	"푸른 회색 결이 얇은 층을 이루고 있어요.",
+	"무거운 갈색 결정에 검은 줄무늬가 있어요.",
+	"팔면체 결정의 모서리가 빛을 잘게 나눠요."
 ]
 static var FLAVOR:
 	get: return Loc.group("item_tip.FLAVOR", _FLAVOR)
 
 const _PURPOSE = {
+	50:"공방에서 마모가 느린 니켈 부품을 제작합니다.",
+	51:"공방에서 가벼운 티타늄 부품을 제작합니다.",
+	52:"초경 부품 제작과 텅스텐 곡괭이 개량에 씁니다.",
+	53:"다이아몬드 부품 제작과 곡괭이 코팅에 씁니다.",
 	6:"%dm 상자에서 찾은 열쇠입니다. 시계 수리 단서가 새겨져 있어요.",
 	7:"멈춘 시계를 수리하는 데 필요한 탐험 기록입니다.",
 	26:"잊힌 폐광에서 모루에게 보상을 받을 수 있어요.",
@@ -119,7 +127,8 @@ func item_at(point):
 	if menu.shop in [-1,0]:
 		for row in menu.inventory:
 			if not row.visible or row.kind<0: continue
-			if row.get_global_rect().has_point(point) and point.x<row.hold.global_position.x: return row.kind
+			if row.star.get_global_rect().has_point(point): return -1
+			if row.get_global_rect().has_point(point) and point.y<row.hold.global_position.y: return row.kind
 	else:
 		for i in menu.rows.size():
 			var row = menu.rows[i]
@@ -169,6 +178,14 @@ func describe(g,id):
 				break
 		if uses.is_empty(): uses.append(Loc.t("판매 후에도 집 전시실에서 복제품을 볼 수 있어요."))
 	var count = g.bag.count(id)
+	if menu.shop in [-1,0] and count>0:
+		var sellable = count-g.sale_kept(id,menu.common_mode())
+		var value = g.sale_value(id,sellable,menu.common_mode())
+		uses.append(Loc.t("거래 전 금액 %s   ·   보너스와 구조비 별도")%g.hud.money(value))
+	for grade in range(4,-1,-1):
+		var tag = g.quality.tag_at(id,grade)%g.assay.STRIDE
+		if tag>=3:
+			uses.append(g.quality.label(grade)+"   ·   "+Loc.t("감정 완료  +%d%%")%floori(tag/3.0))
 	if g.quality.bag.has(id): uses.append_array(g.quality.breakdown(id,count))
 	if g.quality.first.has(id):
 		var first = g.quality.first[id]
@@ -176,28 +193,33 @@ func describe(g,id):
 		if id in g.quality.MINERALS:
 			var best = g.quality.best[id]
 			uses.append(Loc.t("최고 품질   ·   %s   ·   %s") % [g.quality.label(best),g.hud.money(g.quality.value(id,best))])
-	var kept = g.reserved(id)
+	var kept = g.sale_kept(id,menu.common_mode())
 	var status = Loc.t("가방 %d개   ·   판매 가능 %d개   ·   보관 %d개") % [count,count-kept,kept]
 	if g.workshop.cargo.has(id): status += Loc.t("   ·   창고 %d개") % g.workshop.cargo.count(id)
 	var note = Loc.t("판매해도 발견 기록은 남아요.")
 	if g.held.has(id): note = Loc.t("직접 보관 중   ·   가방에서 보관을 해제할 수 있어요.")
+	elif kept>g.reserved(id): note = Loc.t("일반 판매 보호")
 	elif kept>0: note = Loc.t("제작·납품·강화에 필요한 수량을 자동 보관 중이에요.")
 	elif id in Catalog.CHESTS: note = Loc.t("판매해도 의뢰 기록과 장신구 효과가 남아요.")
 	return [uses,status,note]
 
-func line_at(x,y,value,c,px):
+func line_at(x,y,value,c,px,pad=14):
 	var font = ThemeDB.fallback_font
-	while px>12 and font.get_string_size(value,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x>size.x-x-14: px -= 1
+	while px>12 and font.get_string_size(value,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x>size.x-x-pad: px -= 1
 	draw_string(font,Vector2(x,y),value,HORIZONTAL_ALIGNMENT_LEFT,-1,px,Color(c))
 
 func _draw():
 	if kind<0: return
 	draw_style_box(frame,Rect2(Vector2.ZERO,size))
 	var tier = Catalog.TIERS[kind]
-	line_at(65,39,Catalog.NAMES[kind]+"    "+Catalog.LABELS[tier],Catalog.TINTS[tier],21)
+	line_at(65,39,Catalog.NAMES[kind]+"    "+Catalog.LABELS[tier],Catalog.TINTS[tier],21,161)
 	draw_string(ThemeDB.fallback_font,Vector2(size.x-163,39),Loc.t("기본가")+" "+menu.game.hud.money(Catalog.VALUES[kind]),HORIZONTAL_ALIGNMENT_RIGHT,143,17,Color("ffdc90"))
 	line_at(20,71,FLAVOR[kind],"dfebee",17)
-	line_at(20,100,Loc.t("획득   ")+Catalog.hint(kind,menu.game.expedition),"acd7dc",17)
+	var location = Loc.t("획득   ")+Catalog.hint(kind,menu.game.expedition)
+	var level = menu.game.Rules.ore_level(kind)
+	if level>=menu.game.Rules.HARD:
+		location += "   ·   "+menu.game.Rules.advice(menu.game,level)
+	line_at(20,100,location,"acd7dc",17)
 	for i in details[0].size():
 		line_at(20,127+26*i,details[0][i],"fff1d6",17)
 	draw_line(Vector2(20,size.y-79),Vector2(size.x-20,size.y-79),Color("3b626b"),1)

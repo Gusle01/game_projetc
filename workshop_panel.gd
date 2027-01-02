@@ -5,8 +5,16 @@ const Loc = preload("res://locales.gd")
 var menu
 var w
 var tab = 0
+var transfer = preload("res://stock_transfer.gd").new()
+var service_slot = 0
+var forging = false
+
+var refinery_panel = preload("res://refinery_panel.gd").new()
 var overview = preload("res://facility_panel.gd").new()
 const Offer = preload("res://shop_offer.gd")
+
+func smith(callback):
+	if callback.call() and not menu.game.tool.reduced: forging = true
 
 func open(m,index=0):
 	if index==1:
@@ -14,6 +22,8 @@ func open(m,index=0):
 		return
 	menu = m
 	w = m.game.workshop
+	if index==5: service_slot = m.game.equipped
+	transfer.reset()
 	tab = index
 	menu.show_page(menu.WORKSHOP)
 
@@ -34,21 +44,28 @@ func button(title,fn,disabled=false):
 func draw():
 	var g = menu.game
 	menu.action.hide()
-	menu.title.text = [Loc.t("마을 공방"),Loc.t("장비 강화"),Loc.t("지상 창고")][tab]
+	menu.title.text = [Loc.t("마을 공방"),Loc.t("장비 강화"),Loc.t("지상 창고"),Loc.t("광석 가공실"),Loc.t("곡괭이 제작"),Loc.t("장비 정비")][tab]
 	menu.balance.text = Loc.t("소지금  ")+g.hud.money(g.cash)+Loc.t("     ·     가방  %d / %d") % [g.bag.size(),g.capacity]
 	if tab==2: menu.balance.text += Loc.t("     ·     창고  %d / %d") % [w.cargo.size(),w.CAPACITY[w.freight]]
 	overview.workshop = w
 	overview.queue_redraw()
+	if forging:
+		forging = false
+		var show = preload("res://smith_show.gd").new()
+		menu.options.add_child(show)
+		show.setup(menu)
+		return
 	var nav = HBoxContainer.new()
 	menu.options.add_child(nav)
 	nav.add_theme_constant_override("separation",8)
-	for i in 3:
-		var b = menu.choice([Loc.t("운송과 탐사"),Loc.t("장비 강화"),Loc.t("창고 관리")][i],open.bind(menu,i),nav)
+	for i in 6:
+		var b = menu.choice([Loc.t("운송과 탐사"),Loc.t("장비 강화"),Loc.t("창고 관리"),Loc.t("광석 가공실"),Loc.t("곡괭이 제작"),Loc.t("장비 정비")][i],open.bind(menu,i),nav)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		if i==tab:
-			b.add_theme_stylebox_override("normal",menu.style("197463"))
-			b.add_theme_color_override("font_color",Color("fff1af"))
+		menu.select_tab(b,i==tab)
 	match tab:
+		5: draw_service()
+		4: preload("res://pick_panel.gd").new().draw(self)
+		3: refinery_panel.draw(self)
 		0:
 			menu.info.text = Loc.t("보관분, 제작·납품·강화 재료, 보물, 전설 등급과 미감정 유물은 가방에 남아요.")
 			var blocked = "" if w.surface() else Loc.t("지상에서 구매 가능")
@@ -62,6 +79,7 @@ func draw():
 			if not w.robot:
 				Offer.new().attach(button("",w.buy.bind(1)),g,Loc.t("루미 구입"),Loc.t("가장 가까운 미수집 광맥을 찾아요."),w.ROBOT,-1,false,blocked)
 		2:
+			if transfer.visible: transfer.refresh(menu)
 			var kinds = []
 			for k in w.cargo:
 				if k not in kinds: kinds.append(k)
@@ -75,8 +93,8 @@ func draw():
 				var k = kinds[index]
 				menu.icons[j].set_kind(k)
 				var n = w.cargo.count(k)
-				menu.rows[j].present(g.LOOT[k],Loc.t("%d개") % n,g.hud.money(g.quality.cargo_value(w.cargo,k)),g.Catalog.TINTS[g.Catalog.TIERS[k]])
-			menu.info.text = Loc.t("창고 전체 판매가   ")+g.hud.money(w.quote())+Loc.t("   ·   매입소에서 판매")
+				menu.rows[j].present(g.LOOT[k],Loc.t("%d개") % n,Loc.t("잠금") if g.held.has(k) else g.hud.money(g.quality.cargo_value(w.cargo,k)),g.Catalog.TINTS[g.Catalog.TIERS[k]])
+			menu.info.text = Loc.t("창고 판매 가능액   ")+g.hud.money(w.quote())+Loc.t("   ·   매입소에서 판매")
 			if g.social.premium()>0: menu.info.text += Loc.t("   ·   보너스 %d%% 포함") % g.social.premium()
 			if pages>1:
 				menu.reserve_rows(5)
@@ -86,7 +104,7 @@ func draw():
 				var label = Loc.t("가방에 옮기기   ·   먼저 보낸 %d개") % count if count>0 else (Loc.t("창고에 물건이 없어요") if kinds.is_empty() else Loc.t("가방에 빈칸이 없어요"))
 				button(label,w.withdraw,count<=0)
 				if g.nearby()==0:
-					var sale = button(Loc.t("창고 전부 판매   +")+g.hud.money(w.quote()),w.sell,kinds.is_empty())
+					var sale = button(Loc.t("잠금 제외 판매   +")+g.hud.money(w.quote()),w.sell,w.quote()<=0)
 					sale.add_theme_stylebox_override("normal",menu.style("197463"))
 			else:
 				var count = w.send(true)
@@ -96,3 +114,56 @@ func draw():
 					elif w.cargo.size()>=w.CAPACITY[w.freight]: label = Loc.t("창고가 가득 찼어요.")
 					else: label = Loc.t("가방에 발송할 수 있는 물건이 없어요.")
 				button(label,w.send,count==0)
+
+func select_tool(i):
+	service_slot = i
+	menu.refresh()
+
+func draw_service():
+	var g = menu.game
+	var s = g.forge.service
+	var i = service_slot
+	var slots = HBoxContainer.new()
+	menu.options.add_child(slots)
+	for j in 4:
+		var b = menu.choice(g.forge.label(j),select_tool.bind(j),slots)
+		b.disabled = not g.forge.owned(j)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.add_theme_font_size_override("font_size",16)
+		if j==i: b.add_theme_stylebox_override("normal",menu.style("197463"))
+	var row = HBoxContainer.new()
+	menu.options.add_child(row)
+	var view = preload("res://gear_view.gd").new()
+	row.add_child(view)
+	view.custom_minimum_size = Vector2(258,139)
+	view.present(i,g.forge.ranks[i],g.forge.ranks[i],w.selected[i],false,g.tool.reduced,g.engraving.tiers[i],g.forge.pick.tier,s.parts[i])
+	var column = VBoxContainer.new()
+	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	column.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_child(column)
+	var fee = s.price(i)
+	refinery_panel.line(column,Loc.t("내구도 %d%%")%s.durability(i),"ff966f" if s.durability(i)<=20 else "8ee4c6",22)
+	var repair = menu.choice(Loc.t("수리   ·   %s")%g.hud.money(fee),perform.bind(s.repair.bind(g,i)),column)
+	repair.disabled = not w.surface() or fee==0 or g.cash<fee
+	menu.info.text = Loc.t("내구도 20% 아래부터 채굴이 느려져요. 0%에서도 채굴할 수 있어요.")
+	if i==0: return
+	var label = Loc.t("곡괭이 날" if i==1 else "드릴 비트")
+	var active = Loc.t("기본") if not s.parts[i] else g.LOOT[g.Catalog.NICKEL+s.parts[i]-1]
+	var stock = menu.choice(label+"   ·   "+active+"     /     "+Loc.t("기본 장착"),perform.bind(s.fit.bind(g,i,0)),column)
+	stock.disabled = not s.can_fit(g,i,0)
+	for id in range(1,5):
+		var k = g.Catalog.NICKEL+id-1
+		var effect = Loc.t(s.EFFECT[id])
+		var base_power = preload("res://mining_rules.gd").power(i,g.forge.ranks[i],g.forge.pick.tier)
+		if id>=3 and base_power>=id-1: effect += "  ("+Loc.t("이미 가능")+")"
+		var title = g.LOOT[k]+"   ·   "+effect+"     /     "
+		var callback = s.fit.bind(g,i,id)
+		if s.owns(i,id):
+			title += Loc.t("장착 중" if id==s.parts[i] else "무료 교체")
+		else:
+			title += "%s    ·    %d / 2    ·    %s"%[g.Catalog.hint(k),g.bag.count(k)-g.reserved(k),g.hud.money(s.COST[id])]
+			callback = smith.bind(callback)
+		var option = button(title,callback,not s.can_fit(g,i,id))
+		option.add_theme_font_size_override("font_size",17)
+		if id==s.parts[i]: option.add_theme_color_override("font_disabled_color",Color("8ee4c6"))
+	menu.info.text = Loc.t("집에서 광물 2개로 제작하면 수리까지 완료돼요. 지상에서 무료로 교체하세요.")

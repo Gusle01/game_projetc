@@ -9,6 +9,8 @@ func run():
 	root.add_child(game)
 	for tick in 20: await physics_frame
 	assert(game.player.is_on_floor())
+	game.steel = true
+	game.equip(1)
 	for step in 14:
 		var origin = game.camera.global_position
 		var query = PhysicsRayQueryParameters3D.create(origin,origin+Vector3.DOWN*4,1,[game.player.get_rid()])

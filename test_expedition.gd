@@ -9,6 +9,9 @@ func run():
 	game.save_path = path
 	root.add_child(game)
 	for tick in 20: await physics_frame
+	game.steel = true
+	game.forge.ranks[1] = 2
+	game.equip(1)
 	var durations = []
 	var goal = game.expedition.FLOORS[1]-3
 	for step in 95:
@@ -16,13 +19,27 @@ func run():
 		var origin = game.camera.global_position
 		var query = PhysicsRayQueryParameters3D.create(origin,origin+Vector3.DOWN*4,1,[game.player.get_rid()])
 		var hit = game.get_world_3d().direct_space_state.intersect_ray(query)
-		assert(hit and hit.collider==game.terrain)
+		# On a cave lip the capsule (radius 0.32 m) can stand on an edge
+		# while the ray through its center points into empty space.
+		if hit.is_empty() and game.player.is_on_floor():
+			# Aim around the landing, including the corner of a cave lip.
+			# A diagonal floor normal can point along a gap between faces.
+			for i in 12:
+				query.to = origin+Vector3.DOWN*3.6+Vector3.RIGHT.rotated(Vector3.UP,TAU*i/12)*1.25
+				hit = game.get_world_3d().direct_space_state.intersect_ray(query)
+				if hit and hit.collider==game.terrain: break
+		assert(hit and hit.collider==game.terrain,"seed=%d step=%d origin=%s floor=%s hit=%s" % [game.deposits.world_seed,step,origin,game.player.get_floor_normal(),hit])
 		var start = Time.get_ticks_usec()
 		game.dig(hit.position-hit.normal*0.35)
 		durations.append(Time.get_ticks_usec()-start)
 		for tick in 65: await physics_frame
+		# A shaft can open onto a tall randomized cave. Allow the descent
+		# to finish before pickup, but fail if there is no landing.
+		for extra in 65:
+			if game.player.is_on_floor() or game.player.velocity.y>=0: break
+			await physics_frame
 		game.pickup()
-		assert(game.player.is_on_floor())
+		assert(game.player.is_on_floor(),"seed=%d step=%d pos=%s velocity=%s" % [game.deposits.world_seed,step,game.player.position,game.player.velocity])
 		var i = game.expedition.room()
 		if i<0 or game.expedition.opened.has(i): continue
 		assert(game.expedition.visited.has(i))

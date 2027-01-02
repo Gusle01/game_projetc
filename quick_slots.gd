@@ -1,7 +1,7 @@
 extends Control
 
-const GOLD = Color("ffcf70")
-const MINT = Color("78e6c5")
+const Palette = preload("res://ui_skin.gd")
+const MINT = Color(Palette.MINT)
 const DIM = Color("94b6c2")
 var symbols = []
 var selected = -1
@@ -17,7 +17,7 @@ func _ready():
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	position = Vector2(22,632)
 	size = Vector2(282,62)
-	frame.set_corner_radius_all(11)
+	frame.set_corner_radius_all(Palette.RADIUS)
 	frame.set_border_width_all(2)
 	key.set_corner_radius_all(4)
 	for i in 4:
@@ -56,10 +56,11 @@ func _draw():
 		var x = i*57
 		var active = i==selected
 		var available = owned[i] if i<4 else bread>0 and hungry
-		frame.bg_color = Color("144d4cf5" if active else "0b2430ef")
-		frame.border_color = GOLD if active else Color("64949d" if available else "38545f")
+		frame.bg_color = Color(Palette.ROW if active else Palette.PANEL,0.95)
+		frame.border_color = MINT if active else Color("64949d" if available else "38545f")
 		draw_style_box(frame,Rect2(x,0,53,62))
-		key.bg_color = GOLD if active else Color("365865" if available else "253f4a")
+		if active: draw_rect(Rect2(x+4,58,45,3),MINT)
+		key.bg_color = MINT if active else Color("365865" if available else "253f4a")
 		var binding = get_parent().game.keys.key(KEY_B if i==4 else KEY_1+i)
 		var px = 13 if binding.length()==1 else 10
 		draw_style_box(key,Rect2(x+5,5,17 if px==13 else 34,17))
@@ -79,4 +80,4 @@ func _draw():
 		elif ranks[i]>0:
 			label(x+27,18,"+%d" % ranks[i],MINT)
 		if active:
-			draw_line(Vector2(x+13,55),Vector2(x+40,55),GOLD,3,true)
+			draw_line(Vector2(x+13,55),Vector2(x+40,55),MINT,3,true)

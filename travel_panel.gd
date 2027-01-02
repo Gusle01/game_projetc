@@ -68,7 +68,7 @@ func inventory(t,m):
 	cell(kit,Loc.t("귀환석")+"   ·   5s",t.stones,not t.stones and not t.swift)
 	cell(kit,Loc.t("강화 귀환석")+"   ·   2s",t.swift)
 	var actions = row(m)
-	button(m,actions,Loc.t("사다리 제작   ·   목재 %d / 5") % g.building.wood,t.craft.bind(0)).disabled = not t.craftable(0)
+	button(m,actions,Loc.t("사다리 제작   ·   목재 %d / 5") % g.building.wood,t.craft.bind(0),g.guide.teach_craft()).disabled = not t.craftable(0)
 	if t.stones+t.swift:
 		button(m,actions,Loc.t("R %d초   ·   귀환석 전환") % t.duration(),t.switch_stone).disabled = not (t.swift and t.stones)
 	if g.lodge.inside and t.blueprint:
@@ -76,6 +76,8 @@ func inventory(t,m):
 			button(m,row(m),Loc.t("귀환석 제작   ·   수정 2 + 구리 1") if i==1 else Loc.t("강화 귀환석 제작   ·   귀환석 1 + 비취 1 + 자수정 1"),t.craft.bind(i)).disabled = not t.craftable(i)
 	m.info.text = g.guide.return_tip()
 	if g.lodge.inside and not t.blueprint: m.info.text = Loc.t("철물점에서 귀환석 설계도를 구매하세요")
+	elif g.guide.teach_craft(): m.info.text = Loc.t("목재 5개로 사다리 1개 제작 · 최대 %dm") % t.LENGTH
+	elif g.guide.learning() and t.stock and not t.underground(): m.info.text = Loc.t("지하에서 Z로 설치하고 W로 오르세요")
 	elif not t.underground() and t.stock+t.swift+t.stones==0: m.info.text = Loc.t("귀환 장비 없음   ·   계단처럼 파고 W + Space로 올라오세요")
 
 func routes(t,m):
@@ -126,7 +128,7 @@ func shop(t,m):
 		var title = Loc.t(t.NAMES[i])+"   ·   %dm" % t.LIMITS[i+1]
 		var cost = g.social.price(4,t.PRICES[i])
 		if i==t.tier:
-			Offer.new().attach(m.action,g,title,"   +   ".join(needs),cost,-1,true,Loc.t("재료 부족") if g.cash>=cost and not t.can_build() else "")
+			Offer.new().attach(m.action,g,title,"   +   ".join(needs),cost,preload("res://shop_symbol.gd").LIFT,true,Loc.t("재료 부족") if g.cash>=cost and not t.can_build() else "")
 		else:
 			var status = Loc.t("완성") if i<t.tier else "  +  ".join(needs)+"   ·   "+g.hud.money(cost)
 			button(m,row(m),title+"     "+status,m.refresh).disabled = true

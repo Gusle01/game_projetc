@@ -31,6 +31,7 @@ var opened = {}
 var buried = {}
 var page = 0
 var room = Node3D.new()
+var interior = preload("res://interior.gd").new()
 var display = Node3D.new()
 var gallery = preload("res://gallery_art.gd").new()
 var pet = Node3D.new()
@@ -49,6 +50,7 @@ func setup(owner):
 	room.add_child(gallery)
 	gallery.setup(game)
 	build()
+	game.refinery.art.build(game)
 	add_child(pet)
 	make_mole()
 	for i in expanded: extend_shop(i)
@@ -65,7 +67,7 @@ func setup(owner):
 	room.visible = inside
 	refresh_gallery()
 	place_pet(0)
-	game.box(self,Vector3(0,3.06,7.57),Vector3(2.65,0.58,0.16),"1f5054")
+	game.box(self,Vector3(0,3.06,7.57),Vector3(2.65,0.58,0.16),"1f5054").material_override = game.WOOD
 	placard(self,"전시실  ·  공방",Vector3(0,3.06,7.47),0.006,PI)
 
 func intact_cell(cell):
@@ -109,30 +111,34 @@ func placard(parent,text,pos,scale_value=0.005,angle=0.0):
 	label.rotation.y = angle
 
 func box(pos,dimensions,color,fixed=false):
-	return game.box(room,pos,dimensions,color,fixed)
+	var node = game.box(room,pos,dimensions,color,fixed)
+	match color:
+		"22505a","e5b881":
+			node.material_override = interior.surface(game,"436162" if color=="22505a" else "c2af93",false,true)
+		"985939","d99c58":
+			node.material_override = interior.surface(game,"ffdfbf",false,false,true)
+		"683d2b","794331","814329","753c2a":
+			node.material_override = interior.surface(game,"d3b092",true)
+		"623929","734532","643821":
+			node.material_override = interior.surface(game,"b99b86")
+		"e4ad59":
+			node.material_override.metallic = 0.7
+			node.material_override.roughness = 0.35
+	return node
 
 func build():
 	box(Vector3(0,-0.14,0),Vector3(14,0.28,12),"985939",true)
-	for j in range(-11,12):
-		box(Vector3(0,0.002,j*0.5),Vector3(14,0.008,0.48),"ac6f48" if j%2 else "b87c50")
 	box(Vector3(0,4.6,0),Vector3(14,0.24,12),"623929",true)
 	for side in [-1,1]:
 		box(Vector3(0,2.25,side*6),Vector3(14,4.5,0.24),"22505a",true)
 		box(Vector3(side*7,2.25,0),Vector3(0.25,4.5,12),"e5b881",true)
 		for j in range(-3,4):
+			if side==1 and j==0: continue
 			box(Vector3(j*2.2,2.25,side*5.78),Vector3(0.16,4.5,0.22),"683d2b")
 		for z in [-4,0,4]:
 			box(Vector3(side*6.8,2.3,z),Vector3(0.25,4.6,0.27),"794331")
-			box(Vector3(0,4.35,z),Vector3(13.8,0.23,0.25),"734532")
-		for z in [-2,2]:
-			var light = OmniLight3D.new()
-			room.add_child(light)
-			light.position = Vector3(side*3,3.55,z)
-			light.light_color = Color("ffe0b0")
-			light.omni_range = 7.4
-			light.light_energy = 1.15
-			box(light.position+Vector3.UP*0.32,Vector3(0.55,0.38,0.55),"ffd579").material_override.emission_enabled = true
-	box(Vector3(0,1.35,5.77),Vector3(1.9,2.7,0.23),"824736")
+			if side==1: box(Vector3(0,4.35,z),Vector3(13.8,0.23,0.25),"734532")
+	interior.build(self)
 	placard(room,"마당으로",Vector3(0,2,5.59),0.006,PI)
 	box(Vector3(0,3.32,-5.55),Vector3(6.7,0.95,0.21),"643821")
 	placard(room,"지 하   발 굴   박 물 관",Vector3(0,3.43,-5.36),0.009)
@@ -145,7 +151,7 @@ func build():
 	box(Vector3(5.67,1.19,1.05),Vector3(1.94,0.13,3.5),"d99c58")
 	placard(room,"제작대",Vector3(5.7,2.1,0.9),0.006,-PI/2)
 	for i in 3:
-		var ore = game.deposits.model(i)
+		var ore = game.deposits.loot_model(i)
 		room.add_child(ore)
 		ore.position = Vector3(5.5,1.55,i)
 	for i in 3:
@@ -179,12 +185,25 @@ func refresh_gallery():
 			placard(display,Loc.t("미발견"),p+Vector3(0,0.55,0.69),0.004)
 			continue
 		var id = ids[index]
-		var model = replica(id)
+		var serial = game.quality.exhibits.get(id,0)
+		var record = game.quality.certificates.get(serial)
+		var model
+		if record and record.has("gem"): model = preload("res://gem_cut.gd").model(game,record)
+		else: model = replica(id) if not record else game.deposits.graded(id,record.grade,game.assay.source(record.tag))
+		if record:
+			for part in [model]+model.get_children():
+				part.visibility_range_end = 0.0
+				if not record.has("gem") and part.material_override is ShaderMaterial: part.set_instance_shader_parameter("brushed",1.0)
 		display.add_child(model)
 		gallery.exhibited.append(model)
 		model.position = p+Vector3.UP*1.8
 		model.scale *= 1.55
-		placard(display,game.LOOT[id],p+Vector3(0,0.55,0.69),0.004)
+		var caption = game.LOOT[id]
+		if record:
+			caption += "  ·  "+game.quality.label(record.grade)+"\n%d g   /   %.1f%%"%[record.lot.x,100.0*record.lot.y/record.lot.x]
+		if record and record.has("gem"):
+			caption = game.LOOT[id]+"  ·  %d g\n"%record.gem.grams+preload("res://gem_cut.gd").name_of(record.gem.style)
+		placard(display,caption,p+Vector3(0,0.55,0.69),0.003 if record else 0.004)
 	placard(display,Loc.t("도감 복제품   ·   %d종    /    G  다음 전시") % ids.size(),Vector3(0,2.98,-5.32),0.0048)
 
 func replica(id):
@@ -313,14 +332,7 @@ func expand(i):
 
 func extend_shop(i):
 	game.village.crowns[i].position.y += 1.3
-	var p = game.shops[i]
-	var color = game.COLORS[i]
-	game.box(self,p+Vector3.UP*4.12,Vector3(3.55,1.65,2.65),color)
-	game.box(self,p+Vector3.UP*5.04,Vector3(3.94,0.25,3.05),"6b4036")
-	for x in [-1,0,1]:
-		game.box(self,p+Vector3(x,4.33,1.35),Vector3(0.82,0.86,0.09),"512d2d")
-		game.village.glow(p+Vector3(x,4.33,1.42),Vector3(0.64,0.68,0.06))
-		game.box(self,p+Vector3(x,4.33,1.47),Vector3(0.055,0.73,0.05),"5d3e29")
+	game.village.kit.loft(i)
 
 const Parts = preload("res://character.gd")
 var body = Node3D.new()

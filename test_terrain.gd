@@ -8,7 +8,9 @@ func triangles(terrain):
 	for index in terrain.sections:
 		var mesh = terrain.sections[index][0].mesh
 		if not mesh: continue
-		var vertices = mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		var arrays = mesh.surface_get_arrays(0)
+		var vertices = PackedVector3Array()
+		for id in arrays[Mesh.ARRAY_INDEX]: vertices.append(arrays[Mesh.ARRAY_VERTEX][id])
 		var collision = terrain.sections[index][1].shape.get_faces()
 		assert(vertices==collision)
 		for i in range(0,vertices.size(),3):

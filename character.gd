@@ -1,20 +1,27 @@
 extends Node3D
 
-const SKIN = ["f3bc8a","c98562","f9c386","e2ac7e","ae704b","dba373","efbb96","cb8861"]
-const HAIR = ["85412b","302532","ce7641","d4d3bd","322438","573327","543321","453139"]
-const COATS = ["e78735","347482","cc5255","7563aa","39445a","e19131","3f9a82","ac5f42"]
-var head = Node3D.new()
-var eyes = []
-var arms = []
+# Vertex bone indices are baked in this order. Joint positions are stored
+# in model space on each resident's ArrayMesh, in metres.
+enum { ROOT, CHEST, HEAD, JAW, UPPER_LIDS, LOWER_LIDS, BROWS, LEFT, LEFT_ELBOW, RIGHT, RIGHT_ELBOW }
+const JOINTS = ["Root","Chest","Head","Jaw","UpperLids","LowerLids","Brows","LeftArm","LeftElbow","RightArm","RightElbow"]
+const PARENTS = [-1,ROOT,CHEST,HEAD,HEAD,HEAD,HEAD,CHEST,LEFT,CHEST,RIGHT]
+const MODELS = [
+	preload("res://settlement/resident0.res"),preload("res://settlement/resident1.res"),
+	preload("res://settlement/resident2.res"),preload("res://settlement/resident3.res"),
+	preload("res://settlement/resident4.res"),preload("res://settlement/resident5.res"),
+	preload("res://settlement/resident6.res"),preload("res://settlement/resident7.res")
+]
+var rig = Skeleton3D.new()
+var model = MeshInstance3D.new()
 var age = 0.0
 var phase = 0.0
-var mouth
 var speaking = 0.0
 var quiet = false
-var brows = []
 var gesture = 0.0
 var settings
 var greeted = false
+var gaze = Vector2.ZERO
+var pose_elapsed = 0.0
 
 static func ball(parent,pos,dims,col):
 	var mesh = SphereMesh.new()
@@ -33,91 +40,68 @@ static func ball(parent,pos,dims,col):
 
 func build(i):
 	phase = i*1.74
-	var coat = COATS[i]
-	var hair = HAIR[i]
-	var skin = SKIN[i]
-	add_child(head)
-	head.position.y = 1.48
-	ball(self,Vector3(0,0.88,0),Vector3(0.71,0.92,0.52),coat)
-	ball(self,Vector3(0,1.2,0),Vector3(0.59,0.16,0.54),"ffd16e" if i%2 else "497877")
-	ball(self,Vector3(0,0.91,0.16),Vector3(0.46,0.6,0.27),"f5ddac" if i in [2,3] else "423b42")
-	ball(head,Vector3.ZERO,Vector3(0.71,0.66,0.65),skin)
-	ball(head,Vector3(0,0.1,-0.09),Vector3(0.76,0.63,0.61),hair)
-	ball(head,Vector3(0,-0.048,0.323),Vector3(0.09,0.066,0.056),"c47750")
-	mouth = ball(head,Vector3(0,-0.131,0.30),Vector3(0.109,0.038,0.029),"7c3740")
-	for side in [-1,1]:
-		ball(self,Vector3(side*0.16,0.39,0),Vector3(0.275,0.73,0.31),"284052")
-		ball(self,Vector3(side*0.17,0.12,0.06),Vector3(0.32,0.25,0.46),"4e3733")
-		var arm = Node3D.new()
-		add_child(arm)
-		arms.append(arm)
-		arm.position = Vector3(0.33*side,1.11,0)
-		ball(arm,Vector3(0,-0.16,0),Vector3(0.25,0.51,0.26),coat)
-		ball(arm,Vector3(0,-0.4,0.03),Vector3(0.22,0.23,0.23),skin)
-		ball(head,Vector3(0.335*side,0,0),Vector3(0.12,0.165,0.18),skin)
-		ball(head,Vector3(side*0.19,-0.07,0.265),Vector3(0.106,0.04,0.025),"ed906d")
-		var eye = Node3D.new()
-		eyes.append(eye)
-		head.add_child(eye)
-		eye.position = Vector3(0.126*side,0.012,0.303)
-		ball(eye,Vector3.ZERO,Vector3(0.065,0.094,0.046),"261e26")
-		ball(eye,Vector3(-0.009,0.017,0.021),Vector3.ONE*0.018,"fff5df")
-		var brow = ball(head,Vector3(0.125*side,0.105,0.29),Vector3(0.114,0.036,0.036),hair)
-		brow.rotate_z(side*0.12)
-		brows.append(brow)
-		ball(head,Vector3(side*0.051,-0.122,0.299),Vector3(0.044,0.023,0.024),"7c3740").rotate_z(side*0.58)
-		ball(arm,Vector3(0,-0.305,0.01),Vector3(0.242,0.115,0.237),"ffd88e")
-		ball(self,Vector3(side*0.122,1.157,0.24),Vector3(0.26,0.16,0.108),["457677","ffd168","cf354a","765099","e59544"][i%5]).rotate_z(side*0.34)
-		if i in [0,3,7]:
-			var rim = TorusMesh.new()
-			rim.inner_radius = 0.088
-			rim.outer_radius = 0.101
-			rim.rings = 18
-			rim.ring_segments = 5
-			var frame = ball(head,Vector3(0.118*side,0.01,0.335),Vector3.ONE,"412c27")
+	add_child(rig)
+	model.mesh = MODELS[i]
+	var positions = []
+	for p in model.mesh.get_meta("joints"):
+		positions.append(Vector3(p[0],p[1],p[2]))
+	for j in JOINTS.size():
+		rig.add_bone(JOINTS[j])
+		var offset = positions[j]
+		if j!=ROOT:
+			rig.set_bone_parent(j,PARENTS[j])
+			offset -= positions[PARENTS[j]]
+		rig.set_bone_rest(j,Transform3D(Basis.IDENTITY,offset))
+	rig.reset_bone_poses()
+	model.skin = rig.create_skin_from_rest_transforms()
+	model.skeleton = NodePath("..")
+	rig.add_child(model)
+	var skin = model.mesh.surface_get_material(0).duplicate()
+	skin.albedo_color = Color("f5e6da")
+	skin.roughness = 0.64
+	skin.metallic_specular = 0.30
+	model.set_surface_override_material(0,skin)
+	var cloth = model.mesh.surface_get_material(1).duplicate()
+	cloth.albedo_color = Color(["edc39c","91b9cb","ffd5b6","aecee5","f2b076","b7c8a4","9dd1be","cca57d"][i])
+	cloth.albedo_color = cloth.albedo_color.lerp(Color("b99e82"),0.16)
+	cloth.roughness = 0.88
+	cloth.metallic_specular = 0.22
+	model.set_surface_override_material(1,cloth)
+	if i in [0,2,3]:
+		preload("res://apron.gd").attach(rig,{0:"834624",2:"e9cea0",3:"36594f"}[i])
+	headgear(i,positions[UPPER_LIDS]-positions[HEAD])
+	rest()
+
+func headgear(i,eye):
+	if i in [2,6]: return
+	var mount = BoneAttachment3D.new()
+	rig.add_child(mount)
+	mount.bone_name = "Head"
+	if i in [0,3]:
+		var rim = TorusMesh.new()
+		rim.rings = 32
+		rim.ring_segments = 6
+		rim.inner_radius = 0.023
+		rim.outer_radius = 0.025
+		for side in [-1,1]:
+			var x = side*eye.x
+			var frame = ball(mount,Vector3(x,0,eye.z+0.024),Vector3.ONE,"372a22")
 			frame.mesh = rim
 			frame.rotate_x(PI/2)
-		if i in [0,5]:
-			ball(head,Vector3(0.066*side,-0.092,0.326),Vector3(0.16,0.068,0.06),hair).rotate_z(-side*0.26)
-		if i in [1,6]:
-			ball(head,Vector3(side*0.326,-0.1,-0.06),Vector3(0.17,0.53,0.3),hair)
-	if i in [2,3]:
-		for j in range(-2,3):
-			ball(head,Vector3(j*0.137,0.34-abs(j)*0.036,0),Vector3(0.32,0.43,0.57),"fff2d9" if i==2 else hair)
+			ball(mount,Vector3(side*0.065,0,eye.z*0.57),Vector3(0.005,0.005,0.134),"382619").rotate_y(-side*0.15)
+		ball(mount,Vector3(0,0.004,eye.z+0.024),Vector3(0.024,0.004,0.006),"392a20")
 	else:
-		var color = "dfaa58" if i in [0,6,7] else coat
-		ball(head,Vector3(0,0.26,0),Vector3(0.81,0.47,0.77),color)
-		ball(head,Vector3(0,0.203,0.045),Vector3(1.04 if i==6 else 0.88,0.083,0.91),color)
-		ball(head,Vector3(0,0.28,0.32),Vector3(0.19,0.19,0.1),"fff1a5" if i!=6 else "f87470")
-
-	# Pins, braids, goggles and a work scarf distinguish the shopkeepers.
-	ball(self,Vector3(0,1.146,0.31),Vector3.ONE*0.102,"ffc456")
-	for j in 2: ball(self,Vector3(0,1.035-0.099*j,0.295),Vector3.ONE*0.042,"ffce77")
-	match i:
-		0,7:
-			ball(head,Vector3(0,0.251,0.01),Vector3(0.82,0.153,0.78),"924931")
-			ball(head,Vector3(0.22,0.33,0.34),Vector3(0.093,0.26,0.068),"77ccc2").rotate_z(-0.5)
-		1,5:
+		var paint = "b97425" if i!=1 else "334c52"
+		ball(mount,Vector3(0,0.068,-0.014),Vector3(0.208,0.168,0.25),paint)
+		ball(mount,Vector3(0,0.05,0.043),Vector3(0.211,0.014,0.214),paint)
+		ball(mount,Vector3(0,0.069,-0.013),Vector3(0.214,0.057,0.256),"332e28")
+		if i in [1,5]:
 			for side in [-1,1]:
-				ball(head,Vector3(side*0.136,0.288,0.345),Vector3(0.259,0.215,0.13),"3e3646")
-				ball(head,Vector3(side*0.136,0.292,0.389),Vector3(0.193,0.159,0.069),"61bbc4")
-				ball(head,Vector3(side*0.136-0.035,0.321,0.423),Vector3(0.066,0.036,0.018),"f8ffed")
-		2,6:
-			for side in [-1,1]:
-				for j in 3:
-					ball(head,Vector3(side*0.319,0.071-0.109*j,0.065),Vector3(0.13,0.174,0.22),hair)
-			if i==2: ball(head,Vector3(0,0.196,0),Vector3(0.804,0.125,0.77),"ce5250")
-			for j in 5:
-				var a = j*TAU/5
-				ball(head,Vector3(0.24+0.068*cos(a),0.21+0.068*sin(a),0.302),Vector3.ONE*0.099,"fff5d7")
-			ball(head,Vector3(0.24,0.21,0.351),Vector3.ONE*0.096,"ffb832")
-		3:
-			ball(head,Vector3(0,-0.211,0.177),Vector3(0.245,0.27,0.184),hair)
-			ball(head,Vector3(0,0.03,0.332),Vector3(0.065,0.029,0.021),"ffce69")
-		4:
-			ball(head,Vector3(0,0.26,0.03),Vector3(0.845,0.105,0.76),"e8973c")
-			for side in [-1,1]:
-				ball(head,Vector3(side*0.351,0.0,0),Vector3(0.15,0.308,0.295),"503e48")
+				ball(mount,Vector3(side*0.04,0.082,0.102),Vector3(0.083,0.065,0.054),"292521")
+				ball(mount,Vector3(side*0.04,0.082,0.115),Vector3(0.068,0.05,0.043),"587072")
+		else:
+			ball(mount,Vector3(0,0.085,0.11),Vector3.ONE*0.071,"34302a")
+			ball(mount,Vector3(0,0.085,0.132),Vector3(0.054,0.054,0.03),"ddd6b3")
 
 func speak(duration):
 	speaking = duration
@@ -125,22 +109,45 @@ func speak(duration):
 	if quiet: rest()
 
 func rest():
-	head.rotation = Vector3.ZERO
-	head.position.y = 1.48
-	mouth.scale = Vector3(0.109,0.038,0.029)
-	for eye in eyes: eye.scale.y = 1.0
-	for brow in brows: brow.position.y = 0.105
-	arms[0].rotation.x = -0.32
-	arms[1].rotation.z = 0.18
+	gaze = Vector2.ZERO
+	gesture = 0.0
+	rig.reset_bone_poses()
+	pose(0,0,0,0,0)
+
+func turn(j,angles):
+	rig.set_bone_pose_rotation(j,Quaternion.from_euler(angles))
+
+func shift(j,amount):
+	rig.set_bone_pose_position(j,rig.get_bone_rest(j).origin+Vector3.UP*amount)
+
+func pose(breath,look,nod,blink,voice):
+	# The torso shares large turns. Preserve the gaze heading at the neck.
+	var follow = 0.22*look*smoothstep(0.09,0.38,absf(look))
+	turn(CHEST,Vector3(-0.009*breath,follow,0))
+	turn(HEAD,Vector3(nod,look-follow,0.016*breath))
+	turn(JAW,Vector3(voice*0.086,0,0))
+	shift(UPPER_LIDS,-0.008*blink)
+	shift(LOWER_LIDS,0.003*blink)
+	shift(BROWS,0.003*voice)
+	var progress = 1.0-gesture
+	var wave = smoothstep(0.0,0.39,progress)*(1.0-smoothstep(0.55,1.0,progress))
+	var elbow = smoothstep(0.08,0.48,progress)*(1.0-smoothstep(0.61,1.0,progress))
+	turn(LEFT,Vector3(0.08,0,-0.66+wave*0.28))
+	turn(LEFT_ELBOW,Vector3(-0.2-elbow*0.97,-0.23,-0.19))
+	turn(RIGHT,Vector3(0.07,0,0.66+0.02*breath))
+	turn(RIGHT_ELBOW,Vector3(-0.17,0.23,0.19))
 
 func _process(dt):
-	if not is_visible_in_tree() or not get_viewport().get_camera_3d(): return
-	var offset = get_viewport().get_camera_3d().global_position-global_position
-	if offset.length_squared()>324: return
+	if not is_visible_in_tree(): return
+	var camera = get_viewport().get_camera_3d()
+	if not camera: return
+	var offset = camera.global_position-global_position
 	if settings and settings.reduced!=quiet:
 		quiet = settings.reduced
-		if quiet: rest()
-	if quiet: return
+		if quiet:
+			gesture = 0
+			rest()
+	if quiet or offset.length_squared()>324: return
 	if settings and offset.length_squared()<11.0 and not greeted:
 		greeted = true
 		gesture = 1.0
@@ -148,15 +155,20 @@ func _process(dt):
 	gesture = maxf(0,gesture-dt*0.87)
 	age += dt
 	speaking = maxf(0,speaking-dt)
-	var talking = minf(1,speaking*5)
-	mouth.scale.y = 0.038+talking*0.044*abs(sin(age*(13+phase*0.5)))
-	mouth.scale.x = 0.109+0.022*talking*cos(age*10)
-	for brow in brows: brow.position.y = 0.105+0.021*talking*(0.65+0.35*sin(age*8))
-	head.rotation.x = talking*0.09*sin(age*5+phase)
+	# Keep speech and close facial animation at full rate. Stagger idle
+	# updates at distance without slowing the gesture or blink clocks.
+	pose_elapsed += dt
+	var distance_sq = offset.length_squared()
+	if speaking<=0 and gesture<=0 and distance_sq>36:
+		var interval = 1.0/15 if distance_sq>100 else 1.0/30
+		if pose_elapsed<interval: return
+	var step = pose_elapsed
+	pose_elapsed = 0.0
 	var t = age+phase
-	head.position.y = 1.48+0.013*sin(t*2.4)
-	head.rotation.y = clampf(to_local(global_position+offset).x*0.15,-0.48,0.48)
-	head.rotation.z = 0.036*sin(t*1.4)+0.083*talking*sin(age*3.2)
-	for eye in eyes: eye.scale.y = 0.09 if fmod(t,4.15)<0.12 else 1.0
-	arms[0].rotation.x = -0.32+0.1*sin(t*2.2)
-	arms[1].rotation.z = 0.18+sin(PI*gesture)*(1.78+0.29*sin(t*14))
+	var talking = minf(1,speaking*5)
+	var cycle = fmod(t+1,4.15)
+	var blink = smoothstep(0.0,0.072,cycle)*(1.0-smoothstep(0.078,0.22,cycle))
+	var eye = to_local(camera.global_position)-rig.get_bone_global_rest(HEAD).origin
+	var target = Vector2(clampf(eye.x*0.15,-0.48,0.48),clampf(-atan2(eye.y,maxf(0.3,eye.z)),-0.16,0.18))
+	gaze = gaze.lerp(target,1.0-exp(-5.0*step))
+	pose(sin(t*2.1),gaze.x,gaze.y+talking*0.048*sin(age*5+phase),blink,talking*absf(sin(age*(13+phase*0.5))))

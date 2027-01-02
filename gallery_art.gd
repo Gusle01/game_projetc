@@ -7,7 +7,15 @@ var exhibited = []
 var age = 0.0
 
 func block(x,y,z,w,h,d,color):
-	return game.box(self,Vector3(x,y,z),Vector3(w,h,d),color)
+	var node = game.box(self,Vector3(x,y,z),Vector3(w,h,d),color)
+	if color in ["754836","83553b","754432","6a3e32","603926","6d4334"]:
+		node.material_override = game.lodge.interior.surface(game,"d0ac8e",h>maxf(w,d))
+	elif color in ["ddac5f","eaba6f","ffc765","bf793e","f3b95f","ffd870","ffc968"]:
+		node.material_override.metallic = 0.63
+		node.material_override.roughness = 0.36
+	elif color in ["225260","123340","203b42","ad4535"]:
+		node.material_override = game.lodge.interior.surface(game,color,false,true)
+	return node
 
 func setup(owner):
 	game = owner
@@ -42,7 +50,9 @@ func setup(owner):
 			var x = side*6.8
 			block(x,2.45,z,0.19,2.19,2.82,"6a3e32")
 			var glass = block(x-side*0.12,2.45,z,0.1,1.95,2.56,"a8deff")
-			glass.material_override.emission_enabled = true
+			glass.material_override = ShaderMaterial.new()
+			glass.material_override.shader = preload("res://lodge_glass.gdshader")
+			glass.material_override.set_shader_parameter("grain",preload("res://geology.res"))
 			panes.append(glass.material_override)
 			block(x-side*0.21,2.45,z,0.08,2.02,0.086,"754836")
 			block(x-side*0.21,2.45,z,0.08,0.082,2.59,"754836")
@@ -66,8 +76,9 @@ func update_light():
 	var color = Color("243660").lerp(Color("82cae6"),daylight)
 	color = color.lerp(Color("728aa9"),game.village.weather.rain*0.65)
 	for mat in panes:
-		mat.albedo_color = color
-		mat.emission = color*0.58
+		mat.set_shader_parameter("sky_color",color)
+		mat.set_shader_parameter("daylight",daylight)
+		mat.set_shader_parameter("rain",game.village.weather.rain)
 
 func _process(dt):
 	if not is_visible_in_tree() or game.menu.visible: return

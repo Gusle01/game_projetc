@@ -46,12 +46,15 @@ func shape(p,height,length_z):
 				space[p+Vector3i(x,y,z)] = true
 	return space
 
-func clear(p,space):
+func footprint(p,space):
 	var check = space.duplicate()
 	for x in range(-1,2):
 		check[p+Vector3i(x,1,-3)] = true
 		check[p+Vector3i(x,-1,-1)] = true
-	for c in check:
+	return check
+
+func clear(p,space):
+	for c in footprint(p,space):
 		if game.terrain.holes.has(c) or game.terrain.protected_cells.has(c): return false
 		if game.trail.seams.has(c) or game.risk.seams.has(c) or game.workshop.veins.has(c): return false
 		if game.lodge.buried.has(c) or game.deposits.collected.has(c): return false
@@ -156,13 +159,13 @@ func claim():
 	game.message(game.keys.text(note))
 	game.SaveData.write(game)
 
-func chain(removed,fallen):
+func chain(removed,fallen,power):
 	for cell in removed:
 		if not seams.has(cell): continue
 		cracks[seams[cell]].hide()
 		for other in seams:
 			if seams[other]==seams[cell] and game.terrain.solid(other):
-				removed.append_array(game.terrain.excavate(Vector3(other),0.55,fallen))
+				removed.append_array(game.terrain.excavate(Vector3(other),0.55,fallen,power))
 		if not game.tool.reduced: game.trail.burst(Vector3(cell))
 		game.sound.play("vein")
 		return
