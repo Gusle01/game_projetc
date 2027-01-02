@@ -12,6 +12,9 @@ static var EFFECTS:
 
 const COST = [350,500,550,450,250,300]
 const MAX_LEVEL = 4
+const DEPTH_RELIEF = 0.25
+const SPEED_GAIN = 0.12
+const RADIUS_GAIN = 0.15
 var levels = [0,0,0,0,0,0]
 var appraisals = 0
 var events = {}
@@ -43,7 +46,7 @@ func upgrade(i):
 
 func delay(depth,tool_id=game.equipped):
 	var hard = clampf((depth-48.0)/152,0,1)
-	return game.DELAYS[tool_id]*(1+hard*(1-levels[0]*0.25))/(1+0.12*levels[1])
+	return game.DELAYS[tool_id]*(1+hard*(1-levels[0]*DEPTH_RELIEF))/(1+SPEED_GAIN*levels[1])
 
 func appraise():
 	var slot = game.bag.find(game.Catalog.SEALED)

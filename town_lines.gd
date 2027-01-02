@@ -17,7 +17,10 @@ static func greeting(g,i):
 		0:
 			if g.bag.has(29): return Loc.t("잠깐, 봉인이 남아 있네! 팔기 전에 감정부터 해 볼까?")
 			if g.orders.ready(): return Loc.t("주문한 물건이 다 왔군! 납품 의뢰에서 정산하자고.")
-			if g.total()>0: return Loc.t("저울 눈금이 딱 맞네. 보관분을 빼면 %d원이야.") % g.total()
+			if g.total()>0:
+				if g.travel.debt>0: return Loc.t("구조비를 먼저 정산하고 남은 돈을 줄게.")
+				if g.reserved_count()>0: return Loc.t("챙겨 둔 건 뺐어. 나머지만 저울에 올렸지.")
+				return Loc.t("어떤 걸 팔까? 남길 건 자물쇠로 표시해 줘.")
 			if not g.bag.is_empty(): return Loc.t("모두 따로 챙겨 뒀구나. 보관할 건 그대로 가져가.")
 			if g.guide.sold and not g.steel and not g.drill and g.cash>=g.social.price(1,g.PRICES.steel): return Loc.t("이제 옆집 단비를 찾아봐. 강철 곡괭이를 살 수 있겠어!")
 			if not g.guide.sold: return Loc.t("마당에서 하나만 캐 와 봐. 첫 거래는 내가 맡지!")

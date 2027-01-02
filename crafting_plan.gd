@@ -1,5 +1,6 @@
 extends PanelContainer
 
+const Palette = preload("res://ui_skin.gd")
 const Loc = preload("res://locales.gd")
 
 var menu
@@ -14,8 +15,9 @@ func setup(owner):
 	menu = owner
 	size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	custom_minimum_size.x = 364
-	var frame = menu.style("102f39",22)
-	frame.set_border_width_all(2)
+	var frame = menu.style(Palette.PANEL,8)
+	frame.set_border_width_all(1)
+	frame.border_width_top = 3
 	frame.border_color = Color("65bbac")
 	frame.content_margin_top = 22
 	frame.content_margin_bottom = 22
@@ -35,7 +37,7 @@ func setup(owner):
 		b.custom_minimum_size.y = 94
 		b.add_theme_font_size_override("font_size",18)
 		b.pressed.connect(select.bind(i))
-		b.add_theme_stylebox_override("hover",menu.style("316b6f"))
+		b.add_theme_stylebox_override("hover",menu.style(Palette.HOVER))
 		b.add_theme_stylebox_override("disabled",menu.style("193c43"))
 		b.add_theme_color_override("font_disabled_color",Color("acceca"))
 	list.add_child(note)
@@ -57,7 +59,7 @@ func refresh():
 		var b = cards[i]
 		var active = h.tracked==i
 		b.disabled = h.made.has(i)
-		var bg = menu.style("185b52" if active else "1d424a")
+		var bg = menu.style("185b52" if active else Palette.ROW)
 		bg.set_border_width_all(2)
 		bg.border_color = Color("ffce69") if active else Color.TRANSPARENT
 		b.add_theme_stylebox_override("normal",bg)

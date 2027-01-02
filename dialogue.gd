@@ -12,6 +12,7 @@ var actor
 var game
 var current = -1
 var summary = preload("res://shop_summary.gd").new()
+const Palette = preload("res://ui_skin.gd")
 const ROLES = ["매입소 주인","철물점 주인","마을 제빵사","지질학자","승강기 기사"]
 const ACCENTS = ["ffc764","73dfce","ff9f93","d4b0ff","96caff","ffbc72","93e995","ffc580"]
 
@@ -91,9 +92,9 @@ func present(id,who,words):
 		more.position = Vector2(16,384)
 		more.size = Vector2(348,46)
 		for state in ["normal","hover","pressed"]:
-			var base = Color("102733").lerp(Color(ACCENTS[id]),0.18 if state=="normal" else 0.36)
-			more.add_theme_stylebox_override(state,box(base,9))
-			bond.add_theme_stylebox_override(state,box(base,9))
+			var base = Color(Palette.PANEL).lerp(Color(ACCENTS[id]),0.18 if state=="normal" else 0.36)
+			more.add_theme_stylebox_override(state,box(base,Palette.RADIUS))
+			bond.add_theme_stylebox_override(state,box(base,Palette.RADIUS))
 	custom_minimum_size.y = 612 if bond.visible else (458 if more.visible else 395)
 	queue_redraw()
 	if current!=id:
@@ -102,7 +103,7 @@ func present(id,who,words):
 		actor = preload("res://character.gd").new()
 		portrait.add_child(actor)
 		actor.build(id)
-		speaker.add_theme_stylebox_override("normal",box(ACCENTS[id],8))
+		speaker.add_theme_stylebox_override("normal",box(ACCENTS[id],Palette.RADIUS))
 		queue_redraw()
 	say(words)
 
@@ -139,29 +140,27 @@ func box(tint,radius):
 
 func _draw():
 	var accent = Color(ACCENTS[current]) if current>=0 else Color("65bbac")
-	var bg = box(Color("0e222e").lerp(accent,0.045),14)
-	bg.set_border_width_all(2)
-	bg.border_color = Color(ACCENTS[current]) if current>=0 else Color("65bbac")
+	var bg = box(Palette.PANEL,8)
+	bg.set_border_width_all(1)
+	bg.border_width_top = 3
+	bg.border_color = accent.darkened(0.26)
 	draw_style_box(bg,Rect2(Vector2.ZERO,size))
-	var center = Vector2(190,123)
-	draw_circle(center,105,Color("101819"))
-	draw_arc(center,105,0,TAU,96,accent,2,true)
-	draw_circle(center,90,Color("122d38").lerp(accent,0.28))
-	for i in 60:
-		var ray = Vector2.from_angle(i*TAU/60.0)
-		draw_line(center+ray*(91 if i%5==0 else 96),center+ray*101,accent,2,true)
-	for x in [25,355]:
-		draw_circle(Vector2(x,25),5,Color("b89761"))
-		draw_line(Vector2(x-3,27),Vector2(x+3,23),Color("483e30"),2,true)
+	# A quiet portrait plate sets the speaker apart from the transaction panel.
+	draw_style_box(box(Color(Palette.INSET).lerp(accent,0.08),Palette.RADIUS),Rect2(16,16,348,199))
+	draw_circle(Vector2(190,126),89,Color(Palette.PANEL).lerp(accent,0.17))
+	for x in [29,351]:
+		var dir = 1 if x<190 else -1
+		draw_line(Vector2(x,29),Vector2(x+dir*20,29),accent,2)
+		draw_line(Vector2(x,29),Vector2(x,45),accent,2)
 	var cream = Color("fff4d8")
 	draw_colored_polygon(PackedVector2Array([Vector2(80,228),Vector2(74,191),Vector2(117,228)]),cream)
-	draw_style_box(box("fff4d8",9),Rect2(16,215,348,160))
+	draw_style_box(box("fff4d8",Palette.RADIUS),Rect2(16,215,348,160))
 	if not summary.visible: return
 	var font = ThemeDB.fallback_font
 	var px = 16
 	var role = Loc.t(ROLES[current])
-	while px>11 and font.get_string_size(role,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x>82: px -= 1
-	draw_string(font,Vector2(12,51),role,HORIZONTAL_ALIGNMENT_LEFT,82,px,accent)
+	while px>11 and font.get_string_size(role,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x>101: px -= 1
+	draw_string(font,Vector2(30,70),role,HORIZONTAL_ALIGNMENT_LEFT,101,px,accent)
 	var rank = game.social.rank(current)
 	var points = game.social.points[current]
 	var next = game.social.STEPS[mini(3,rank+1)]

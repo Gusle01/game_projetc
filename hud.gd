@@ -31,7 +31,7 @@ func _ready():
 	panel.shadow_color = Color("090c0e85")
 	panel.shadow_size = 3
 	panel.shadow_offset = Vector2(0,3)
-	panel.set_corner_radius_all(9)
+	panel.set_corner_radius_all(Palette.RADIUS)
 	panel.set_border_width_all(1)
 	panel.border_color = Color(Palette.LINE)
 
@@ -56,16 +56,19 @@ func money(amount):
 	for i in range(digits.length()-3,0,-3): digits = digits.insert(i,",")
 	return digits+"원" if Loc.language=="ko" else "₩"+digits
 
+func focus_ground():
+	return game.camera.rotation.x < -1.20 and not game.lodge.inside and game.building.selecting<0 and not game.blasting.armed
+
 func gauge(x,label,value,fraction,fill,warning):
-	draw_style_box(panel,Rect2(x,20,283,68 if compact else 100))
+	draw_style_box(panel,Rect2(x,20,283,62 if compact or (focus_ground() and game.stamina>20) else 96))
 	var tint = Palette.ALERT if warning else fill.bg_color
 	var edge = x+264
 	var span = font.get_string_size(value,HORIZONTAL_ALIGNMENT_LEFT,-1,23).x
 	fit_caption(x+46,51,edge-span-x-54,label,tint,19)
 	right_label(edge,52,value,"fff6ef" if warning else "f5fffc",23)
-	draw_style_box(track,Rect2(x+19,63,245,9))
+	draw_style_box(track,Rect2(x+19,63,245,6))
 	if fraction>0:
-		draw_style_box(danger if warning else fill,Rect2(x+19,63,clampf(245*fraction,5,245),9))
+		draw_style_box(danger if warning else fill,Rect2(x+19,63,clampf(245*fraction,5,245),6))
 
 func draw_stats():
 	var full = game.bag.size()>=game.capacity
@@ -78,10 +81,11 @@ func draw_stats():
 	draw_line(Vector2(996,44),Vector2(1010,44),Color("8d5c36"),2)
 	draw_line(Vector2(1003,42),Vector2(1003,47),Color("694733"),3)
 	var depth = clampf(0.5-game.player.position.y,0,game.terrain.LIMIT)
-	if compact:
+	if compact or (focus_ground() and not low):
+		if not compact and slots.visible: draw_equipment()
 		if not game.lodge.inside and game.player.position.y<0:
-			draw_style_box(panel,Rect2(22,96,108,34))
-			right_label(113,119,"%.1f m"%depth,"bde8ec",17)
+			draw_style_box(panel,Rect2(22,88,108,34))
+			right_label(113,111,"%.1f m"%depth,"bde8ec",17)
 		return
 	var location = Loc.t("내 집") if game.lodge.inside else (Loc.t("지상") if depth<0.1 else "↓  %.1f m"%depth)
 	if low and game.bread>0:
@@ -169,6 +173,9 @@ func draw_hints():
 		var width = font.get_string_size(game.hint.text,HORIZONTAL_ALIGNMENT_LEFT,-1,18).x+44
 		draw_style_box(panel,Rect2(640-width/2,645,width,44))
 		return
+	if focus_ground() and game.bag.size()<game.capacity and game.stamina>20:
+		if game.guide.learning() and game.guide.starting_aim(): return
+		if game.swing>0 or game.tool.drilling or game.tool.windup>0: return
 	var pairs = shortcuts()
 	if pairs.is_empty(): return
 	var width = 16

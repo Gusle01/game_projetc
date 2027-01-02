@@ -95,7 +95,7 @@ var balance = Label.new()
 var title = Label.new()
 var info = Label.new()
 
-func style(color, radius=8):
+func style(color, radius=5):
 	var bg = StyleBoxFlat.new()
 	bg.bg_color = Color(color)
 	bg.set_corner_radius_all(radius)
@@ -223,8 +223,9 @@ func _ready():
 	center.minimum_size_changed.connect(fit_menu)
 	add_child(center)
 	card.custom_minimum_size = Vector2(570,0)
-	var frame = style(Palette.PANEL,16)
-	frame.set_border_width_all(2)
+	var frame = style(Palette.PANEL,8)
+	frame.set_border_width_all(1)
+	frame.border_width_top = 3
 	frame.border_color = Color(Palette.LINE)
 	frame.shadow_size = 18
 	frame.shadow_offset = Vector2(0,6)
@@ -854,7 +855,9 @@ func refresh_content():
 	if shop==0 and not game.workshop.cargo.is_empty():
 		choice(Loc.t("창고 물건 확인   ·   %d개   /   %d원") % [game.workshop.cargo.size(),game.workshop.quote()],workbench.open.bind(self,2))
 	if shop==0:
-		info.text = Loc.t("판매할 물건이 없습니다") if game.bag.is_empty() else Loc.t("판매 예정 금액   %d원") % gross
+		info.text = Loc.t("판매할 물건이 없습니다") if game.bag.is_empty() else ""
+		if gross>0 and (game.travel.debt>0 or game.social.premium()>0):
+			info.text = Loc.t("정산 내역")
 		if gross==0 and not game.bag.is_empty():
 			info.text = Loc.t("판매할 일반 품목이 없어요. 희귀 품목과 고품질 광석은 남겨 둡니다." if common_only else "모두 보관 중   ·   Tab 제작 목표   /   Q 납품 의뢰")
 		if not common_only and game.bag.has(game.Catalog.SEALED) and not game.held.has(game.Catalog.SEALED):
@@ -866,10 +869,10 @@ func refresh_content():
 		options.add_child(links)
 		choice(Loc.t("탐험 준비"),game.travel.open.bind(0,true),links).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		choice(Loc.t("창고 관리"),workbench.open.bind(self,2),links).size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		info.text = Loc.t("체력 %d / %d     ·     빵 %d개     ·     판매 예정  %s") % [game.stamina,game.maximum,game.bread,game.hud.money(gross)]
+		info.text = Loc.t("체력 %d / %d     ·     빵 %d개     ·     실수령액 %s") % [game.stamina,game.maximum,game.bread,game.hud.money(maxi(0,gross-game.travel.debt))]
 	if shop in [-1,0] and game.social.premium()>0 and gross>0:
 		info.text += Loc.t("   ·   매입 보너스 %d%% 포함") % game.social.premium()
-	if shop in [-1,0] and game.travel.debt>0:
+	if shop==0 and game.travel.debt>0:
 		info.text += Loc.t("   ·   구조비 −%d원") % mini(gross,game.travel.debt)
 	var sale_key = "[Enter]" if game.keys.code_for(KEY_E)<0 else "[E]"
 	action.text = sale_key+"   "+game.sale_offer(common_mode()) if shop==0 else Loc.t("빵 먹기   ·   체력 +60")

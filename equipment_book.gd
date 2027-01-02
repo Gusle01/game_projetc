@@ -2,10 +2,11 @@ extends Control
 
 const Loc = preload("res://locales.gd")
 
-const GOLD = Color("ffcf77")
-const MINT = Color("73e6c1")
+const Palette = preload("res://ui_skin.gd")
+const GOLD = Color(Palette.GOLD)
+const MINT = Color(Palette.MINT)
 const PAPER = Color("fff5df")
-const DIM = Color("abc9cf")
+const DIM = Color(Palette.MUTED)
 const RED = Color("ff9784")
 var menu
 var g
@@ -45,7 +46,7 @@ func open(i):
 	confirming = false
 	menu.show_page(menu.BOOK)
 
-func rect(x,y,w,h,c,r=12):
+func rect(x,y,w,h,c,r=6):
 	var box = StyleBoxFlat.new()
 	box.bg_color = Color(c)
 	box.set_corner_radius_all(r)
@@ -232,9 +233,9 @@ func attempt():
 		view.flash = 1.0
 
 func _draw():
-	rect(0,0,1050,650,"d7af73",24)
-	rect(2,2,1046,646,"0e2632",22)
-	rect(300,10,740,630,"163744",19)
+	rect(0,0,1050,650,Palette.LINE,9)
+	rect(2,2,1046,646,Palette.PANEL,8)
+	rect(300,10,740,630,Palette.ROW,6)
 	words(30,46,Loc.t("장비 도감"),GOLD,26)
 	if index<4 and not inspecting and not etching:
 		draw_tool()
@@ -250,7 +251,7 @@ func _draw():
 	if inspecting:
 		words(660,54,Loc.t("외형 비교   /   실제 장비는 유지됩니다"),MINT,17)
 		words(330,103,Loc.t("드래그로 회전   ·   ← → 단계 비교   ·   Esc 돌아가기"),DIM,18)
-		rect(330,136,689,330,"102c39")
+		rect(330,136,689,330,Palette.PANEL)
 		var conditions = g.Rules.description(index)
 		if index==1 and f.pick.tier>0:
 			conditions = Loc.t("현무암 채굴") if g.Rules.power(1,sample,f.pick.tier)==g.Rules.HARD else Loc.t("흑요석 채굴")
@@ -265,14 +266,18 @@ func _draw():
 	rect(330,76,139,37,"205551",10)
 	draw_string(font,Vector2(330,101),tag,HORIZONTAL_ALIGNMENT_CENTER,139,20,MINT)
 	var effect = Loc.t("모든 장비 강화 성공률 +10%p   ·   영구 적용")
-	if index<7: effect = g.progress.EFFECTS[index-4]
-	words(488,101,effect,PAPER,19)
+	if index<7:
+		var label = Loc.t(["심층 지연 감소","속도 보너스","반경 보너스"][index-4])
+		var next = mini(lv+1,f.limit(index))
+		effect = label+"   "+passive_value(index,lv)
+		if not done: effect += "   →   "+passive_value(index,next)
+	text_fit(488,101,522,effect,PAPER,19)
 	words(330,139,Loc.t("장비를 바꿔도 효과가 유지됩니다."),DIM,17)
 	if not done:
 		draw_recipe()
 		draw_chances()
 	else:
-		rect(330,163,689,135,"102c39")
+		rect(330,163,689,135,Palette.PANEL)
 		words(352,202,Loc.t("브로치 제작 완료") if index==7 else Loc.t("모든 단계 강화 완료"),GOLD,22)
 		words(352,240,Loc.t("현재 효과가 적용되어 있어요."),MINT,19)
 		words(352,275,Loc.t("장신구로 받는 강화 성공률 보너스   +%d%%p") % f.bonus(),DIM,17)
@@ -292,8 +297,8 @@ func _draw():
 		words(332,549,Loc.t("유지·하락 시 다음 성공률 +10%p   ·   성공하면 초기화") if index!=7 else Loc.t("제작하면 자동으로 착용합니다."),DIM,17)
 
 func draw_recipe():
-	rect(330,156,444,132,"0d2935")
-	rect(786,156,233,132,"0d2935")
+	rect(330,156,444,132,Palette.INSET)
+	rect(786,156,233,132,Palette.INSET)
 	words(349,185,Loc.t("필요 재료"),GOLD,18)
 	words(502,184,Loc.t("사용 가능 / 필요"),DIM,15)
 	words(648,184,Loc.t("획득 위치"),DIM,15)
@@ -321,7 +326,7 @@ func draw_recipe():
 	words(805,239,Loc.t("잔액  ")+g.hud.money(g.cash-cost) if enough else g.hud.money(cost-g.cash)+Loc.t(" 부족"),MINT if enough else RED,16)
 
 func draw_chances():
-	rect(330,300,689,119,"102c39")
+	rect(330,300,689,119,Palette.PANEL)
 	if index==7:
 		words(350,338,Loc.t("제작 성공률    100%"),MINT,21)
 		words(350,375,Loc.t("브로치는 한 번만 제작하면 모든 강화에 적용됩니다."),PAPER,17)
@@ -358,9 +363,24 @@ func text_fit(x,y,w,value,tint,px=17,align=HORIZONTAL_ALIGNMENT_LEFT):
 	while px>11 and font.get_string_size(value,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x>w: px -= 1
 	draw_string(font,Vector2(x,y),value,align,w,px,tint)
 
+func passive_value(slot,rank):
+	match slot:
+		4: return "%d%%"%roundi(rank*g.progress.DEPTH_RELIEF*100)
+		5: return "+%d%%"%roundi(rank*g.progress.SPEED_GAIN*100)
+		6: return "+%.2f m"%(rank*g.progress.RADIUS_GAIN)
+	return ""
+
 func tool_stats(rank):
 	var depth = maxf(0,-g.player.position.y)
 	return [g.dig_interval(depth,index,rank),g.dig_radius(index,rank),g.workshop.stamina_cost(index,rank)]
+
+# Report the change in the same units and precision as the displayed values.
+func stat_change(row,before,after):
+	var scale = [1000,100,1][row]
+	var diff = roundi(after*scale)-roundi(before*scale)
+	if diff==0: return "—"
+	var value = float(abs(diff))/scale
+	return ("+" if diff>0 else "−")+([Loc.t("%.3f초"),"%.2f m","%d"][row]%value)
 
 func show_rank(rank):
 	sample = rank
@@ -380,33 +400,39 @@ func draw_tool():
 	var done = lv==f.limit(index)
 	text_fit(324,54,224,g.engraving.title(index),PAPER,24)
 	text_fit(718,53,134,g.hud.money(g.cash),GOLD,18,HORIZONTAL_ALIGNMENT_RIGHT)
-	rect(320,78,286,222,"0c2531")
+	rect(320,78,286,222,Palette.INSET)
 	text_fit(332,104,137,Loc.t("보유 단계") if sample==lv and f.owned(index) else Loc.t("미리보기"),MINT if sample==lv else GOLD,15)
 	text_fit(465,104,129,"+%d  "%sample+g.tool.FINISH[sample],GOLD,15,HORIZONTAL_ALIGNMENT_RIGHT)
 	text_fit(330,289,266,Loc.t("드래그로 회전"),DIM,14,HORIZONTAL_ALIGNMENT_CENTER)
-	rect(616,78,403,147,"0c2531")
+	rect(616,78,403,147,Palette.INSET)
 	var current = tool_stats(lv)
 	var future = tool_stats(mini(lv+1,f.limit(index)))
-	text_fit(632,105,118,Loc.t("장비 성능"),PAPER,17)
-	text_fit(758,105,105,Loc.t("현재 +%d")%lv,DIM,16,HORIZONTAL_ALIGNMENT_RIGHT)
-	text_fit(890,105,112,Loc.t("최고 단계") if done else Loc.t("성공 +%d")%(lv+1),MINT,16,HORIZONTAL_ALIGNMENT_RIGHT)
-	draw_line(Vector2(632,114),Vector2(1003,114),Color("365260"),1)
+	text_fit(628,105,95,Loc.t("장비 성능"),PAPER,16)
+	text_fit(726,105,85,Loc.t("현재 +%d")%lv,DIM,15,HORIZONTAL_ALIGNMENT_RIGHT)
+	if done:
+		text_fit(823,105,181,Loc.t("최고 단계"),GOLD,16,HORIZONTAL_ALIGNMENT_RIGHT)
+	else:
+		text_fit(818,105,91,Loc.t("성공 +%d")%(lv+1),PAPER,15,HORIZONTAL_ALIGNMENT_RIGHT)
+		text_fit(917,105,88,Loc.t("변화량"),MINT,15,HORIZONTAL_ALIGNMENT_RIGHT)
+	draw_line(Vector2(628,114),Vector2(1005,114),Color(Palette.LINE),1)
 	for i in 3:
-		var y = 143+i*33
+		var y = 140+i*33
 		var fmt = [Loc.t("%.3f초"),"%.2f m","%d"][i]
-		text_fit(632,y,122,Loc.t(["기준 간격","채굴 반경","소모 체력"][i]),DIM,16)
-		text_fit(758,y,105,fmt%current[i],PAPER,18,HORIZONTAL_ALIGNMENT_RIGHT)
+		var diff = stat_change(i,current[i],future[i])
+		var improved = future[i]>current[i] if i==1 else future[i]<current[i]
+		var accent = MINT if improved else RED
+		if diff!="—":
+			rect(916,y-20,94,27,"174139" if improved else "482c2b",4)
+		text_fit(628,y,95,Loc.t(["기준 간격","채굴 반경","소모 체력"][i]),DIM,16)
+		text_fit(726,y,85,fmt%current[i],PAPER,17,HORIZONTAL_ALIGNMENT_RIGHT)
 		if not done:
-			var changed = not is_equal_approx(current[i],future[i])
-			words(875,y,"→",MINT if changed else DIM)
-			text_fit(903,y,99,fmt%future[i],MINT if changed else DIM,18,HORIZONTAL_ALIGNMENT_RIGHT)
-		else:
-			text_fit(910,y,92,"—",DIM,18,HORIZONTAL_ALIGNMENT_RIGHT)
+			text_fit(818,y,91,fmt%future[i],PAPER if diff!="—" else DIM,17,HORIZONTAL_ALIGNMENT_RIGHT)
+			text_fit(920,y,85,diff,accent if diff!="—" else DIM,16,HORIZONTAL_ALIGNMENT_RIGHT)
 	if done:
 		rect(616,235,403,112,"123c40")
 		words(635,274,Loc.t("모든 단계 강화 완료"),GOLD,21)
 		text_fit(635,316,361,g.workshop.SKILLS[index],MINT,17)
-		rect(320,358,699,88,"102c39")
+		rect(320,358,699,88,Palette.PANEL)
 		words(337,395,Loc.t("내구도 %d%%")%f.service.durability(index),MINT,19)
 		text_fit(337,425,665,Loc.t("장신구로 받는 강화 성공률 보너스   +%d%%p")%f.bonus(),DIM)
 	else:
@@ -415,8 +441,8 @@ func draw_tool():
 		var amount = f.available(k)
 		var need = recipe[k]
 		var cost = f.cost(index)
-		rect(616,235,208,112,"0c2531")
-		rect(832,235,187,112,"0c2531")
+		rect(616,235,208,112,Palette.INSET)
+		rect(832,235,187,112,Palette.INSET)
 		text_fit(628,259,180,Loc.t("필요 재료"),GOLD,16)
 		text_fit(668,289,94,g.LOOT[k],PAPER,17)
 		text_fit(759,289,54,"%d/%d"%[amount,need],MINT if amount>=need else RED,17,HORIZONTAL_ALIGNMENT_RIGHT)
@@ -427,7 +453,7 @@ func draw_tool():
 		text_fit(846,259,158,Loc.t("강화 비용"),GOLD,16)
 		text_fit(846,291,158,g.hud.money(cost),PAPER if g.cash>=cost else RED,22)
 		text_fit(846,330,160,Loc.t("잔액  ")+g.hud.money(g.cash-cost) if g.cash>=cost else g.hud.money(cost-g.cash)+Loc.t(" 부족"),MINT if g.cash>=cost else RED,16)
-		rect(320,358,699,88,"102c39")
+		rect(320,358,699,88,Palette.PANEL)
 		var odds = f.odds(index)
 		var left = 336.0
 		for j in 3:

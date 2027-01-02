@@ -1153,6 +1153,9 @@ func animate(dt, swing, speed):
 	grip.rotation.z += 0.028*gait*cos(stride_phase)
 	var clearance = lowered*(1.0-smoothstep(0.0,0.40,maxf(windup,maxf(feed,swing))))
 	grip.position += Vector3(0.31,-0.09,0.0)*clearance
+	if kind==0:
+		# Only park an idle blade lower. Insertion and lifting keep their anchors.
+		grip.position += Vector3(0.058,-0.092,0.015)*clearance*lowered
 	grip.rotation.z -= 0.15*clearance
 	# The heavier head trails the shoulder as weight crosses to the other boot.
 	var inertia = gait*[0.74,0.94,1.18,1.23][kind]

@@ -811,7 +811,7 @@ func dig_interval(depth,tool_id=equipped,rank=forge.ranks[tool_id]):
 	return interval if interval>=knee else knee*0.6+interval*0.4
 
 func dig_radius(tool_id=equipped,rank=forge.ranks[tool_id]):
-	return RADII[tool_id]+0.15*progress.levels[2]+workshop.radius_bonus(tool_id,rank)
+	return RADII[tool_id]+progress.RADIUS_GAIN*progress.levels[2]+workshop.radius_bonus(tool_id,rank)
 
 func cut_interval(cell,required):
 	var depth = -cell.y

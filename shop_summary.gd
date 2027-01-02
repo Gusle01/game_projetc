@@ -68,12 +68,17 @@ func _draw():
 	var data = preview if preview else (receipt if receipt else fallback)
 	var recent = preview.is_empty() and not receipt.is_empty()
 	var tint = npc.ACCENTS[npc.current]
-	draw_style_box(npc.box("0b202b",10),Rect2(Vector2.ZERO,size))
+	draw_style_box(npc.box(Palette.INSET,Palette.RADIUS),Rect2(Vector2.ZERO,size))
 	if data.is_empty():
 		line(14,33,320,Loc.t("거래 안내"),tint,17)
 		line(14,66,320,Loc.t("상품을 가리키면 잔액 변화를 볼 수 있어요."),Palette.MUTED,16)
 		return
 	var delta = data[3]-data[2]
+	if g.menu.shop==0 and not recent and data==fallback:
+		line(14,25,320,Loc.t("판매 후 소지금"),Palette.MUTED,16)
+		line(14,56,320,g.hud.money(data[3]),Palette.MINT,24)
+		line(14,80,320,data[1],Palette.MUTED,15)
+		return
 	var sign_text = "−" if delta<0 else "+"
 	var shortfall = data[3]<0
 	line(14,24,188,Loc.t("최근 거래" if recent else "거래 미리보기"),Palette.MINT if recent else tint,16)

@@ -2,6 +2,17 @@ extends RefCounted
 
 # Korean source text → English, Japanese
 const TEXT = {
+	"체력 %d / %d     ·     빵 %d개     ·     실수령액 %s": ["HP %d / %d   ·   Bread × %d   ·   Net sale %s", "体力 %d / %d   ·   パン %d個   ·   手取り %s"],
+	"어떤 걸 팔까? 남길 건 자물쇠로 표시해 줘.": ["What are you selling? Lock anything you want to keep.", "何を売る？ 残したい品には鍵をかけてね。"],
+	"챙겨 둔 건 뺐어. 나머지만 저울에 올렸지.": ["I set your reserved items aside and weighed the rest.", "取り置きの分はよけて、残りだけ量ったよ。"],
+	"구조비를 먼저 정산하고 남은 돈을 줄게.": ["I'll deduct the rescue fee and pay you the rest.", "救助費を引いて、残りを渡すよ。"],
+	"심층 지연 감소": ["Depth penalty reduction", "深層の遅延軽減"],
+	"속도 보너스": ["Speed bonus", "速度ボーナス"],
+	"반경 보너스": ["Radius bonus", "半径ボーナス"],
+	"정산 내역": ["Settlement", "精算内訳"],
+	"판매 후 소지금": ["Balance after sale", "売却後の所持金"],
+	"판매 가능 / 보유량": ["Sellable / owned", "売却可 / 所持数"],
+	"변화량": ["Change", "変化量"],
 	"귀환": ["Return", "帰還"],
 	"위쪽에서 Z 연장": ["Z at the top · Extend", "上端で Z 延長"],
 	"지상까지 연장 필요": ["Short of the surface", "地上まで延長が必要"],

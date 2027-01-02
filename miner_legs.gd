@@ -110,6 +110,9 @@ func update_pose(g,dt):
 	var shift = 0.0 if tool.reduced else clampf(tool.transfer,-0.5,1.0)
 	var bend = 0.0 if tool.reduced else tool.crouch
 	var turn = 0.0 if tool.reduced else tool.twist*(-1.0 if tool.kind==1 else 1.0)
+	# Shift the visual stance behind the aim ray when leaning over a shaft.
+	# Floor probes follow each sole. Camera and collision capsule stay fixed.
+	var lean = smoothstep(1.04,1.53,-g.camera.rotation.x)
 	var sway = 0.027*gait*cos(tool.stride_phase)+0.032*shift+0.072*turn
 	for i in 2:
 		var side = i*2-1
@@ -118,7 +121,7 @@ func update_pose(g,dt):
 		var flight = maxf(0,cos(phase))
 		var lift = flight*flight*0.093*gait
 		var foot = boots[i]
-		var sole = Vector3(side*0.152+step.x*0.35,0,-0.058+step.z)
+		var sole = Vector3(side*(0.152+0.046*lean)+step.x*0.35,0,-0.058+step.z+0.235*lean)
 		var at = to_global(sole)
 		floor_ray.from = at+Vector3.UP*0.34
 		floor_ray.to = at+Vector3.DOWN*0.28
@@ -134,7 +137,7 @@ func update_pose(g,dt):
 		var pitch = lift*2.9*sin(phase)*(-velocity.normalized().z)
 		var planted = Basis(Quaternion(Vector3.UP,up))*Basis(Vector3.UP,-side*0.14)
 		foot.basis = planted*Basis(Vector3.RIGHT,pitch)
-		var hip = Vector3(side*0.135+sway,0.90-0.052*shift-0.14*bend,0.46+0.055*bend-0.061*side*turn)
+		var hip = Vector3(side*0.135+sway,0.90-0.052*shift-0.14*bend,0.46+0.13*lean+0.055*bend-0.061*side*turn)
 		var ankle = foot.position+foot.basis.y*0.18
 		var knee = hip.lerp(ankle,0.53)+Vector3(side*(0.026+0.032*bend),0,-0.043-0.055*shift-0.69*lift-0.111*bend)
 		knee += Vector3(step.x*0.42,-0.012*shift,-0.032*lift)

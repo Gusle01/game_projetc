@@ -20,6 +20,8 @@ var count
 var slot
 var mode: Button
 var hovered = false
+var grade_color = Color.WHITE
+var socket = StyleBoxFlat.new()
 
 func place(node,x,y,w,h):
 	node.position = Vector2(x,y)
@@ -58,12 +60,14 @@ func setup(owner,header=false):
 		selling = Label.new()
 		sale_caption = Label.new()
 		price = Label.new()
-		stripe.set_corner_radius_all(10)
+		stripe.set_corner_radius_all(Palette.RADIUS)
+		socket.bg_color = Color(Palette.INSET)
+		socket.set_corner_radius_all(4)
 		add_child(slot)
 		slot.mouse_filter = MOUSE_FILTER_IGNORE
 		slot.add_child(icon)
 		icon.mouse_filter = MOUSE_FILTER_IGNORE
-		icon.scale = Vector2.ONE*1.42
+		icon.scale = Vector2.ONE*1.32
 		label(grade,14)
 		label(count,17,true)
 		label(sale_caption,15)
@@ -80,7 +84,7 @@ func setup(owner,header=false):
 		for b in [hold,drop]:
 			b.add_theme_font_size_override("font_size",15)
 			for state in ["normal","hover","pressed","disabled"]:
-				var bg = menu.style({"normal":"29505f","hover":"397784","pressed":"19665a","disabled":"192f39"}[state],6)
+				var bg = menu.style({"normal":"354955","hover":"456577","pressed":"19665a","disabled":"1a2831"}[state],6)
 				bg.set_content_margin_all(2)
 				b.add_theme_stylebox_override(state,bg)
 		item.mouse_filter = MOUSE_FILTER_STOP
@@ -108,7 +112,7 @@ func arrange():
 	var button_y = rule+8+line
 	var height = maxf(33,maxf(hold.get_combined_minimum_size().y,drop.get_combined_minimum_size().y))
 	custom_minimum_size.y = button_y+height+8
-	place(slot,-9,(rule-59)*0.5,78,42)
+	place(slot,-8,(rule-55)*0.5,78,42)
 	place(item,66,6,size.x-101,top)
 	place(star,size.x-34,4,30,30)
 	place(grade,66,6+top,size.x-121,meta)
@@ -121,9 +125,14 @@ func arrange():
 
 func _draw():
 	if heading: return
-	stripe.set_border_width_all(2 if hovered and kind>=0 else 1)
+	stripe.set_border_width_all(1)
+	if kind>=0:
+		stripe.border_color = Color(Palette.GOLD) if hovered else Color(Palette.LINE)
+		stripe.bg_color = Color(Palette.HOVER if hovered else Palette.ROW).lerp(grade_color,0.04)
 	draw_style_box(stripe,Rect2(Vector2.ZERO,size))
 	if kind<0: return
+	draw_rect(Rect2(0,8,4,price.position.y-14),grade_color)
+	draw_style_box(socket,Rect2(9,7,51,price.position.y-16))
 	if menu.game.held.has(kind):
 		var lock = Color(Palette.GOLD)
 		draw_circle(Vector2(15,15),11,Color(Palette.PANEL))
@@ -151,31 +160,33 @@ func display(id):
 	var locked = g.held.has(kind)
 	var tier = g.Catalog.TIERS[kind]
 	var tint = Color(g.Catalog.TINTS[tier])
-	stripe.border_color = tint
-	stripe.bg_color = Color("142f3c").lerp(tint,0.065)
 	icon.set_kind(kind)
 	var inspectable = menu.shop==-1
 	star.text = "★" if g.favorites.has(kind) else "☆"
 	star.add_theme_color_override("font_color",Color(Palette.GOLD if g.favorites.has(kind) else "91afba"))
 	star.tooltip_text = Loc.t("즐겨찾기 해제") if g.favorites.has(kind) else Loc.t("즐겨찾기 · 기본 순서에서 먼저 표시")
-	item.text = g.LOOT[kind]+("  ⤢" if inspectable else "")
+	item.text = g.LOOT[kind]+("  ↗" if inspectable else "")
+	item.tooltip_text = g.LOOT[kind]+(" · "+Loc.t("원석 살펴보기") if inspectable else "")
 	var px = 18
 	while px>11 and item.get_theme_font("font").get_string_size(item.text,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x>131: px -= 1
 	item.add_theme_font_size_override("font_size",px)
 	item.mouse_default_cursor_shape = CURSOR_POINTING_HAND if inspectable else CURSOR_ARROW
 	mouse_default_cursor_shape = item.mouse_default_cursor_shape
+	count.add_theme_font_size_override("font_size",17)
 	count.text = "× %d"%n
 	grade.text = g.Catalog.LABELS[tier]
 	if g.quality.bag.has(kind):
 		var q = g.quality.bag[kind].back()
 		grade.text += "  ✦ "+g.quality.label(q)
 		tint = Color(g.quality.COLORS[q])
-		stripe.bg_color = Color("142f3c").lerp(tint,0.13)
+	grade_color = tint
 	var grade_px = 14
 	while grade_px>10 and grade.get_theme_font("font").get_string_size(grade.text,HORIZONTAL_ALIGNMENT_LEFT,-1,grade_px).x>111: grade_px -= 1
 	grade.add_theme_font_size_override("font_size",grade_px)
 	grade.add_theme_color_override("font_color",tint)
 	sale_caption.text = Loc.t("판매")
+	selling.visible = n>kept
+	sale_caption.visible = n>kept
 	selling.text = Loc.t("%d개") % (n-kept)
 	price.text = g.hud.money(g.sale_value(kind,n-kept,menu.common_mode())) if n>kept else Loc.t("전량 보관")
 	var color = Color(Palette.GOLD if n==kept else Palette.MINT)
@@ -183,6 +194,16 @@ func display(id):
 	selling.add_theme_color_override("font_color",color)
 	var automatic = Loc.t("예약") if g.orders.required(kind)>0 else Loc.t("재료")
 	hold.text = Loc.t("잠금 해제") if locked else (Loc.t("%s %d개")%[automatic,reserved] if reserved==n else Loc.t("잠금"))
+	if kept>0 and kept<n:
+		count.text = "%d/%d"%[n-kept,n]
+		count.add_theme_font_size_override("font_size",15)
+		count.tooltip_text = Loc.t("판매 가능 / 보유량")
+		count.mouse_filter = MOUSE_FILTER_PASS
+		count.add_theme_color_override("font_color",Color(Palette.GOLD))
+	else:
+		count.mouse_filter = MOUSE_FILTER_IGNORE
+		count.tooltip_text = ""
+		count.remove_theme_color_override("font_color")
 	hold.disabled = not locked and reserved==n
 	hold.tooltip_text = Loc.t("수동 보관을 해제해도 제작·납품·강화에 필요한 수량은 남아요.") if locked else (Loc.t("목표에 필요한 수량을 자동으로 보관 중이에요.") if hold.disabled else Loc.t("이 품목을 모두 판매에서 제외합니다."))
 	hold.add_theme_color_override("font_color",Color(Palette.GOLD) if locked else Color.WHITE)

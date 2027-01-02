@@ -17,7 +17,7 @@ func _ready():
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	position = Vector2(22,632)
 	size = Vector2(282,62)
-	frame.set_corner_radius_all(7)
+	frame.set_corner_radius_all(Palette.RADIUS)
 	frame.set_border_width_all(2)
 	key.set_corner_radius_all(4)
 	for i in 4:
@@ -59,6 +59,7 @@ func _draw():
 		frame.bg_color = Color(Palette.ROW if active else Palette.PANEL,0.95)
 		frame.border_color = MINT if active else Color("64949d" if available else "38545f")
 		draw_style_box(frame,Rect2(x,0,53,62))
+		if active: draw_rect(Rect2(x+4,58,45,3),MINT)
 		key.bg_color = MINT if active else Color("365865" if available else "253f4a")
 		var binding = get_parent().game.keys.key(KEY_B if i==4 else KEY_1+i)
 		var px = 13 if binding.length()==1 else 10

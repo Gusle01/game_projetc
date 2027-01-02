@@ -26,7 +26,8 @@ func run():
 	var time = card.life
 	g.home()
 	g.menu.show_page(0)
-	assert(g.menu.dialogue.speech.text.contains("225원"))
+	assert(g.menu.dialogue.speech.text.contains("자물쇠"))
+	assert(g.menu.action.text.contains("225원") and not g.menu.info.text.contains("225원"))
 	for tick in 10: await process_frame
 	assert(card.life==time)
 	g.menu.confirm()
