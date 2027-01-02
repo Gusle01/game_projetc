@@ -22,6 +22,7 @@ instance uniform vec4 handle_fit = vec4(0.0);
 // Pick shaft offset, upgrade bands, module band, trigger protrusion.
 instance uniform vec4 hardware = vec4(0.0);
 // Elbow-facing direction in the sleeve cross section, plus arm load.
+instance uniform float fallout = 0.0;
 instance uniform float wrist_band = 0.0;
 instance uniform vec3 fold = vec3(0.0);
 varying float tuck;
@@ -192,7 +193,14 @@ void fragment(){
 	deposit = clamp(deposit*(0.29+0.48*exposed)+patch*exposed*buildup*0.62,0.0,0.92);
 	float crust = smoothstep(0.68-0.24*buildup,0.79-0.23*buildup,0.51*clumps+0.31*fleck+0.18*specks);
 	deposit = max(deposit,buildup*crust*(0.26+0.41*exposed+0.21*cuff))*(1.0-3.0*contact);
+	// Loose material collects in broken streaks on the leading cuff.
+	// Reuse the weave samples and keep the contact strip rubbed clean.
+	float trap = glove ? exposed : clamp(0.18+0.58*exposed+0.29*cuff+0.3*abs(tuck),0.0,1.0);
+	float grit = smoothstep(0.63-0.27*fallout,0.79-0.21*fallout,0.53*specks+0.47*clumps);
+	float loose = fallout*trap*grit*(1.0-3.0*contact);
+	deposit = clamp(deposit+loose*(1.0-deposit)*0.87,0.0,0.94);
 	vec3 powder = residue*(0.72+0.77*fleck)+vec3(0.047,0.039,0.029)*(1.0-smear);
+	powder *= 1.0+loose*(specks-0.42)*0.72;
 	ALBEDO = mix(ALBEDO,powder,deposit);
 	ROUGHNESS = mix(ROUGHNESS,0.98,deposit);
 	// Wet soil lodges in the creases and dries under subsequent dry cuts.

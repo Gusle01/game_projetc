@@ -21,11 +21,14 @@ func run():
 	assert(tool.glove_material.get_shader_parameter("smear")==tool.glove_mud)
 	var wet = tool.mud
 	var abrasion = tool.abrasion
+	var layers = tool.arm_dust
+	assert(layers.y>layers.x and layers.x>0.0)
 	assert(g.SaveData.write(g))
 	tool.clean()
 	g.equip(0)
 	assert(g.SaveData.restore(g))
 	assert(tool.kind==1 and is_equal_approx(tool.mud,wet))
+	assert(tool.arm_dust.is_equal_approx(layers))
 	assert(tool.dust_color.is_equal_approx(Color.SLATE_GRAY))
 	g.equip(0)
 	assert(is_equal_approx(tool.dirt,pigment) and is_equal_approx(tool.mud,0.875))
@@ -39,6 +42,12 @@ func run():
 	tool.contact(Color.SADDLE_BROWN,1.0)
 	abrasion = tool.abrasion
 	var state = tool.soil_state()
+	var legacy = state.duplicate(true)
+	legacy.erase("arms")
+	tool.restore_soil(legacy)
+	assert(tool.arm_dust==Vector2.ZERO and tool.cloth_dust==state.cloth[0])
+	tool.restore_soil({"arms":Vector2(NAN,1)})
+	assert(tool.arm_dust==Vector2.ZERO)
 	for rate in [30,60,120]:
 		tool.restore_soil(state)
 		for frame in 12*rate: tool.dry_soil(1.0/rate)

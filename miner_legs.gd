@@ -113,7 +113,11 @@ func update_pose(g,dt):
 	# Shift the visual stance behind the aim ray when leaning over a shaft.
 	# Floor probes follow each sole. Camera and collision capsule stay fixed.
 	var lean = smoothstep(1.04,1.53,-g.camera.rotation.x)
-	var sway = 0.027*gait*cos(tool.stride_phase)+0.032*shift+0.072*turn
+	var balance = Vector3.ZERO if tool.reduced else tool.stance*(1.0-gait)
+	if tool.kind==1:
+		balance.x *= -1
+		balance.z *= -1
+	var sway = 0.048*balance.x+0.027*gait*cos(tool.stride_phase)+0.032*shift+0.072*turn
 	for i in 2:
 		var side = i*2-1
 		var phase = tool.stride_phase+i*PI
@@ -138,9 +142,12 @@ func update_pose(g,dt):
 		var planted = Basis(Quaternion(Vector3.UP,up))*Basis(Vector3.UP,-side*0.14)
 		foot.basis = planted*Basis(Vector3.RIGHT,pitch)
 		var hip = Vector3(side*0.135+sway,0.90-0.052*shift-0.14*bend,0.46+0.13*lean+0.055*bend-0.061*side*turn)
+		# Pelvis moves over the supporting leg without moving either boot.
+		hip += Vector3(0,-0.038*balance.y-0.022*side*balance.x,0.071*balance.y-0.037*side*balance.z)
 		var ankle = foot.position+foot.basis.y*0.18
 		var knee = hip.lerp(ankle,0.53)+Vector3(side*(0.026+0.032*bend),0,-0.043-0.055*shift-0.69*lift-0.111*bend)
 		knee += Vector3(step.x*0.42,-0.012*shift,-0.032*lift)
+		knee += Vector3(0.019*balance.x,-0.018*side*balance.x,-0.045*side*balance.x-0.022*balance.y)
 		pads[i].position = knee+Vector3(0,0.045,-0.084)
 		pads[i].rotation.x = 0.67+lift-0.28*bend
 		segment(thighs[i],hip,knee,1.16)

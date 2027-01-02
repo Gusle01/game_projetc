@@ -53,6 +53,12 @@ func run():
 						if kind>=2: assert(tool.support.position==tool.SIDE_HANDLE)
 						check(str(kind)+" rear",tool.grip.transform*tool.rear.transform,tool.sleeve)
 						check(str(kind)+" front",tool.grip.transform*tool.support.transform,tool.left_sleeve)
+	# Keep a separate budget for the shaft grips. Bench and cart rigs
+	# have different geometry and retain their own limits below.
+	for kind in 4:
+		for hand in [" rear"," front"]:
+			var grip_id: String = str(kind)+hand
+			assert(peaks[grip_id]<32.0 and changes[grip_id]<12.0)
 	tool.reduced = false
 	tool.begin_precision()
 	var rig = tool.precision_rig

@@ -15,6 +15,9 @@ var loaded_soil = false
 var scoop_load = 0.0
 var recoil_axis = Vector3.BACK
 var drill_brace = 0.0
+# Lateral weight, hip hinge and pelvic yaw in the unmirrored tool frame.
+var stance = Vector3.ZERO
+var tremor = Vector2.ZERO
 var arm_load = Vector2.ZERO
 var shoulder_load = Vector2.ZERO
 var shoulder_speed = Vector2.ZERO
@@ -126,6 +129,8 @@ var burden = 0.0
 var torso = 0.0
 var transfer = 0.0
 var cloth_dust = 0.0
+# Physical right and left arms. The pick rig is mirrored.
+var arm_dust = Vector2.ZERO
 var glove_mud = 0.0
 var cloth_tint = Color.WHITE
 var abrasion = 0.0
@@ -159,7 +164,7 @@ var drying_time = 0.0
 func soil_state():
 	var tools = residue_by_tool.duplicate(true)
 	tools[kind] = [dirt,mud,dust_color]
-	return {"cloth":[cloth_dust,glove_mud,cloth_tint],"tools":tools}
+	return {"cloth":[cloth_dust,glove_mud,cloth_tint],"tools":tools,"arms":arm_dust}
 
 func soil_layer(raw):
 	if raw is Array and raw.size()==3 and raw[0] is float and raw[1] is float and raw[2] is Color:
@@ -174,6 +179,9 @@ func restore_soil(state):
 	cloth_dust = cloth[0]
 	glove_mud = cloth[1]
 	cloth_tint = cloth[2]
+	var arms = state.get("arms")
+	if arms is Vector2 and arms.is_finite():
+		arm_dust = arms.clamp(Vector2.ZERO,Vector2.ONE)
 	var tools = state.get("tools")
 	if tools is Dictionary:
 		for i in 4:
@@ -207,6 +215,7 @@ func clean():
 	drying_time = 0.0
 	glove_mud = 0.0
 	cloth_dust = 0.0
+	arm_dust = Vector2.ZERO
 	residue_by_tool.clear()
 	dirt = 0.0
 	mud = 0.0
@@ -397,6 +406,13 @@ func contact(color,water=0.0,volume=1,normal=Vector3.ZERO):
 	abrasion = minf(1.0,abrasion+0.0035+0.0015*resistance)
 	cloth_tint = color if cloth_dust==0 else cloth_tint.lerp(color,0.25)
 	cloth_dust = minf(1.0,cloth_dust+0.12+0.16*water)
+	# The guide hand is closer to the cutting face. Wet clods splash the
+	# shovel cuff while dry drill fines spread farther up the sleeve.
+	var dose = 0.09+0.06*smoothstep(0.0,6.0,volume)
+	if kind==0: dose += 0.18*water
+	elif kind>=2: dose += 0.11*(1.0-water)
+	var exposure = Vector2(1.0,0.39) if kind==1 else Vector2(0.39,1.0)
+	arm_dust += (Vector2.ONE-arm_dust)*exposure*clampf(dose,0,1)
 	glove_mud = maxf(water,glove_mud*0.85)
 	mud = maxf(water,lerpf(mud*0.79,1.0,water*0.69))
 	release_phase = 0.71+water*0.075
@@ -418,6 +434,12 @@ func set_wear(fraction):
 
 func apply_dust():
 	if display_only: return
+	if rear and support:
+		var layers = Vector2(arm_dust.y,arm_dust.x) if kind==1 else arm_dust
+		rear.get_child(0).set_instance_shader_parameter("fallout",layers.x)
+		support.get_child(0).set_instance_shader_parameter("fallout",layers.y)
+		sleeve.get_child(0).set_instance_shader_parameter("fallout",layers.x)
+		left_sleeve.get_child(0).set_instance_shader_parameter("fallout",layers.y)
 	for blade in blades: blade.set_shader_parameter("mud",mud)
 	for mat in blades:
 		mat.set_shader_parameter("residue",dust_color)
@@ -466,6 +488,8 @@ func equip(index,level=0,attachment=0,quality=0,head_level=0,fitting=0):
 	scoop_load = 0.0
 	recoil_axis = Vector3.BACK
 	drill_brace = 0.0
+	stance = Vector3.ZERO
+	tremor = Vector2.ZERO
 	arm_load = Vector2.ZERO
 	shoulder_load = Vector2.ZERO
 	shoulder_speed = Vector2.ZERO
@@ -865,6 +889,7 @@ func shoulder_for(side):
 	var pivot = Vector3(0,-0.48,0.25)
 	var turn = Basis(Vector3.UP,twist)*Basis(Vector3.BACK,twist*0.29)
 	var lean = Vector3(transfer*0.037,-0.13*crouch+chest,-0.105*crouch-0.061*transfer)
+	lean += Vector3(0.073*stance.x,-0.070*stance.y,-0.082*stance.y-0.046*side*stance.z)
 	var load_side = shoulder_load.x if side==1 else shoulder_load.y
 	# Tired shoulders drop at rest and rise slightly on inhalation.
 	lean += Vector3(0.009*side,-0.036,-0.018)*fatigue*(1.0-0.52*squeeze)
@@ -895,9 +920,9 @@ func elbow_for(wrist,side=1):
 		pole = Vector3(spread*side+swing_weight,-1.0-0.10*transfer*side,-0.18*brace-0.12*transfer)
 	var reaction = arm_load.x if side==1 else arm_load.y
 	pole += Vector3(0.11*side,-0.14,0.075)*reaction
-	# The forward elbow tucks in under sustained pressure, opening on release.
-	if kind>=2 and side<0: pole += Vector3(0.09,-0.11,0.04)*drill_brace
 	if kind>=2:
+		# Rear elbow braces against the ribs while the front arm opposes torque.
+		pole += (Vector3(-0.13,-0.16,0.07) if side>0 else Vector3(0.09,-0.11,0.04))*drill_brace
 		pole += Vector3(side*0.012,0.021,0.015)*motor_pulse[0 if side==1 else 1]
 	pole = pole.slide(axis).normalized()
 	var radius = sqrt(maxf(0,FOREARM*FOREARM-along*along))
@@ -906,8 +931,11 @@ func elbow_for(wrist,side=1):
 	var bar = grip.basis.x if kind==0 and side==1 else grip.basis.y
 	var tangent = axis.cross(pole)
 	var deviation = (axis*along+pole*radius).dot(bar)/FOREARM
-	var excess = smoothstep(0.19,0.58,absf(deviation))
-	var roll = -0.48*deviation*excess*tangent.dot(bar)
+	# A small rotation about the reach axis changes shaft alignment by
+	# this derivative. Damping avoids a flip near parallel configurations.
+	var slope = tangent.dot(bar)*radius/FOREARM
+	var excess = smoothstep(0.12,0.48,absf(deviation))
+	var roll = clampf(-deviation*excess*slope/(0.48+slope*slope),-0.36,0.36)
 	pole = pole*cos(roll)+tangent*sin(roll)
 	return wrist+axis*along+pole*radius
 
@@ -1063,13 +1091,22 @@ func animate(dt, swing, speed):
 	# The guiding arm catches the head first. The driving arm follows,
 	# with different loads for shovelling and sustained motor pressure.
 	var load_target = Vector2.ZERO
+	var balance = Vector3.ZERO
 	if not reduced:
 		if kind==1 and windup>0:
 			# The forward hand lifts the head, the rear hand accelerates the shaft.
 			var leverage = 1.0+0.045*head_tier
+			# Weight crosses from the rear boot before the head hits.
+			var plant = smoothstep(0.40,0.92,windup)
+			balance = Vector3(0.64*load_back-0.56*plant,0.34*plant,plant-0.78*load_back)*leverage
+			turn += 0.043*balance.z
 			load_target = Vector2(0.32*load_back+0.48*drive,0.54*load_back+0.14*drive)*leverage
 		elif kind==1 and swing>0:
 			var impact = hardness*sin(PI*smoothstep(0.0,0.26,t))
+			var follow = 1.0-smoothstep(0.13,0.69,t)
+			balance = Vector3(-0.56,0.34,1.0)*follow*(1.0+0.045*head_tier)
+			balance += Vector3(0.33,-0.14,-0.43)*pry
+			turn += 0.043*balance.z
 			load_target = Vector2(0.61*impact+0.52*snap,impact+0.31*pry)
 			if lodged:
 				# Pull from the rear grip before the head unlocks, then catch its weight.
@@ -1079,10 +1116,18 @@ func animate(dt, swing, speed):
 		elif kind==0:
 			var moment = payload*(1.0+0.31*mud)
 			var catch = scoop_load*sin(PI*smoothstep(release_phase,release_phase+0.19,t)) if windup==0 else 0.0
-			load_target = Vector2(0.39*bend+0.25*moment+0.23*catch,0.81*moment)
+			# Hinge before squatting. Hips rise first when lifting a full blade.
+			var hinge = smoothstep(0.03,0.53,windup) if windup>0 else 1.0-smoothstep(0.25,0.70,t)
+			var push = insertion(windup)*(1.0-smoothstep(0.73,1.0,windup))
+			balance = Vector3(-0.31*hinge+0.34*moment,hinge+0.19*moment,0.26*hinge)
+			bend += 0.14*push-0.13*moment
+			load_target = Vector2(0.39*bend+0.25*moment+0.23*catch+0.31*push,0.81*moment+0.24*push)
 			turn += (cart_side if cart_side!=0 else -1.0)*0.055*moment
 		elif kind>=2:
-			load_target = Vector2(0.42,0.64)*drill_brace
+			var torque = (0.54 if kind==3 else 1.0)*drill_brace
+			balance = Vector3(-0.24*torque,0.33*drill_brace,-0.41*torque)
+			load_target = Vector2(0.42,0.64)*drill_brace+Vector2(0.08,0.12)*motor_pulse
+	stance = Vector3.ZERO if reduced else stance.lerp(balance,1.0-exp(-dt*12.0))
 	arm_load = Vector2.ZERO if reduced else Vector2(
 		lerpf(arm_load.x,load_target.x,1.0-exp(-dt*14.0)),
 		lerpf(arm_load.y,load_target.y,1.0-exp(-dt*26.0)))
@@ -1138,6 +1183,8 @@ func animate(dt, swing, speed):
 			if forward and not reduced:
 				grip.rotation.x += 0.084*sin(TAU*windup)*arc
 				grip.rotation.y -= 0.048*arc
+				grip.position += Vector3(0.070,-0.021,0.043)*stance.x*arc
+				grip.rotation.z += 0.065*stance.z*arc
 			grip.position.x -= 0.046*lift
 			if forward and not reduced:
 				# Rotate around the rear palm, resolving the lag before contact.
@@ -1171,8 +1218,17 @@ func animate(dt, swing, speed):
 	var shift = (1.0-hit)*(1.0-feed)
 	grip.position += Vector3(-0.045*transfer,-0.055*torso-0.031*transfer,0.038*torso)*shift
 	grip.rotation.z += shift*(0.065*transfer-0.052*torso)
+	tremor = Vector2.ZERO
 	if not reduced:
 		var free = shift*(1.0-windup)
+		# Involuntary movement is confined to a resting grip. Never move the
+		# camera, the aim ray, a planted edge or a bit under load.
+		var strain = smoothstep(0.45,1.0,fatigue)*free*(1.0-squeeze)*(1.0-gait)
+		if strain>0 and swing<=0 and windup<=0 and not drilling:
+			var pulse = 0.71-0.24*breathing
+			tremor = Vector2(sin(age*49.7)+0.32*sin(age*65.2),cos(age*53.3))*strain*pulse*0.006
+			grip.position += Vector3(tremor.x,tremor.y,0)
+			grip.rotation.z += tremor.x*1.3
 		grip.position.z += free*fatigue*chest*0.68
 		grip.rotation.z += free*chest*0.48
 		var lag = momentum*free
@@ -1262,6 +1318,7 @@ func scoop_soil(t,hit,load_back,strength,payload):
 	var roll = smoothstep(0.39,release_phase,t)*(1.0-smoothstep(release_phase,1.0,t))
 	var weight = 0.0 if reduced else resistance
 	var rest = grip.position + Vector3(0.015,-0.126,0.095)*load_back
+	rest += Vector3(0.019,-0.063,-0.048)*stance.y
 	# Reach forward on insertion and draw a low arc toward the hip on return.
 	rest += Vector3(-0.042,-0.048,0.038)*sin(PI*carry)*strength
 	# The cutting lip stops on the surface before the short axial thrust.
