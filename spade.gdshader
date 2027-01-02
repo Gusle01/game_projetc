@@ -18,6 +18,20 @@ uniform vec3 residue : source_color = vec3(0.32,0.19,0.12);
 varying vec3 local;
 
 void vertex() {
+	// Cup the shovel wings while preserving the central digging contact.
+	if (!steel && !shaft && VERTEX.y>0.31) {
+		float t = clamp((VERTEX.y-0.31)/0.105,0.0,1.0);
+		float wing = t*t*(3.0-2.0*t);
+		float x = VERTEX.x;
+		vec2 slope = vec2(1.16*x*wing,0.58*x*x*6.0*t*(1.0-t)/0.105);
+		VERTEX.z += 0.58*x*x*wing;
+		NORMAL = normalize(vec3(NORMAL.xy-slope*NORMAL.z,NORMAL.z));
+		TANGENT.z += dot(slope,TANGENT.xy);
+		TANGENT = normalize(TANGENT);
+		BINORMAL = normalize(cross(NORMAL,TANGENT))*sign(dot(cross(NORMAL,TANGENT),BINORMAL));
+		// Roll a thicker shoulder into each side of the blade.
+		VERTEX += NORMAL*0.0017*wing*smoothstep(0.108,0.14,abs(x));
+	}
 	local = VERTEX;
 }
 
@@ -42,6 +56,11 @@ void fragment() {
 		float grain_line = sin(UV.x*88.0+3.6*pore+sin(UV.y*14.0));
 		base *= (1.0-0.20*grip_zone)*(0.94+0.13*grain_line+0.25*pore);
 		base = mix(base,base*vec3(0.62,0.50,0.43),grip_zone*wear_level);
+		float end = smoothstep(0.411,0.415,abs(local.y));
+		float rings = sin(920.0*length(local.xz+vec2(0.012,0.004))+pore*4.0);
+		base *= 1.0+end*(0.19*rings-0.11);
+		float socket = smoothstep(0.226,0.269,local.y)*(1.0-end);
+		base *= 1.0-0.46*socket;
 		polish = grip_zone;
 		packed_map = vec3(0.98,0.74-polish*0.31,0.0);
 		metal = 0.0;
@@ -67,7 +86,15 @@ void fragment() {
 			base = mix(base,insert_tint*(0.68+grain*0.53),smoothstep(0.16,0.23,abs(local.x)));
 		}
 	} else {
-		base *= 1.09;
+		float wing = smoothstep(0.31,0.38,local.y);
+		float rim = smoothstep(0.135,0.144,abs(local.x))*wing;
+		float grind = smoothstep(0.569,0.589,local.y+0.007*grain);
+		edge = max(grind,rim*0.72);
+		float press = smoothstep(0.37,0.46,local.y)*(1.0-smoothstep(0.51,0.58,local.y));
+		float rib = abs(abs(local.x)-0.064);
+		base *= (1.09-0.27*press*(1.0-smoothstep(0.002,0.012,rib)));
+		base = mix(base,vec3(0.49,0.50,0.48)*(0.71+grain),edge*0.65);
+		packed_map.g = mix(packed_map.g,0.31,edge);
 	}
 	float dirt = buildup*smoothstep(0.33,0.53,local.y+0.07*packed_map.g)*smoothstep(0.36,0.73,packed_map.g+0.21*grain);
 	// Reuse the high frequency normal map for directional abrasion on forged steel.

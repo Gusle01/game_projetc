@@ -31,6 +31,12 @@ void fragment() {
 	float joint = 1.0-smoothstep(0.001,0.004,abs(abs(local.y)-0.081));
 	float ribs = smoothstep(0.64,0.98,cos(atan(local.x,local.z)*36.0));
 	float grip = smoothstep(0.135,0.148,abs(local.y))*ribs;
+	// Machined seams under the end rings and the shadow of the cooling grille.
+	float lip = min(abs(local.y-0.105),abs(local.y+0.134));
+	float channel = 1.0-smoothstep(0.001,0.0035,abs(lip-0.007));
+	float shade = 1.0-smoothstep(0.0,0.021,lip);
+	enamel *= 1.0-0.34*shade-0.37*channel;
+	AO = clamp(packed_map.r-0.27*shade-0.34*joint,0.16,1.0);
 	ALBEDO = enamel*(0.89-0.55*joint-0.42*grip);
 	METALLIC = mix(0.19,0.78,wear);
 	ROUGHNESS = clamp(packed_map.g*0.81+0.15,0.35,0.95);

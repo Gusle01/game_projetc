@@ -54,9 +54,12 @@ void vertex(){
 		float fit = (target-handle_fit.y)*pad;
 		float slack = UV.y*(1.0-press)*(target>0.0 ? 0.002 : 0.009);
 		float radius = max(target,r+fit+slack-0.002*press);
+		// Compress the finger pads only close to the handle, keeping knuckles free.
+		float pad_weight = digit*smoothstep(0.04,0.50,UV.y)*(1.0-smoothstep(0.002,0.013,radius-target));
+		radius = mix(radius,target,pad_weight*(0.24+0.57*press));
 		VERTEX.xz = dir*mix(r,radius,digit);
 		NORMAL.xz = turn*NORMAL.xz;
-		contact = digit*(1.0-smoothstep(0.0,0.009,radius-target))*(0.1+0.13*press);
+		contact = digit*(1.0-smoothstep(0.0,0.014,radius-target))*(0.14+0.15*press);
 		float weight = smoothstep(-0.062,0.007,VERTEX.z-wrist.z)*(1.0-digit);
 		VERTEX = mix(VERTEX,wrist+bend*(VERTEX-wrist),weight);
 		NORMAL = normalize(mix(NORMAL,bend*NORMAL,weight));
@@ -67,6 +70,7 @@ void fragment(){
 	vec2 plane = local.xy + local.z*vec2(0.58,0.27);
 	float fleck = texture(grain_map,plane*12.0).g;
 	if (glove) {
+		AO = 1.0-1.6*contact;
 		vec3 w = pow(abs(axis),vec3(4.0));
 		w /= max(0.001,w.x+w.y+w.z);
 		vec3 p = local*5.2;

@@ -563,7 +563,8 @@ func pickaxe():
 			pin.rotation.x = PI/2
 			pin.mesh.radial_segments = 6
 	var handle = tube(grip,Vector3.UP*0.16,0.83,0.032,0.027,"925733")
-	handle.mesh.radial_segments = 24
+	handle.mesh.radial_segments = 36
+	handle.name = "HickoryShaft"
 	handle.scale.z = 1.11
 	shadow_part(head,head.transform)
 	shadow_part(handle,handle.transform)
@@ -575,6 +576,10 @@ func pickaxe():
 		ferrule.scale.z = 1.12
 		ferrule.mesh.radial_segments = 24
 	block(grip,Vector3(0,0.575,0),Vector3(0.008,0.005,0.059),"96968b")
+	# Tapered socket between the forging and the leather wrap.
+	var socket = tube(grip,Vector3.UP*0.448,0.044,0.043,0.035,"5e6464")
+	socket.mesh.radial_segments = 32
+	socket.scale.z = 1.12
 	tube(grip,Vector3.UP*0.548,0.023,0.035,0.038,"454745").scale.z = 1.15
 	tube(grip,Vector3.UP*0.36,0.1,0.039,0.034,"352c28").material_override = LEATHER
 	for i in 5: collar(grip,0.322+0.019*i,0.004,0.039,"493630")
@@ -640,14 +645,19 @@ func drill(solar):
 	cap.material_override = paint
 	collar(motor,-0.235,0.012,0.105,"5e5c56")
 	collar(motor,-0.242,0.012,0.086,"151819")
-	for j in range(-3,4):
-		var width = sqrt(0.078*0.078-pow(j*0.019,2))*2.0
-		block(motor,Vector3(0,-0.25,j*0.019),Vector3(width,0.009,0.008),"484a46")
-	for j in 6:
-		var p = Vector3.RIGHT.rotated(Vector3.UP,j*TAU/6)*0.095
-		var bolt = collar(motor,-0.245,0.009,0.007,"b8b2a4")
-		bolt.position += p
-		bolt.mesh.radial_segments = 6
+	var cover = part(motor,Vector3.ZERO,preload("res://motor_cover.gd").build(solar),"ffffff")
+	cover.name = "MotorCover"
+	var metal = cover.material_override
+	metal.vertex_color_use_as_albedo = true
+	metal.vertex_color_is_srgb = true
+	metal.emission_enabled = false
+	metal.metallic = 0.63
+	metal.roughness = 0.41
+	metal.normal_enabled = true
+	metal.normal_texture = PAINT.normal_texture
+	metal.normal_scale = 0.32
+	metal.uv1_triplanar = true
+	metal.uv1_scale = Vector3.ONE*6.0
 	collar(motor,-0.257,0.012,0.031,"454745")
 	collar(motor,-0.264,0.006,0.018,accent)
 	if solar:
@@ -658,9 +668,6 @@ func drill(solar):
 			var fin = block(fins,Vector3(sin(angle)*0.138,0.018,cos(angle)*0.138),Vector3(0.022,0.19,0.057),accent)
 			fin.rotation.y = angle
 			fin.material_override.emission = Color("ff9524")*0.22
-	else:
-		for j in 4:
-			block(motor,Vector3(-0.107,-0.033+j*0.03,0),Vector3(0.035,0.012,0.11),"273647")
 	bit = Node3D.new()
 	motor.add_child(bit)
 	var chuck = tube(bit,Vector3.UP*0.215,0.058,0.092,0.119,"5e6464")
