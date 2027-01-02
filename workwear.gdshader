@@ -20,6 +20,11 @@ uniform mat3 bend;
 instance uniform vec4 handle_fit = vec4(0.0);
 // Pick shaft offset, upgrade bands, module band, trigger protrusion.
 instance uniform vec4 hardware = vec4(0.0);
+// Elbow-facing direction in the sleeve cross section, plus arm load.
+instance uniform float wrist_band = 0.0;
+instance uniform vec3 fold = vec3(0.0);
+varying float tuck;
+varying vec3 finger;
 varying float contact;
 varying vec3 local;
 varying vec3 axis;
@@ -28,13 +33,22 @@ void vertex(){
 	local = VERTEX;
 	axis = NORMAL;
 	contact = 0.0;
-	if (glove) {
+	tuck = 0.0;
+	finger = vec3(0.0);
+	if (glove && wrist_band<0.5) {
 		// COLOR holds thumb through ring. UV holds little finger and distal weight.
 		float digit = clamp(dot(COLOR,vec4(1.0))+UV.x,0.0,1.0);
 		float onset = dot(COLOR,vec4(0.16,0.11,0.0,0.04))+UV.x*0.21;
 		float press = smoothstep(onset,onset+0.72,squeeze);
 		float curl = dot(COLOR,vec4(-0.092,0.108,0.142,0.161))+UV.x*0.18;
-		float angle = curl*UV.y*(0.55-press);
+		// The little finger has a shorter reach. The thumb opposes the fingers.
+		float distal = smoothstep(0.23,0.98,UV.y);
+		float middle = smoothstep(0.04,0.64,UV.y);
+		float angle = curl*(0.57*middle+0.43*distal)*(0.55-press);
+		angle += (0.31*UV.x+0.053*COLOR.a-0.032*COLOR.b)*distal;
+		float gather = (0.003+0.004*press)*middle;
+		VERTEX.y += gather*(UV.x+0.43*COLOR.a-0.38*COLOR.g);
+		finger = vec3(digit,UV.y,press);
 		mat2 turn = mat2(vec2(cos(angle),sin(angle)),vec2(-sin(angle),cos(angle)));
 		float r = max(0.0001,length(VERTEX.xz));
 		vec2 dir = turn*VERTEX.xz/r;
@@ -57,19 +71,52 @@ void vertex(){
 		// Compress the finger pads only close to the handle, keeping knuckles free.
 		float pad_weight = digit*smoothstep(0.04,0.50,UV.y)*(1.0-smoothstep(0.002,0.013,radius-target));
 		radius = mix(radius,target,pad_weight*(0.24+0.57*press));
+		// Round the backs of the two joints without pushing the pads through the shaft.
+		float joint = max(1.0-smoothstep(0.0,0.16,abs(UV.y-0.33)),
+			1.0-smoothstep(0.0,0.13,abs(UV.y-0.70)));
+		float outside = smoothstep(0.002,0.019,radius-target);
+		radius += outside*joint*(0.0016+0.0012*press);
+		// Taper and curve the end of the little finger over the shaft.
+		float fingertip = distal*clamp(COLOR.g+COLOR.b+COLOR.a+UV.x,0.0,1.0);
+		float taper = (0.095+0.22*UV.x)*fingertip;
+		radius = mix(radius,target,taper*outside);
 		VERTEX.xz = dir*mix(r,radius,digit);
 		NORMAL.xz = turn*NORMAL.xz;
 		contact = digit*(1.0-smoothstep(0.0,0.014,radius-target))*(0.14+0.15*press);
 		float weight = smoothstep(-0.062,0.007,VERTEX.z-wrist.z)*(1.0-digit);
 		VERTEX = mix(VERTEX,wrist+bend*(VERTEX-wrist),weight);
 		NORMAL = normalize(mix(NORMAL,bend*NORMAL,weight));
+	} else if (dot(fold,fold)>0.00001) {
+		// UV.y runs from the wrist to the elbow. Leave both end rings fixed.
+		vec2 radial = normalize(VERTEX.xz);
+		float inside = max(0.0,dot(fold.xy,radial));
+		float u = UV.y;
+		float gather = smoothstep(0.09,0.32,u)*(1.0-smoothstep(0.89,1.0,u));
+		float strength = gather*(inside*inside*(0.32+0.68*u)+0.46*fold.z);
+		float wave = 38.0*u+radial.x*2.7+radial.y*1.9+fold.z*1.3;
+		tuck = strength*sin(wave);
+		VERTEX.xz += radial*(0.0065*tuck+0.002*strength);
+		NORMAL = normalize(NORMAL+vec3(0.0,0.247*strength*cos(wave),0.0));
 	}
 }
 
 void fragment(){
 	vec2 plane = local.xy + local.z*vec2(0.58,0.27);
 	float fleck = texture(grain_map,plane*12.0).g;
-	if (glove) {
+	if (wrist_band>0.5) {
+		bool strap = wrist_band>1.5;
+		vec2 wrap = UV*vec2(2.0,strap ? 0.16 : 0.42);
+		float distance_edge = abs(local.y)-(strap ? 0.014 : 0.041);
+		float stitch = 1.0-smoothstep(0.00038,0.00145,abs(distance_edge));
+		stitch *= smoothstep(0.14,0.35,fract(UV.x*53.0))*(1.0-smoothstep(0.002,0.006,fwidth(distance_edge)));
+		float crease = 1.0-smoothstep(0.0004,0.0025,abs(distance_edge+0.002));
+		vec3 hide_color = texture(hide,wrap).rgb*(strap ? vec3(0.82,0.92,0.98) : vec3(1.51,1.68,1.57));
+		ALBEDO = mix(hide_color*(1.0-0.44*crease),vec3(0.51,0.31,0.13),stitch*0.79);
+		ROUGHNESS = 0.36+0.51*texture(leather_rough,wrap).r;
+		vec2 nap = texture(leather_normal,wrap).rg*2.0-1.0;
+		NORMAL = normalize(NORMAL+0.72*(TANGENT*nap.x+BINORMAL*nap.y));
+		AO = 1.0-0.41*crease;
+	} else if (glove) {
 		AO = 1.0-1.6*contact;
 		vec3 w = pow(abs(axis),vec3(4.0));
 		w /= max(0.001,w.x+w.y+w.z);
@@ -99,6 +146,16 @@ void fragment(){
 		ALBEDO *= 1.0-0.45*piping;
 		float scuff = smoothstep(0.49,0.72,pores+0.21*fleck)*pad;
 		ALBEDO = mix(ALBEDO,vec3(0.46,0.256,0.115),scuff*0.28);
+		// Reinforced leather over the tips and darker flex seams across each joint.
+		float flex = min(abs(finger.y-0.32),abs(finger.y-0.69));
+		float visible = 1.0-smoothstep(0.04,0.16,fwidth(finger.y));
+		float valley = (1.0-smoothstep(0.007,0.046,flex))*finger.x*visible;
+		float edging = (1.0-smoothstep(0.0,0.018,abs(flex-0.049)))*finger.x*visible;
+		float cap = smoothstep(0.73,0.80,finger.y)*finger.x;
+		ALBEDO *= mix(vec3(1.0),vec3(0.71,0.69,0.65),cap);
+		ALBEDO *= 1.0-valley*(0.37+0.21*finger.z)+0.21*edging;
+		AO *= 1.0-0.37*valley;
+		NORMAL = normalize(NORMAL+0.24*vec3(dFdx(valley),-dFdy(valley),0.0));
 		ROUGHNESS = 0.33+0.46*texture(leather_rough,grain_uv).r+0.13*pores-0.14*scuff;
 	} else {
 		vec2 uv = UV*vec2(1.0,1.18);
@@ -117,7 +174,9 @@ void fragment(){
 		vec2 weave = texture(denim_normal,uv).rg*2.0-1.0;
 		NORMAL = normalize(NORMAL+(TANGENT*weave.x+BINORMAL*weave.y)*0.72);
 		ROUGHNESS = clamp(arm.g*0.75+0.26,0.61,0.99);
-		AO = arm.r;
+		float fold_shadow = clamp(-tuck,0.0,1.0);
+		ALBEDO *= 1.0-0.35*fold_shadow+0.08*max(0.0,tuck);
+		AO = arm.r*(1.0-0.35*fold_shadow);
 		RIM = 0.12;
 		RIM_TINT = 0.63;
 	}

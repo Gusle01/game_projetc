@@ -11,6 +11,7 @@ uniform float buried = 0.0;
 uniform vec3 insert_tint : source_color = vec3(0.0);
 uniform int head_tier = 0;
 uniform bool shaft = false;
+uniform vec3 grasp = vec3(-2.0);
 uniform float wear_level = 0.0;
 uniform float mud = 0.0;
 uniform float buildup = 0.0;
@@ -138,6 +139,14 @@ void fragment() {
 	float contact = buried*smoothstep(soil_line-0.055,soil_line,local.y);
 	ALBEDO = mix(worn,residue*0.52,dirt*0.86)*(1.0-0.68*contact);
 	AO = packed_map.r;
+	if (!steel && (shaft || local.y<0.29)) {
+		float y = shaft ? local.y+0.16 : local.y;
+		float guide = abs(y-grasp.y);
+		float rear = shaft ? abs(y-grasp.x) : length(vec2(y-grasp.x,local.x));
+		float shade = (1.0-smoothstep(0.046,0.106,min(guide,rear)))*(0.35+0.24*grasp.z);
+		ALBEDO *= 1.0-shade;
+		AO *= 1.0-shade;
+	}
 	METALLIC = (1.0-dirt)*max(edge*0.68,steel ? metal*0.72 : (shaft ? 0.0 : packed_map.b*0.59));
 	ROUGHNESS = clamp(packed_map.g*0.83+0.13+dirt*0.3-edge*0.08-(steel ? metal*0.11 : 0.0),0.46,0.96);
 	ROUGHNESS = clamp(ROUGHNESS+patina*(shaft ? -0.17 : 0.16-0.25*cuts),0.25,0.99);

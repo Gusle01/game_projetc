@@ -16,6 +16,24 @@ var scoop_load = 0.0
 var recoil_axis = Vector3.BACK
 var drill_brace = 0.0
 var arm_load = Vector2.ZERO
+var shoulder_load = Vector2.ZERO
+var shoulder_speed = Vector2.ZERO
+var handles = []
+
+# Exact critically damped response for a constant target over this step.
+# The tool stays on the contact while the torso catches the load.
+func settle_shoulders(dt,target,mass):
+	if reduced:
+		shoulder_load = Vector2.ZERO
+		shoulder_speed = Vector2.ZERO
+		return
+	var rate = 29.0/sqrt(mass)
+	var offset = shoulder_load-target
+	var velocity = shoulder_speed+offset*rate
+	var decay = exp(-rate*dt)
+	shoulder_load = target+(offset+velocity*dt)*decay
+	shoulder_speed = (shoulder_speed-velocity*rate*dt)*decay
+
 var sifted = false
 var ring_rate = 1.26
 var soil_color = Color.WHITE
@@ -425,6 +443,9 @@ func equip(index,level=0,attachment=0,quality=0,head_level=0,fitting=0):
 	recoil_axis = Vector3.BACK
 	drill_brace = 0.0
 	arm_load = Vector2.ZERO
+	shoulder_load = Vector2.ZERO
+	shoulder_speed = Vector2.ZERO
+	handles.clear()
 	pressure = 0.0
 	surge = 0.0
 	penetration = 0.0
@@ -498,22 +519,27 @@ func make_hand(parent,material,shape=null):
 	var gusset = SphereMesh.new()
 	gusset.radius = 0.069
 	gusset.height = 0.138
-	gusset.radial_segments = 18
+	gusset.radial_segments = 28
 	gusset.rings = 8
 	part(strap,Vector3.DOWN*0.007,gusset,"573c28").material_override = LEATHER
-	tube(strap,Vector3.UP*0.027,0.102,0.079,0.067,"573c28").material_override = LEATHER
+	var leather = tube(strap,Vector3.UP*0.027,0.102,0.079,0.067,"573c28")
+	leather.mesh.radial_segments = 36
+	leather.material_override = material
+	leather.set_instance_shader_parameter("wrist_band",1.0)
 	for y in [-0.017,0.066]:
 		var radius = 0.069 if y<0 else 0.079
-		tube(strap,Vector3.UP*y,0.005,radius,radius,"c19759")
+		tube(strap,Vector3.UP*y,0.0035,radius,radius,"866043").mesh.radial_segments = 36
 	var band = tube(strap,Vector3.UP*0.03,0.038,0.079,0.078,"302925")
-	band.material_override = LEATHER.duplicate()
-	band.material_override.albedo_color = Color("755f52")
-	band.material_override.uv1_scale = Vector3(1.65,0.16,1.0)
+	band.mesh.radial_segments = 36
+	band.material_override = material
+	band.set_instance_shader_parameter("wrist_band",2.0)
 	for side in [-1,1]:
 		var stud = tube(strap,Vector3(0.0,0.03,side*0.079),0.006,0.009,0.010,"b78d49")
 		stud.rotation.x = PI*0.5
-	block(strap,Vector3(-0.071,0.031,0),Vector3(0.018,0.047,0.064),"86745b")
-	block(strap,Vector3(-0.081,0.031,0),Vector3(0.004,0.026,0.044),"392c23")
+	var buckle = part(strap,Vector3(-0.080,0.030,0),preload("res://cuff_buckle.gd").build(),"a88c5d")
+	buckle.material_override.emission_enabled = false
+	buckle.material_override.metallic = 0.73
+	buckle.material_override.roughness = 0.34
 
 	return strap
 
@@ -599,12 +625,21 @@ func pickaxe():
 		block(grip,Vector3(0,0.506,0.051),Vector3(0.057,0.057,0.016),"ffc454").rotation.z = PI/4
 		shine(block(grip,Vector3(0,0.506,0.063),Vector3(0.032,0.032,0.01),hue())).rotation.z = PI/4
 
+func rubber_handle(at,height,radius):
+	var handle = tube(grip,at,height,0.038,radius,"282b29")
+	handle.mesh.radial_segments = 28
+	var rubber = ShaderMaterial.new()
+	rubber.shader = preload("res://rubber_grip.gdshader")
+	rubber.set_shader_parameter("grain",preload("res://geology.res"))
+	handle.material_override = rubber
+	handles.append(handle)
+
 func drill(solar):
 	var casing = "753852" if solar else "e58b2d"
 	if rank>=2: casing = "392c50" if solar else "274467"
 	var accent = "ffce48" if solar else "64dfe5"
 	if rank>=3: accent = hue()
-	tube(grip,Vector3.ZERO,0.264,0.038,0.042,"282b29")
+	rubber_handle(Vector3.ZERO,0.264,0.042)
 	for j in 4:
 		collar(grip,-0.081-j*0.012,0.006,0.043,"3e403f")
 	collar(grip,-0.132,0.021,0.049,"69645b")
@@ -613,7 +648,7 @@ func drill(solar):
 	# A second handle is bolted to the forward housing, clear of the rotating chuck.
 	var brace = block(grip,Vector3(SIDE_HANDLE.x*0.5,0.18,SIDE_HANDLE.z),Vector3(0.266,0.055,0.064),"57718b")
 	brace.name = "SideBracket"
-	tube(grip,SIDE_HANDLE,0.254,0.038,0.041,"282b29")
+	rubber_handle(SIDE_HANDLE,0.254,0.041)
 	for side in [-1,1]:
 		var ring = collar(grip,0,0.019,0.048,"748da4")
 		ring.position = SIDE_HANDLE+Vector3.UP*side*0.123
@@ -804,7 +839,10 @@ func shoulder_for(side):
 	var pivot = Vector3(0,-0.48,0.25)
 	var turn = Basis(Vector3.UP,twist)*Basis(Vector3.BACK,twist*0.29)
 	var lean = Vector3(transfer*0.037,-0.13*crouch+chest,-0.105*crouch-0.061*transfer)
-	var load_side = arm_load.x if side==1 else arm_load.y
+	var load_side = shoulder_load.x if side==1 else shoulder_load.y
+	# Tired shoulders drop at rest and rise slightly on inhalation.
+	lean += Vector3(0.009*side,-0.036,-0.018)*fatigue*(1.0-0.52*squeeze)
+	lean.z -= chest*0.42
 	# Absorb impact at the shoulders. The shaft and wrist targets stay locked.
 	lean += Vector3(0.021*side,-0.047,0.034 if kind==1 else -0.018)*load_side
 	return pivot+turn*(rest-pivot)+lean
@@ -958,7 +996,9 @@ func animate(dt, swing, speed):
 	var gait = 0.0 if reduced else stride_weight*(1.0-hit)*(1.0-windup)*(1.0-feed)
 	var breath = 0.0 if reduced else (1.0-hit)*(1.0-windup)*(1.0-feed)
 	breath_phase = fmod(breath_phase+dt*(1.72+1.55*fatigue),TAU)
+	# Shorter intake, longer release after exertion. Match the existing audio clock.
 	var breathing = sin(breath_phase)+0.15*sin(2.0*breath_phase)
+	breathing += fatigue*(0.11*sin(2.0*breath_phase)-0.08*cos(3.0*breath_phase))
 	chest = 0.0 if reduced else (0.006+0.025*fatigue)*breathing
 	var sway = breath*(chest-0.031*fatigue)+gait*0.009*sin(stride_phase*2)
 	# Squat through insertion and rise with the load. The pick counter-rotates
@@ -997,6 +1037,8 @@ func animate(dt, swing, speed):
 	arm_load = Vector2.ZERO if reduced else Vector2(
 		lerpf(arm_load.x,load_target.x,1.0-exp(-dt*14.0)),
 		lerpf(arm_load.y,load_target.y,1.0-exp(-dt*26.0)))
+	var mass = [0.86+mud*0.32+payload*0.36,1.12+0.045*head_tier,1.32,1.46][kind]
+	settle_shoulders(dt,arm_load*mass,mass)
 	var response = 1.0-exp(-dt*22.0)
 	crouch = 0.0 if reduced else lerpf(crouch,bend,response)
 	twist = 0.0 if reduced else lerpf(twist,turn,response)
@@ -1087,11 +1129,11 @@ func animate(dt, swing, speed):
 	# This is evaluated in stroke time, so both hands agree at any frame rate.
 	var flex = 0.0
 	if not reduced and windup==0 and swing>0:
-		var mass = [0.86+mud*0.32,1.12+0.045*head_tier,1.32,1.46][kind]
 		var u = clampf(t*cycle_scale,0.0,1.0)
 		var pulse = sin(TAU*ring_rate*2.4*u)*exp(-8.0*u)*resistance/mass
 		if kind==1:
-			flex = pulse*0.105
+			# A second, slower settling motion follows the initial vibration.
+			flex = pulse*0.105+0.026*(arm_load.y-shoulder_load.y)*sin(PI*t)
 			var anchor = grip.transform*POINT
 			grip.rotation.x += flex
 			grip.position = anchor-grip.basis*POINT
@@ -1131,6 +1173,13 @@ func animate(dt, swing, speed):
 	else:
 		fit_hand(rear,0.022,0.031)
 		fit_hand(support,0.031,0.03208)
+	if kind>=2:
+		for i in handles.size():
+			handles[i].set_instance_shader_parameter("pressure",clampf(squeeze+arm_load[i]*0.28,0,1))
+	else:
+		var grasp = Vector3(rear.position.y,support.position.y,squeeze)
+		blades[1].set_shader_parameter("grasp",grasp)
+		if kind==0: blades[0].set_shader_parameter("grasp",grasp)
 	solve_arm(grip.transform*rear.transform,cuff,glove_material,sleeve,1)
 	solve_arm(grip.transform*support.transform,left_cuff,left_glove,left_sleeve,-1)
 
@@ -1281,6 +1330,13 @@ func solve_arm(hand,strap,material,arm,side):
 	# never drift away from the handle as the wrist and elbow turn.
 	var elbow = elbow_for(hand*WRIST,side)
 	bind_elbow(hand,strap,material,arm,elbow)
+	# Independent folds on the two instances of the same canvas material.
+	var cloth = Vector3.ZERO
+	if not reduced:
+		var inside = arm.basis.orthonormalized().inverse()*(shoulder_for(side)-elbow).normalized()
+		var load_side = shoulder_load.x if side==1 else shoulder_load.y
+		cloth = Vector3(inside.x,inside.z,clampf(load_side+0.21*squeeze,0,1))
+	arm.get_child(0).set_instance_shader_parameter("fold",cloth)
 
 func bind_elbow(hand,strap,material,arm,elbow):
 	var forearm = hand.affine_inverse()*elbow-WRIST
