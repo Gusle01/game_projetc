@@ -105,6 +105,55 @@ func destination():
 	if game.cash>=steel_price(): return 1
 	return 0 if ready_to_sell() else -1
 
+# The route is derived from the current mine, even after restoring a save.
+# A climb has priority over loose ore and over the projected sale price.
+func on_ladder():
+	var t = game.travel
+	return t.climbing>=0 and t.climbing<t.ladders.size()
+
+func route_step():
+	if on_ladder() or (game.travel.underground() and game.bag.size()>=game.capacity): return 2
+	var phase = lesson()
+	if phase<2: return phase
+	return 2 if game.travel.underground() else phase+1
+
+func teach_craft():
+	var t = game.travel
+	return learning() and t.craftable(0) and t.stock+t.stones+t.swift==0 and not on_ladder() and t.near_ladder()<0
+
+func route_note(step):
+	var t = game.travel
+	if step==2:
+		if on_ladder():
+			var entry = t.ladders[t.climbing]
+			if entry[0].y+entry[2]<0:
+				return Loc.t("위쪽에서 Z 연장") if t.stock else Loc.t("지상까지 연장 필요")
+			return Loc.t("지상까지 연결됨")
+		if t.near_ladder()>=0: return Loc.t("설치한 사다리 사용")
+		if t.stones+t.swift>0: return Loc.t("귀환석 %d개") % (t.stones+t.swift)
+		if t.stock: return Loc.t("사다리 %d개 · 각 %dm") % [t.stock,t.LENGTH]
+		if t.craftable(0): return Loc.t("목재 5개 → 사다리 1개")
+		return Loc.t("V 구조 비용 확인")
+	if step<2:
+		if t.underground() or starting_aim() or (game.camera.rotation.x< -1.26 and game.player.position.distance_to(game.SPAWN)<1.5):
+			if teach_craft(): return Loc.t("V 사다리 제작 · 목재 5개")
+			if t.near_ladder()>=0: return Loc.t("Z 사다리 타기")
+			if t.stock: return Loc.t("Z 사다리 설치") if t.underground() else Loc.t("사다리 %d개 · 각 %dm") % [t.stock,t.LENGTH]
+			if t.stones+t.swift: return Loc.t("귀환석 %d개") % (t.stones+t.swift)
+			return Loc.t("계단처럼 파세요")
+	if step==3: return Loc.t("판매 순수입 +%s") % game.hud.money(game.net_sale())
+	if step==4: return Loc.t("곡괭이 구매 후 %s") % game.hud.money(game.cash-steel_price())
+	return ""
+
+func climb_tip():
+	var t = game.travel
+	var entry = t.ladders[t.climbing]
+	if entry[0].y+entry[2]<0 and game.player.position.y-entry[0].y>=entry[2]-0.1:
+		if t.stock: return Loc.t("Z 사다리 연장   ·   Space 놓기")
+		if t.craftable(0): return Loc.t("V 사다리 제작 후 Z로 연장")
+		return Loc.t("Z로 내려서 길 찾기 · V 구조 비용 확인")
+	return Loc.t("W를 눌러 사다리를 오르세요")
+
 func return_tip():
 	var t = game.travel
 	if t.climbing>=0: return Loc.t("W로 사다리 오르기   ·   지하에서 Z로 연장")
@@ -121,14 +170,21 @@ func first_steps():
 	var cost = steel_price()
 	var shop = game.nearby()
 	var underground = game.player.position.y<0
+	if on_ladder(): return climb_tip()
+	if underground and (game.cash>=cost or ready_to_sell()):
+		if game.travel.near_ladder()>=0: return Loc.t("Z 사다리 타기")
+		if game.travel.stones+game.travel.swift>0: return return_tip()
+		if game.travel.stock>0: return Loc.t("천장이 열린 곳에서 Z로 사다리 설치")
+		if game.travel.craftable(0): return Loc.t("V 사다리 제작 · 계단은 W + Space로 오르기")
+		return return_tip()
 	if game.cash>=cost:
-		if underground: return return_tip()
+		if game.cash<game.social.price(1,game.PRICES.drill):
+			return Loc.t("철물점에서 E로 대화해 강철 곡괭이를 사세요")
 		return Loc.t("철물점에서 E   ·   강철 곡괭이 %d원 또는 드릴 %d원") % [cost,game.social.price(1,game.PRICES.drill)]
 	if not game.bag.is_empty() and game.total()==0:
 		if underground and game.bag.size()>=game.capacity: return return_tip()
 		return Loc.t("Tab에서 보관을 해제하면 판매할 수 있어요")
 	if ready_to_sell():
-		if underground: return return_tip()
 		if shop==0:
 			if game.keys.code_for(KEY_E)<0: return Loc.t("매입소에서 E로 대화 후 Enter로 판매")
 			return Loc.t("매입소에서 E로 대화하고 한 번 더 눌러 판매하세요")
@@ -136,7 +192,9 @@ func first_steps():
 	if game.pickup_target!=null: return Loc.t("조준한 광물을 F로 주우세요") if game.pickup_in_reach else Loc.t("광물에 조금 더 가까이 가세요")
 	if not game.deposits.loose.is_empty() and game.nearest_item()!=null: return Loc.t("떨어진 광물을 조준하고 F로 주우세요")
 	if abs(game.player.position.x)>6 or abs(game.player.position.z)>6: return Loc.t("울타리 안 잔디 마당으로 가세요")
-	if sold or not game.bag.is_empty(): return Loc.t("발밑을 파서 강철 곡괭이 구입비 %d원 더 모으세요") % (cost-game.cash-game.net_sale())
+	if sold or not game.bag.is_empty():
+		var gap = cost-game.cash+game.travel.debt-game.total()
+		return Loc.t("계단처럼 파며 %d원 더 모으세요") % gap
 	return Loc.t("발밑을 보고 좌클릭으로 땅을 파세요")
 
 func goal():

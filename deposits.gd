@@ -71,7 +71,7 @@ func mark_face(part,exposure,cut):
 # A single instanced mesh per vein cell. Decorative crystals stay on the
 # rock, separate from the one collectible and its picking shape.
 func expose_cluster(cell):
-	if not terrain or not visible_ores.has(cell) or not Assay.FEED.has(ores[cell]): return
+	if not terrain or not visible_ores.has(cell) or not Assay.FEED.has(ores.get(cell,-1)): return
 	var obj = visible_ores[cell]
 	var faces = veins.faces(terrain,cell)
 	var cut = terrain.fractures.get(cell,{})

@@ -135,6 +135,10 @@ func craft(id):
 			stones -= 1
 			swift += 1
 	complete()
+	if id==0 and game.guide.learning():
+		var tip = Loc.t("지하에서 Z로 설치하고 W로 오르세요")
+		if game.guide.on_ladder(): tip = Loc.t("위쪽에서 Z 연장")
+		game.menu.info.text = game.keys.text(Loc.t("사다리 제작 완료 · ")+tip)
 
 func complete():
 	game.sound.play("sale")

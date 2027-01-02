@@ -648,10 +648,11 @@ func equip(index):
 
 func buy_steel():
 	if not steel and pay(social.price(1,PRICES.steel)):
+		var first_tool = guide.learning()
 		steel = true
 		equip(1)
 		sound.play("sale")
-		message(Loc.t("강철 곡괭이 장착 · 체력 소모가 3으로 줄었어요"))
+		message(Loc.t("첫 장비 완료 · 강철 곡괭이 장착 · 돌을 캘 수 있어요") if first_tool else Loc.t("강철 곡괭이 장착 · 체력 소모가 3으로 줄었어요"))
 		SaveData.write(self)
 
 func claim():
@@ -692,9 +693,10 @@ func trade(i,batches=1,common=false):
 				capacity += 10
 				message(Loc.t("가방을 %d칸으로 늘렸어요") % capacity)
 			elif not drill and pay(social.price(1,PRICES.drill)):
+				var first_tool = guide.learning()
 				drill = true
 				equip(2)
-				message(Loc.t("전동 드릴 장착!  더 넓고 빠르게 채굴합니다"))
+				message(Loc.t("첫 장비 완료 · 전동 드릴 장착 · 채굴 키를 길게 누르세요") if first_tool else Loc.t("전동 드릴 장착!  더 넓고 빠르게 채굴합니다"))
 		2:
 			if pay(store_cost(2,PRICES.bread,batches)):
 				bread += batches*(2 if lodge.expanded.has(2) else 1)

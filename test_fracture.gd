@@ -16,6 +16,17 @@ func run():
 	var t = g.terrain
 	t.ores.erase(wall)
 	t.ores[ore] = 53
+	# A regenerated wall can still have a visible mesh when the ore map is cleared.
+	var stale = Vector3i(0,-26,-1)
+	t.ores.erase(stale)
+	var marker = MeshInstance3D.new()
+	var previous = g.deposits.visible_ores.get(stale)
+	g.deposits.visible_ores[stale] = marker
+	g.deposits.expose_cluster(stale)
+	assert(not marker.has_meta("full_size"))
+	marker.free()
+	if previous: g.deposits.visible_ores[stale] = previous
+	else: g.deposits.visible_ores.erase(stale)
 	var stamina = g.stamina
 	var rev = t.revision
 	g.dig(Vector3(wall),Vector3.BACK,false,true)

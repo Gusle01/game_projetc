@@ -303,27 +303,36 @@ func _draw():
 		caption(screen.x-53,screen.y+48,"%s  %.1fm" % [Loc.t(game.lodge.radar),target.distance_to(game.player.position)],"ffdf7d",17)
 
 func draw_lesson(goal):
-	var step = game.guide.lesson()
-	draw_style_box(panel,Rect2(356,20,568,122))
-	for i in 4:
-		var x = 381+i*132
-		var active = i==step
-		var tint = Color("ffce69" if active else ("6ae4ba" if i<step else "9ebcc2"))
-		draw_circle(Vector2(x+9,46),10,tint)
-		draw_string(font,Vector2(x-1,51),str(i+1),HORIZONTAL_ALIGNMENT_CENTER,20,14,Color("12313a"))
-		fit_caption(x+27,52,67,[Loc.t("채굴"),Loc.t("줍기"),Loc.t("첫 판매"),Loc.t("첫 장비")][i],tint,17)
-		if i<3: draw_line(Vector2(x+96,46),Vector2(x+120,46),Color("52777b"),2)
-	var px = 18
-	while px>12 and font.get_string_size(goal,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x>544: px -= 1
-	draw_string(font,Vector2(366,85),goal,HORIZONTAL_ALIGNMENT_CENTER,548,px,Color("fff6db"))
+	var step = game.guide.route_step()
+	var stages = [Loc.t("채굴"),Loc.t("줍기"),Loc.t("귀환"),Loc.t("첫 판매"),Loc.t("첫 장비")]
+	draw_style_box(panel,Rect2(356,20,568,124))
+	for i in stages.size():
+		var x = 376+i*109
+		var tint = Color("ffce69" if i==step else ("6ae4ba" if i<step else "9ebcc2"))
+		draw_circle(Vector2(x+9,45),10,tint)
+		if i<step:
+			draw_polyline(PackedVector2Array([Vector2(x+4,45),Vector2(x+8,49),Vector2(x+14,41)]),Color("12313a"),2,true)
+		else:
+			draw_string(font,Vector2(x-1,50),str(i+1),HORIZONTAL_ALIGNMENT_CENTER,20,14,Color("12313a"))
+		fit_caption(x+24,51,70,stages[i],tint,16)
+		if i<4: draw_line(Vector2(x+95,45),Vector2(x+103,45),Color("52777b"),2)
+	var px = 19
+	while px>12 and font.get_string_size(goal,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x>532: px -= 1
+	draw_string(font,Vector2(374,84),goal,HORIZONTAL_ALIGNMENT_CENTER,532,px,Color("fff6db"))
 	var cost = game.guide.steel_price()
 	var funds = game.cash+game.net_sale()
 	var tint = Color("6ae4ba" if funds>=cost else "ffce69")
 	var label = Loc.t("강철 곡괭이   ·   판매 후 %s / %s") % [money(funds),money(cost)]
-	fit_caption(382,122,270,label,tint,16)
-	draw_style_box(track,Rect2(666,111,232,8))
+	if step==4: label = Loc.t("강철 곡괭이 · 소지금 %s / %s") % [money(game.cash),money(cost)]
+	fit_caption(378,116,278,label,tint,16)
+	var note = game.keys.text(game.guide.route_note(step))
+	if not note.is_empty():
+		var size_px = 16
+		while size_px>12 and font.get_string_size(note,HORIZONTAL_ALIGNMENT_LEFT,-1,size_px).x>240: size_px -= 1
+		right_label(902,116,note,"96e9e1",size_px)
+	draw_style_box(track,Rect2(378,127,524,6))
 	if funds>0:
-		draw_style_box(energy,Rect2(666,111,232*minf(1.0,float(funds)/cost),8))
+		draw_style_box(energy,Rect2(378,127,524*minf(1.0,float(funds)/cost),6))
 	if step==0 and game.guide.starting_aim() and not game.blasting.armed and game.building.selecting<0:
 		draw_first_aim()
 	var shop = game.guide.destination()
