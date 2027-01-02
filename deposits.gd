@@ -608,8 +608,11 @@ func illuminate(eye):
 		if not crystal_layers.has(layer): continue
 		var crystals = crystal_layers[layer]
 		for cell in crystals:
+			# A regenerated seam can lose its ore before the visible layer refreshes.
+			var kind = ores.get(cell,-1)
+			if kind<0 or not is_instance_valid(crystals[cell]): continue
 			var pos = crystals[cell].position
-			consider(nearest,eye,ores[cell],pos,pos+(pos-Vector3(cell))*0.82)
+			consider(nearest,eye,kind,pos,pos+(pos-Vector3(cell))*0.82)
 	for key in loose:
 		var item = loose[key]
 		consider(nearest,eye,item.kind,item.position,item.position)
@@ -692,7 +695,26 @@ var crystals = {}
 
 func crystal(kind):
 	if crystals.has(kind): return crystals[kind]
-	var sides = 4 if kind==13 else 6
+	# Compact jade, barrel-shaped sapphire and elongated quartz families.
+	var sides = 8 if kind==4 else 6
+	var profile = [0.79,1.0,0.97,0.31]
+	var crown = 0.52
+	var apex = 0.92
+	match kind:
+		4:
+			profile = [0.69,1.0,0.91,0.53]
+			crown = 0.30
+			apex = 0.73
+		13:
+			profile = [0.58,0.92,1.0,0.68]
+			crown = 0.23
+			apex = 0.83
+		5,34:
+			profile = [0.75,0.91,1.0,0.21]
+			crown = 0.61
+		37,44:
+			profile = [0.86,1.0,0.82,0.45]
+			crown = 0.39
 	var width = 0.24 if kind in [4,13] else 0.155
 	var height = 0.23 if kind in [4,13] else 0.36
 	var surface = SurfaceTool.new()
@@ -703,12 +725,13 @@ func crystal(kind):
 		var ring = []
 		for j in sides:
 			var angle = TAU*j/sides+0.06*sin(kind+j*4.7)
-			var radius = width*[0.79,1.0,0.97,0.31][row]*(1+0.10*sin(kind+angle*2))
-			var y = [-0.75,-0.51,0.28 if kind==13 else 0.52,0.92][row]
+			var radius = width*profile[row]*(1+0.10*sin(kind+angle*2))
+			var y = [-0.75,-0.51,crown,apex][row]
 			var point = Vector3.RIGHT.rotated(Vector3.UP,angle)*radius
 			point.y = height*(y+0.11*sin(angle+kind)*radius/width+0.055*cos(kind*0.67+j*2.4))
 			point.x += width*y*(0.19+0.13*cos(kind))
 			point.z *= 0.86+0.17*sin(kind*2.2)
+			if kind in [37,44]: point.z *= 0.62
 			ring.append(point)
 		for j in sides:
 			var k = (j+1)%sides
@@ -740,13 +763,29 @@ func add_host(obj,kind,gem):
 		host_material.albedo_texture = preload("res://nature/rock_face.res")
 		host_material.albedo_color = Color("aaaeb1")
 		host_material.uv1_triplanar = true
-		host_material.uv1_scale = Vector3.ONE*3.8
+		host_material.uv1_scale = Vector3.ONE*1.23
+		var packed = preload("res://nature/rock_face_surface.res")
+		host_material.normal_enabled = true
+		host_material.normal_texture = packed
+		host_material.normal_scale = 0.78
+		host_material.roughness_texture = packed
+		host_material.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_ALPHA
+		host_material.ao_enabled = true
+		host_material.ao_texture = packed
+		host_material.ao_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_BLUE
 		host_material.roughness = 0.94
 	var host = MeshInstance3D.new()
 	host.mesh = nugget(100+kind)
 	host.material_override = host_material
 	host.position = Vector3(0.045*sin(kind),-0.15 if gem else -0.086,-0.042)
 	host.scale = Vector3(1.06+0.14*cos(kind),0.66,0.91)
+	# Keep the host at the root of the long prisms and behind the metal face.
+	if gem and kind not in [4,13,53]:
+		host.position = Vector3(0.015*sin(kind),-0.212,-0.021)
+		host.scale *= Vector3(0.79,0.75,0.78)
+	elif not gem:
+		host.position += Vector3(0,-0.034,-0.035)
+		host.scale *= Vector3(0.87,0.79,0.81)
 	host.rotation = Vector3(0.23*sin(kind),kind*1.27,0.29*cos(kind))
 	host.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	obj.add_child(host)

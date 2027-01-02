@@ -121,15 +121,19 @@ func shift(j,amount):
 	rig.set_bone_pose_position(j,rig.get_bone_rest(j).origin+Vector3.UP*amount)
 
 func pose(breath,look,nod,blink,voice):
-	turn(CHEST,Vector3(-0.009*breath,0,0))
-	turn(HEAD,Vector3(nod,look,0.016*breath))
+	# The torso shares large turns. Preserve the gaze heading at the neck.
+	var follow = 0.22*look*smoothstep(0.09,0.38,absf(look))
+	turn(CHEST,Vector3(-0.009*breath,follow,0))
+	turn(HEAD,Vector3(nod,look-follow,0.016*breath))
 	turn(JAW,Vector3(voice*0.086,0,0))
 	shift(UPPER_LIDS,-0.008*blink)
 	shift(LOWER_LIDS,0.003*blink)
 	shift(BROWS,0.003*voice)
-	var wave = sin(PI*gesture)
+	var progress = 1.0-gesture
+	var wave = smoothstep(0.0,0.39,progress)*(1.0-smoothstep(0.55,1.0,progress))
+	var elbow = smoothstep(0.08,0.48,progress)*(1.0-smoothstep(0.61,1.0,progress))
 	turn(LEFT,Vector3(0.08,0,-0.66+wave*0.28))
-	turn(LEFT_ELBOW,Vector3(-0.2-wave*0.97,-0.23,-0.19))
+	turn(LEFT_ELBOW,Vector3(-0.2-elbow*0.97,-0.23,-0.19))
 	turn(RIGHT,Vector3(0.07,0,0.66+0.02*breath))
 	turn(RIGHT_ELBOW,Vector3(-0.17,0.23,0.19))
 
@@ -162,7 +166,8 @@ func _process(dt):
 	pose_elapsed = 0.0
 	var t = age+phase
 	var talking = minf(1,speaking*5)
-	var blink = maxf(0,1-absf(fmod(t+1,4.15)-0.11)/0.11)
+	var cycle = fmod(t+1,4.15)
+	var blink = smoothstep(0.0,0.072,cycle)*(1.0-smoothstep(0.078,0.22,cycle))
 	var eye = to_local(camera.global_position)-rig.get_bone_global_rest(HEAD).origin
 	var target = Vector2(clampf(eye.x*0.15,-0.48,0.48),clampf(-atan2(eye.y,maxf(0.3,eye.z)),-0.16,0.18))
 	gaze = gaze.lerp(target,1.0-exp(-5.0*step))

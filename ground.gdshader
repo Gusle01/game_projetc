@@ -285,6 +285,17 @@ void fragment() {
 	// Broken shelves catch the lamp along their lip, with a shadow below.
 	float ledge = smoothstep(0.26,0.77,coarse.r+chips.g*0.18-0.16*vein);
 	float relief = 0.003*bed_lip-0.006*bed_gap+mineral_height+depth_mix*close*(0.015*ledge-0.006*vein-0.002*pits)+close * mix(0.012*dirt,0.019*stone-0.003*vein+0.001*strata-0.003*crack+0.001*calcite,rock);
+	// Erosion follows the exposed beds. Use the same height field for
+	// occlusion, mineral staining and the slope seen by the lamp.
+	float weather = rock*close*(1.0-smoothstep(0.009,0.033,fwidth(bedding)));
+	float flake = smoothstep(0.38,0.67,chips.r+0.16*coarse.b-0.09*vein);
+	float notch = weather*smoothstep(0.51,0.82,vein+0.27*grit)*(1.0-0.73*flake);
+	float rust_stain = weather*film_mask*smoothstep(0.38,0.72,coarse.g+0.23*grit)*(1.0-flake);
+	relief += weather*0.0038*flake-0.006*notch;
+	cavity *= 1.0-0.45*notch;
+	AO = clamp(cavity,0.18,1.0);
+	base *= (1.0-0.37*notch)*mix(vec3(1.0),vec3(1.13,0.86,0.68),rust_stain);
+	rough = mix(rough,0.87-0.36*wet,notch);
 	vec3 dx = dFdx(VERTEX);
 	vec3 dy = dFdy(VERTEX);
 	vec3 r1 = cross(dy,NORMAL);
@@ -392,13 +403,17 @@ void fragment() {
 		// Match the asymmetric recess in CutDetail. Polished flanks catch
 		// the lamp on opposite sides of the narrow point track.
 		vec3 stroke = vec3(0.0);
+		bool committed = j>=0;
 		if (d<0.34) {
 			if (j>=0) {
 				stroke = pick_strokes[j];
 			} else {
 				// The aimed mark replaces its cached copy in the loop above.
 				for (int k=0; k<scar_count; k++) {
-					if (distance(aim,scars[k].xyz)<0.01) stroke = pick_strokes[k];
+					if (distance(aim,scars[k].xyz)<0.01) {
+						stroke = pick_strokes[k];
+						committed = true;
+					}
 				}
 			}
 			if (dot(stroke,stroke)>0.5) {
@@ -415,6 +430,21 @@ void fragment() {
 				base *= 1.0-0.72*flank*(1.0-smoothstep(0.0,0.42,cut));
 				rough = mix(rough,0.35+0.14*striae,flank);
 				NORMAL = normalize(NORMAL-mat3(VIEW_MATRIX)*side*sign(across)*flank*0.65);
+				float slab = smoothstep(0.66,1.17,amount)*mask*smoothstep(0.04,0.13,runout);
+				slab *= (1.0-smoothstep(0.18,0.30,runout))*(1.0-smoothstep(0.016,0.086,abs(across+0.13*runout)));
+				base = mix(base,vec3(0.26,0.235,0.20)*(0.54+stone),slab*0.68);
+				rough = mix(rough,0.71,slab);
+			} else if (committed) {
+				// Match the pilot and worn lip left in the collision mesh.
+				float progress = clamp((amount-0.35)/0.96,0.0,1.0);
+				float barrel = d+0.041*(1.0-progress)*smoothstep(0.045,0.15,d);
+				float floor_band = (1.0-smoothstep(0.105,0.196,barrel))*mask;
+				float land = (1.0-smoothstep(0.004,0.038,abs(barrel-0.164+grit*0.018)))*mask;
+				float spiral = sin(226.0*d+2.0*angle+grit*2.5);
+				base = mix(base,vec3(0.082,0.076,0.069)*(0.63+stone+0.19*spiral),floor_band*0.79);
+				base += vec3(0.11,0.097,0.08)*land*(0.56+chips.r);
+				rough = mix(rough,0.43+0.12*spiral,floor_band);
+				AO *= 1.0-0.42*floor_band*progress;
 			}
 		}
 		if (seam_tint.a>0.15) {
@@ -457,7 +487,10 @@ void fragment() {
 			float ring = length(radial+drift*(depth/entry));
 			float flute = sin(235.0*depth+ring*160.0+grit*4.0);
 			base *= (0.95+0.18*flute)*exp(-10.0*depth);
-			rough = mix(rough,0.54,feed);
+			vec3 wall_dir = radial+drift*(depth/entry);
+			float side = smoothstep(radius*0.79,radius,ring)*feed;
+			NORMAL = normalize(NORMAL-mat3(VIEW_MATRIX)*wall_dir/max(ring,0.001)*side*1.3);
+			rough = mix(rough,0.49+0.12*flute,feed);
 		}
 		base += rim*vec3(0.19,0.16,0.105)*(0.66+grit);
 	}

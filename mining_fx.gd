@@ -52,7 +52,14 @@ static func shard(layer,variant=0):
 				var bc = (face[1]+face[2]).normalized()*0.44
 				var ca = (face[2]+face[0]).normalized()*0.44
 				face = [face[0],ab,ca,ab,face[1],bc,ca,bc,face[2],ab,bc,ca]
-			for v in face: st.add_vertex(v*SHAPE[layer]*0.13)
+			# Pale fresh cleavage contrasts with the weathered outer crust.
+			var fresh = face[0]==b
+			for v in face:
+				var value = 1.0
+				if layer!=0:
+					value = (0.88 if fresh else 0.57)+0.11*sin(v.dot(Vector3(11,7,17))+variant)
+				st.set_color(Color(value,value,value))
+				st.add_vertex(v*SHAPE[layer]*0.13)
 	st.generate_normals()
 	var mesh = st.commit()
 	var mat = StandardMaterial3D.new()
@@ -430,6 +437,7 @@ func scatter(origin,normal,layer,tint,throw_velocity=Vector3.ZERO,loaded=false,m
 		chip.dusted = false
 		if chip.earth and loaded:
 			chip.node.mesh = preload("res://spoil.gd").clod(i)
+		chip.node.material_override.vertex_color_use_as_albedo = true
 		chip.node.material_override.roughness = 0.98-0.56*mud if chip.earth else (0.30 if layer==2 else 0.78)
 		chip.node.material_override.metallic = 0.14 if layer==2 else 0.0
 		chip.node.material_override.albedo_texture = preload("res://nature/gravelly_sand.res") if chip.earth else preload("res://nature/rock_face.res")

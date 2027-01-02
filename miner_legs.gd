@@ -98,6 +98,7 @@ func update_pose(g,dt):
 			mat.set_shader_parameter("damp",damp)
 	visible = g.camera.rotation.x< -0.61 and not g.inspection.visible and g.travel.climbing<0 and not g.rail.driver.line and g.travel.trip==null
 	if not visible: return
+	fabric.set_shader_parameter("abrasion",tool.abrasion)
 	fabric.set_shader_parameter("buildup",tool.cloth_dust)
 	fabric.set_shader_parameter("residue",tool.cloth_tint)
 	fabric.set_shader_parameter("smear",tool.glove_mud)
@@ -114,20 +115,29 @@ func update_pose(g,dt):
 		var side = i*2-1
 		var phase = tool.stride_phase+i*PI
 		var step = velocity.normalized()*sin(phase)*0.185*gait
-		var lift = maxf(0,cos(phase))*0.093*gait
+		var flight = maxf(0,cos(phase))
+		var lift = flight*flight*0.093*gait
 		var foot = boots[i]
 		var sole = Vector3(side*0.152+step.x*0.35,0,-0.058+step.z)
 		var at = to_global(sole)
 		floor_ray.from = at+Vector3.UP*0.34
 		floor_ray.to = at+Vector3.DOWN*0.28
 		var floor_hit = get_world_3d().direct_space_state.intersect_ray(floor_ray)
+		var up = Vector3.UP
 		if floor_hit and floor_hit.normal.y>0.55:
+			var slope = global_basis.inverse()*floor_hit.normal
+			var tilt = minf(1.0,0.42/maxf(0.001,Vector3.UP.angle_to(slope)))
+			if not tool.reduced: up = Vector3.UP.slerp(slope,tilt*(1.0-0.75*flight*gait))
 			sole.y = clampf(floor_hit.position.y-at.y,-0.15,0.23)
 		foot.position = sole+Vector3.UP*lift
-		foot.rotation = Vector3(-lift*1.8,-side*0.14,0)
+		# Toe down on push-off, heel first on landing. Keep stance planted.
+		var pitch = lift*2.9*sin(phase)*(-velocity.normalized().z)
+		var planted = Basis(Quaternion(Vector3.UP,up))*Basis(Vector3.UP,-side*0.14)
+		foot.basis = planted*Basis(Vector3.RIGHT,pitch)
 		var hip = Vector3(side*0.135+sway,0.90-0.052*shift-0.14*bend,0.46+0.055*bend-0.061*side*turn)
-		var ankle = foot.position+Vector3.UP*0.18
+		var ankle = foot.position+foot.basis.y*0.18
 		var knee = hip.lerp(ankle,0.53)+Vector3(side*(0.026+0.032*bend),0,-0.043-0.055*shift-0.69*lift-0.111*bend)
+		knee += Vector3(step.x*0.42,-0.012*shift,-0.032*lift)
 		pads[i].position = knee+Vector3(0,0.045,-0.084)
 		pads[i].rotation.x = 0.67+lift-0.28*bend
 		segment(thighs[i],hip,knee,1.16)

@@ -829,8 +829,19 @@ func elbow_for(wrist,side=1):
 		pole = Vector3(spread*side+swing_weight,-1.0-0.10*transfer*side,-0.18*brace-0.12*transfer)
 	var reaction = arm_load.x if side==1 else arm_load.y
 	pole += Vector3(0.11*side,-0.14,0.075)*reaction
+	# The forward elbow tucks in under sustained pressure, opening on release.
+	if kind>=2 and side<0: pole += Vector3(0.09,-0.11,0.04)*drill_brace
 	pole = pole.slide(axis).normalized()
-	return wrist+axis*along+pole*sqrt(maxf(0,FOREARM*FOREARM-along*along))
+	var radius = sqrt(maxf(0,FOREARM*FOREARM-along*along))
+	# Swivel around the shoulder-wrist axis, never translating a planted hand.
+	# The rear hand on the shovel follows the transverse handle.
+	var bar = grip.basis.x if kind==0 and side==1 else grip.basis.y
+	var tangent = axis.cross(pole)
+	var deviation = (axis*along+pole*radius).dot(bar)/FOREARM
+	var excess = smoothstep(0.19,0.58,absf(deviation))
+	var roll = -0.48*deviation*excess*tangent.dot(bar)
+	pole = pole*cos(roll)+tangent*sin(roll)
+	return wrist+axis*along+pole*radius
 
 # The hands are camera-scaled. Project the selected point onto the
 # contact plane so a small head movement doesn't drag the edge sideways.

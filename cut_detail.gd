@@ -81,6 +81,11 @@ func refine(cuts,index,terrain,vertices,axes,tints,minerals,indices):
 				var wall = crosswise-bend if branch<fork+0.014 else fork_wall
 				normals[i] = (normals[i]-side*clampf(wall/width,-1,1)*groove*1.6).normalized()
 				offset -= n*split_depth
+			else:
+				# The pilot cuts first. Successive passes widen the shoulder
+				# without moving the centre or consuming any random state.
+				depth *= 1.0+0.15*(1.0-smoothstep(0.012,0.092,radius))
+				radius += (1.0-site.fraction)*0.041*smoothstep(0.045,0.15,radius)
 			var weight = 1.0-smoothstep(0.106,0.206,radius)
 			if site.has("mineral") and not seams.is_empty():
 				# Illuminate a narrow ribbon at the bottom of a real cut. Extend
@@ -97,6 +102,14 @@ func refine(cuts,index,terrain,vertices,axes,tints,minerals,indices):
 			if weight==0: continue
 			var rim = weight*(1.0-weight)*4.0
 			var lip = 0.0 if site.drilled else 0.034*rim*site.fraction
+			if not site.drilled:
+				# A slab breaks free between the forks only after the first notch.
+				var run = delta.dot(site.travel)
+				var span = absf(delta.dot(n.cross(site.travel))+0.13*run)
+				var slab = smoothstep(0.04,0.13,run)*(1.0-smoothstep(0.18,0.30,run))
+				slab *= (1.0-smoothstep(0.016,0.086,span))*smoothstep(0.32,0.85,site.fraction)
+				lip -= 0.058*slab
+				colors[i] = colors[i].lightened(0.13*slab)
 			offset += n*(lip-depth*weight)
 			var slope = weight*(1.0-weight)*depth*42.0
 			normals[i] = (normals[i]-radial.normalized()*slope).normalized()

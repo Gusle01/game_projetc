@@ -83,6 +83,26 @@ void fragment() {
 		float fracture = smoothstep(0.42,0.70,grain.a+0.21*grain.g);
 		body *= (0.42+0.19*grain.r)*(1.0-0.58*fracture);
 		lustre *= 0.29+height*0.23;
+		// Growth zones are fixed in the stone. Filter fine planes at distance.
+		float growth = plane*111.0+local.z*23.0;
+		float resolve = 1.0-smoothstep(0.7,2.8,fwidth(growth));
+		float zone = 0.5+0.5*cos(growth);
+		float silk = resolve*zone*zone*zone;
+		if (ore_id==4) {
+			body = mix(body,tint*(0.15+0.43*grain.r),0.39);
+			lustre *= 0.54;
+		} else if (ore_id==2 || ore_id==5 || ore_id==13) {
+			body *= 0.81+0.23*height+0.14*silk;
+			body += lustre*(0.13*silk+0.19*cloud)*(1.0-fracture);
+			if (ore_id==5) body *= mix(vec3(1.2,1.15,1.1),vec3(0.93,0.71,1.16),height);
+		} else if (ore_id==53) {
+			float cleavage = abs(local.x+local.z*0.75+local.y*0.46+0.025*(grain.r-0.5));
+			float feather = (1.0-smoothstep(0.002,0.014,cleavage))*resolve;
+			body *= 0.63+0.34*facet;
+			body += vec3(0.095,0.145,0.18)*feather;
+		} else {
+			body *= 0.87+0.14*silk+0.16*facet;
+		}
 	} else {
 		body *= 0.84+0.28*grain.g-0.12*grain.a;
 	}
@@ -131,7 +151,7 @@ void fragment() {
 		body *= 0.65+0.58*stria;
 	} else if (ore_id==53) {
 		body += vec3(0.08,0.17,0.24)*(rim+stripe*0.47)*(1.0-clay);
-		lustre += vec3(0.61,0.83,1.0)*(1.0-clay);
+		lustre += vec3(0.32,0.54,0.69)*(1.0-clay);
 	}
 	// Satin cleavage and fine chips in the exposed metal, attenuated at distance.
 	float fresh = (1.0-clay)*(1.0-smoothstep(1.0,4.0,length(VERTEX)));
@@ -205,6 +225,12 @@ void fragment() {
 	if (purity>=0.0) {
 		float exposed = crystal ? 1.0 : fleck;
 		ROUGHNESS = clamp(ROUGHNESS+exposed*(0.13-0.27*richness),0.11,0.98);
+	}
+	SPECULAR = 0.5;
+	if (crystal) {
+		float finish = ore_id==4 ? 0.49 : (ore_id==53 ? 0.17 : 0.29);
+		ROUGHNESS = mix(ROUGHNESS,finish+0.08*grain.a,0.56);
+		SPECULAR = ore_id==53 ? 0.68 : (ore_id==4 ? 0.32 : 0.46);
 	}
 	ROUGHNESS = mix(ROUGHNESS,0.97,max(clay,shell));
 	METALLIC *= 1.0-shell;
