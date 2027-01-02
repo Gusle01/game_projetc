@@ -2,6 +2,7 @@ shader_type spatial;
 uniform float squeeze = 0.0;
 uniform float abrasion = 0.0;
 uniform float damp = 0.0;
+uniform float perspiration = 0.0;
 uniform float smear = 0.0;
 uniform float buildup = 0.0;
 uniform vec3 residue : source_color = vec3(0.0);
@@ -205,6 +206,13 @@ void fragment(){
 	float wear = abrasion*rubbed*threadbare*(1.0-max(mud,deposit));
 	ALBEDO = mix(ALBEDO,glove ? vec3(0.49,0.29,0.15) : vec3(0.25,0.26,0.19),wear*0.63);
 	float wet = damp*(glove ? 1.0 : smoothstep(0.12,0.47,local.y));
+	// Wick from the wrist through the weave, preserving dry powder on top.
+	float distance_to_cuff = glove ? length(local-wrist)*3.8 : UV.y;
+	float front = 0.06+perspiration*0.52+0.18*(streak-0.5)+0.10*(specks-0.5);
+	float sweat = perspiration*(1.0-smoothstep(front-0.11,front+0.12,distance_to_cuff));
+	sweat *= 1.0-max(mud,deposit)*0.72;
+	ALBEDO *= 1.0-sweat*(glove ? 0.24 : 0.34);
+	ROUGHNESS = mix(ROUGHNESS,glove ? 0.42 : 0.66,sweat*0.81);
 	ALBEDO *= (1.0-0.39*wet)*(1.0-contact);
 	ROUGHNESS = mix(ROUGHNESS,0.28,wet*0.86);
 	SPECULAR = 0.19+0.24*wet;

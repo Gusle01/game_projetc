@@ -19,6 +19,21 @@ var arm_load = Vector2.ZERO
 var shoulder_load = Vector2.ZERO
 var shoulder_speed = Vector2.ZERO
 var handles = []
+var perspiration = 0.0
+var last_moisture = -1
+var motor_pulse = Vector2.ZERO
+
+# Moisture lingers between blows and tool changes, independently of rain and mud.
+func update_workwear(dt):
+	var target = smoothstep(0.25,0.92,fatigue)
+	var rate = 0.19 if target>perspiration else 0.081
+	perspiration = lerpf(perspiration,target,1.0-exp(-rate*dt))
+	var level = roundi(perspiration*64.0)
+	if level==last_moisture: return
+	last_moisture = level
+	for mat in [glove_material,left_glove,sleeve.get_child(0).material_override]:
+		mat.set_shader_parameter("perspiration",level/64.0)
+
 
 # Exact critically damped response for a constant target over this step.
 # The tool stays on the contact while the torso catches the load.
@@ -187,6 +202,8 @@ func dry_soil(dt):
 	apply_dust()
 
 func clean():
+	perspiration = 0.0
+	last_moisture = -1
 	drying_time = 0.0
 	glove_mud = 0.0
 	cloth_dust = 0.0
@@ -445,6 +462,8 @@ func equip(index,level=0,attachment=0,quality=0,head_level=0,fitting=0):
 	arm_load = Vector2.ZERO
 	shoulder_load = Vector2.ZERO
 	shoulder_speed = Vector2.ZERO
+	motor_pulse = Vector2.ZERO
+	last_moisture = -1
 	handles.clear()
 	pressure = 0.0
 	surge = 0.0
@@ -845,6 +864,8 @@ func shoulder_for(side):
 	lean.z -= chest*0.42
 	# Absorb impact at the shoulders. The shaft and wrist targets stay locked.
 	lean += Vector3(0.021*side,-0.047,0.034 if kind==1 else -0.018)*load_side
+	# The motor impulse reaches the shoulders later and weaker than the elbows.
+	lean += Vector3(0.002*side,-0.003,0.007)*motor_pulse[0 if side==1 else 1]
 	return pivot+turn*(rest-pivot)+lean
 
 func elbow_for(wrist,side=1):
@@ -869,6 +890,8 @@ func elbow_for(wrist,side=1):
 	pole += Vector3(0.11*side,-0.14,0.075)*reaction
 	# The forward elbow tucks in under sustained pressure, opening on release.
 	if kind>=2 and side<0: pole += Vector3(0.09,-0.11,0.04)*drill_brace
+	if kind>=2:
+		pole += Vector3(side*0.012,0.021,0.015)*motor_pulse[0 if side==1 else 1]
 	pole = pole.slide(axis).normalized()
 	var radius = sqrt(maxf(0,FOREARM*FOREARM-along*along))
 	# Swivel around the shoulder-wrist axis, never translating a planted hand.
@@ -906,6 +929,7 @@ func animate(dt, swing, speed):
 		for mat in lights: mat.emission_energy_multiplier = brightness
 	if rotor and not reduced: rotor.rotate_y(dt*(0.52+swing*4.6))
 	if display_only: return
+	update_workwear(dt)
 	if precision_rig and precision_rig.visible:
 		if precision_rig.recovery>0:
 			precision_rig.recovery -= dt
@@ -971,6 +995,10 @@ func animate(dt, swing, speed):
 	# Shoulders follow sustained motor load rather than each percussion cycle.
 	var thrust = clampf(pressure,0,1.35)*feed if kind>=2 and drilling else 0.0
 	drill_brace = 0.0 if reduced else lerpf(drill_brace,thrust,1.0-exp(-dt*(10.0 if thrust>drill_brace else 16.0)))
+	motor_pulse = Vector2.ZERO
+	if not reduced and drilling and kind>=2:
+		var drive_force = minf(thrust,drill_brace)*(0.38 if kind==3 else 1.0)
+		motor_pulse = Vector2(0.62*sin(percussion-0.93),sin(percussion-0.38))*drive_force
 	var rebound = sin(PI*smoothstep(0.22,0.58,t))*resistance
 	var lift = sin(PI*smoothstep(0.42,1,t))
 	if lodged: rebound = 0.36*snap
@@ -999,7 +1027,9 @@ func animate(dt, swing, speed):
 	# Shorter intake, longer release after exertion. Match the existing audio clock.
 	var breathing = sin(breath_phase)+0.15*sin(2.0*breath_phase)
 	breathing += fatigue*(0.11*sin(2.0*breath_phase)-0.08*cos(3.0*breath_phase))
-	chest = 0.0 if reduced else (0.006+0.025*fatigue)*breathing
+	# Brace through the hardest part of a stroke without stopping the audio clock.
+	var held = maxf(pry,maxf(payload,clampf(thrust,0,1)))
+	chest = 0.0 if reduced else (0.006+0.025*fatigue)*breathing*(1.0-0.62*held)
 	var sway = breath*(chest-0.031*fatigue)+gait*0.009*sin(stride_phase*2)
 	# Squat through insertion and rise with the load. The pick counter-rotates
 	# during the backswing, then the driving shoulder follows the strike.
@@ -1027,11 +1057,23 @@ func animate(dt, swing, speed):
 	# with different loads for shovelling and sustained motor pressure.
 	var load_target = Vector2.ZERO
 	if not reduced:
-		if kind==1 and windup==0 and swing>0:
+		if kind==1 and windup>0:
+			# The forward hand lifts the head, the rear hand accelerates the shaft.
+			var leverage = 1.0+0.045*head_tier
+			load_target = Vector2(0.32*load_back+0.48*drive,0.54*load_back+0.14*drive)*leverage
+		elif kind==1 and swing>0:
 			var impact = hardness*sin(PI*smoothstep(0.0,0.26,t))
 			load_target = Vector2(0.61*impact+0.52*snap,impact+0.31*pry)
+			if lodged:
+				# Pull from the rear grip before the head unlocks, then catch its weight.
+				load_target += Vector2(0.45*pry*hardness,0.38*recoil)
+				brace -= 0.19*pry
+				tension += 0.14*pry*hardness
 		elif kind==0:
-			load_target = Vector2(0.39*bend+0.25*payload,0.74*payload)
+			var moment = payload*(1.0+0.31*mud)
+			var catch = scoop_load*sin(PI*smoothstep(release_phase,release_phase+0.19,t)) if windup==0 else 0.0
+			load_target = Vector2(0.39*bend+0.25*moment+0.23*catch,0.81*moment)
+			turn += (cart_side if cart_side!=0 else -1.0)*0.055*moment
 		elif kind>=2:
 			load_target = Vector2(0.42,0.64)*drill_brace
 	arm_load = Vector2.ZERO if reduced else Vector2(
@@ -1090,6 +1132,11 @@ func animate(dt, swing, speed):
 				grip.rotation.x += 0.084*sin(TAU*windup)*arc
 				grip.rotation.y -= 0.048*arc
 			grip.position.x -= 0.046*lift
+			if forward and not reduced:
+				# Rotate around the rear palm, resolving the lag before contact.
+				var palm = grip.transform*rear.position
+				grip.rotation.z += (0.046+0.009*head_tier)*load_back*(1.0-drive)
+				grip.position = palm-grip.basis*rear.position
 		else:
 			scoop_soil(t,hit,load_back,strength,payload)
 		grip.position.z += compression*0.042
@@ -1143,8 +1190,11 @@ func animate(dt, swing, speed):
 			grip.position.y -= 0.032*mass*heave
 			grip.rotation.z += flex
 		else:
+			# A hammer pulse is axial. Preserve the bit contact during a cutting cycle.
+			var bit_anchor = grip.transform*BIT_TIP
 			flex = 0.036*pulse
 			grip.rotation.z += flex
+			if drilling: grip.position = bit_anchor-grip.basis*BIT_TIP
 			grip.position.z += 0.016*pulse
 	shadow_rig.position = grip.basis.transposed()*grip.position*(SHADOW_SCALE-1.0)
 	# The rear hand drives the tool. The forward hand slides down the pick
@@ -1223,7 +1273,7 @@ func scoop_soil(t,hit,load_back,strength,payload):
 	var side = cart_side if cart_side!=0 else -1.0
 	var raised = Basis.from_euler(Vector3(-0.79,0.52,0.13+side*0.29*roll))
 	var edge = Vector3(-0.075+side*0.16*roll,0.045-0.103*weight-0.046*roll,-1.03-0.077*weight)
-	edge += Vector3(0,-0.085,0.049)*payload
+	edge += Vector3(0,-0.085-0.035*mud,0.049+0.023*mud)*payload
 	# The hands rise briefly as the last clods leave the blade.
 	if not reduced and windup==0:
 		edge.y += 0.095*scoop_load*sin(PI*smoothstep(release_phase,release_phase+0.17,t))
