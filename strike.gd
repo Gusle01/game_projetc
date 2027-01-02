@@ -179,6 +179,7 @@ func advance_bore(g,dt,pressed):
 	var solar = g.equipped==3
 	var layer = g.mining.material_layer(g.terrain.ores.get(cell,-1),g.mining.surface(point.y)) if required>0 else 0
 	var hardness = g.mining.hardness(layer,false)+0.12*maxi(0,required-1)
+	if required>0: hardness *= g.mining.mineral_load(g.terrain.ores.get(cell,-1))
 	# Keep the cutting rate independent of the cosmetic load response.
 	elapsed += dt*load
 	var fraction = minf(1.0,elapsed/duration)

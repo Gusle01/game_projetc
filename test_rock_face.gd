@@ -68,7 +68,8 @@ func run():
 	d.reveal([cell])
 	var piece = d.loose[cell]
 	assert(not piece.model.has_meta("full_size"))
-	assert(piece.model.scale.is_equal_approx(full*pow(d.grams(44,piece.grade)/900.0,1.0/3.0)))
+	assert(piece.model.scale.is_equal_approx(full))
+	assert(full.is_equal_approx(Vector3.ONE*d.Quality.SIZES[piece.grade]*d.specimen_scale(d.mass_band(44,piece.grade,cell))))
 	var fx = g.mining
 	for layer in [2,5]:
 		fx.scatter(Vector3(2,0.56,3),Vector3.UP,layer,Color.GRAY)

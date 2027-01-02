@@ -24,11 +24,15 @@ uniform bool rough_ore = false;
 uniform bool crystal = false;
 instance uniform float matrix_cover = 0.0;
 instance uniform float damage = 0.0;
+instance uniform vec4 ore_hit = vec4(0.0);
+instance uniform vec3 ore_normal = vec3(0.0,1.0,0.0);
+varying vec3 rock_position;
 varying vec3 local;
 varying vec3 eye_local;
 varying vec2 facet_uv;
 
 void vertex() {
+	rock_position = (MODEL_MATRIX*vec4(VERTEX,1.0)).xyz;
 	local = VERTEX;
 	// Choose a stable projection per flat face. Oblique facets otherwise
 	// stretch tiny inclusions into long lines when the stone is rotated.
@@ -208,11 +212,29 @@ void fragment() {
 		float visible = (1.0-clay)*(crystal ? 1.0 : fleck);
 		body = mix(body,mix(vec3(value),body,0.66+0.48*richness),visible);
 		lustre *= 1.0+visible*(0.57*richness-0.27);
-		if (matrix_cover>0.0) {
+		if (matrix_cover>0.0 || ore_hit.w>0.0) {
 			float vein = abs(sin(dot(local,vec3(10.0,26.0,-7.0))+3.4*grain.g));
 			float field = 0.55*vein+0.29*grain.r+0.16*grain.a;
 			float limit = 1.0-matrix_cover*(0.92-0.24*richness);
 			shell = smoothstep(limit-0.075,limit+0.055,field)*smoothstep(0.0,0.12,matrix_cover);
+			// Project the actual strike onto the crystal and the scattered tips.
+			// A narrow broken rim follows the newly exposed material.
+			if (ore_hit.w>0.0) {
+				vec3 d = rock_position-ore_hit.xyz;
+				float h = dot(d,ore_normal);
+				vec3 plane = d-ore_normal*h;
+				vec3 tangent = normalize(cross(ore_normal,abs(ore_normal.y)<0.85 ? vec3(0.,1.,0.) : vec3(1.,0.,0.)));
+				vec2 uv_hit = vec2(dot(plane,tangent),dot(plane,cross(ore_normal,tangent)));
+				float radius = length(uv_hit);
+				float reach = (0.085+0.44*ore_hit.w)*(1.0-smoothstep(0.29,0.56,abs(h)));
+				float chip = 1.0-smoothstep(0.0,0.065,radius+0.056*grain.g-reach*0.57);
+				shell *= 1.0-chip;
+				float angle = atan(uv_hit.y,uv_hit.x+0.00001);
+				float split = abs(sin(angle*3.0+0.32*sin(radius*51.0)+0.31*grain.r))*radius;
+				float fissure = (1.0-smoothstep(0.002,0.012,split))*(1.0-smoothstep(0.0,0.06,radius-reach));
+				shell = max(shell,fissure);
+				body *= 1.0+0.24*chip;
+			}
 			vec3 shale = vec3(0.093,0.082,0.074)*(0.28+grain.r+0.62*grain.b);
 			body = mix(body,shale,shell);
 			lustre *= 1.0-shell;

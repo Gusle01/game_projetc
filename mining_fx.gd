@@ -157,6 +157,18 @@ static func material_layer(kind,fallback):
 		8: return 3
 	return fallback
 
+# Relative tool load for the host and mineral together, not a Mohs rating.
+static func mineral_load(kind):
+	match kind:
+		8: return 0.76
+		0,10: return 0.88
+		9,50: return 0.97
+		2,5,34,46: return 1.06
+		4,11,43,51: return 1.10
+		13,52: return 1.15
+		53: return 1.20
+	return 1.0
+
 static func hardness(layer,has_ore):
 	return 1.15 if has_ore else [0.46,1.0,0.86,0.77,0.62,1.12,0.54,1.05][layer]
 

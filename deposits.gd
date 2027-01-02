@@ -11,13 +11,71 @@ var ores := {}
 var visible_ores := {}
 var clusters = {}
 
+# Both halves of a seam meet at the same irregular point on the shared edge.
+# The offset is keyed by the edge, independent of excavation order.
+func junction(cell,other,side):
+	var a = exposed_position(cell+side,cell)
+	var b = exposed_position(other+side,other)
+	var cross_axis = Vector3(side).cross(Vector3(other-cell)).abs()
+	var offset = posmod(hash([world_seed,cell+other,side]),201)*0.001-0.1
+	return (a+b)*0.5+cross_axis*offset
+
+func append_face(tips,cell,side,exposure):
+	var n = Vector3(side)
+	var center = exposed_position(cell+side,cell)
+	var exits = []
+	for direction in veins.DIRECTIONS:
+		if direction.abs()==side.abs(): continue
+		var other = cell+direction
+		if veins.members.get(other,-1)!=ores[cell] or ores.get(other,-1)!=ores[cell]: continue
+		if not terrain.protected_cells.has(other): exits.append(direction)
+	# Short tapered inclusions for a vein ending or diving into the wall.
+	if exits.is_empty():
+		var axis = Vector3i.RIGHT if side.x==0 else Vector3i.BACK
+		exits = [axis,-axis]
+		for direction in exits:
+			append_arm(tips,cell,side,center,center+Vector3(direction)*0.32,exposure)
+		return
+	for direction in exits:
+		var other = cell+direction
+		var end = center+Vector3(direction)*0.46-n*0.085
+		# A mined neighbor leaves the broken root on this side of the seam.
+		if not terrain.solid(other): end = center+Vector3(direction)*0.29-n*0.036
+		elif not terrain.solid(other+side): end = junction(cell,other,side)
+		append_arm(tips,cell,side,center,end,exposure)
+
+func append_arm(tips,cell,side,center,end,exposure):
+	var normal = Vector3(side)
+	var axis = (end-center).slide(normal).normalized()
+	var across = normal.cross(axis)
+	var rng = RandomNumberGenerator.new()
+	rng.seed = hash([world_seed,cell,side,Vector3i(axis.round())])
+	var bend = rng.randf_range(-0.115,0.115)
+	for j in range(1,6):
+		var u = (j-0.5)*0.2
+		var at = center.lerp(end,u)+across*(sin(PI*u)*bend+rng.randf_range(-0.023,0.023))
+		at -= normal*(1.0-exposure)*(0.042+0.052*u)
+		var tilt = (normal+axis*rng.randf_range(-0.6,0.6)+across*0.21).normalized()
+		var size = rng.randf_range(0.31,0.52)*(1.0-0.32*u)
+		var basis = Basis(Quaternion(Vector3.UP,tilt)).rotated(tilt,rng.randf_range(0,TAU))
+		tips.append(Transform3D(basis*Basis.from_scale(Vector3(size,size*1.24,size)),at-Vector3(cell)))
+
+func mark_face(part,exposure,cut):
+	part.set_instance_shader_parameter("brushed",exposure)
+	part.set_instance_shader_parameter("matrix_cover",1.0-exposure)
+	var point = cut.get("point",Vector3.ZERO)
+	var strength = cut.get("fraction",0.0) if cut.has("point") else 0.0
+	part.set_instance_shader_parameter("ore_hit",Vector4(point.x,point.y,point.z,strength))
+	part.set_instance_shader_parameter("ore_normal",cut.get("normal",Vector3.UP))
+
 # A single instanced mesh per vein cell. Decorative crystals stay on the
 # rock, separate from the one collectible and its picking shape.
 func expose_cluster(cell):
 	if not terrain or not visible_ores.has(cell) or not Assay.FEED.has(ores[cell]): return
 	var obj = visible_ores[cell]
 	var faces = veins.faces(terrain,cell)
-	var damage = terrain.fractures.get(cell,{}).get("fraction",0.0)
+	var cut = terrain.fractures.get(cell,{})
+	var damage = cut.get("fraction",0.0)
 	var exposure = minf(1.0,0.24+0.23*maxi(0,faces-1)+0.69*damage)
 	# Limit the visible crown while the crystal is still in the wall.
 	# Always derive it from the unmodified grade size, including on reload.
@@ -25,31 +83,12 @@ func expose_cluster(cell):
 	obj.scale = obj.get_meta("full_size")*lerpf(0.73,1.0,exposure)
 	for part in [obj]+obj.get_children():
 		if part.material_override is ShaderMaterial:
-			part.set_instance_shader_parameter("brushed",exposure)
-			part.set_instance_shader_parameter("matrix_cover",1.0-exposure)
+			mark_face(part,exposure,cut)
 	if not veins.members.has(cell): return
 	var tips = []
-	var next = veins.next_cell(terrain,cell)
 	for side in veins.DIRECTIONS:
-		var air = cell+side
-		if terrain.solid(air): continue
-		var n = Vector3(side)
-		var center = exposed_position(air,cell)-Vector3(cell)
-		var axis = Vector3(next-cell).slide(n) if next!=null else Vector3.ZERO
-		if axis.length_squared()<0.5:
-			axis = Vector3.RIGHT if side.x==0 else Vector3.BACK
-		var across = n.cross(axis)
-		var rng = RandomNumberGenerator.new()
-		rng.seed = hash([world_seed,cell,side])
-		for j in range(-3,4):
-			if j==0 and center.distance_to(obj.position-Vector3(cell))<0.12: continue
-			var at = center+axis*(j*0.126)+across*rng.randf_range(-0.094,0.094)
-			# Reveal the tips first, then the roots as the host rock recedes.
-			at -= n*(1.0-exposure)*(0.055+0.026*abs(j))
-			var tilt = (n+axis*rng.randf_range(-0.46,0.46)+across*0.21).normalized()
-			var size = rng.randf_range(0.28,0.52)*(1.0-0.12*abs(j))
-			var basis = Basis(Quaternion(Vector3.UP,tilt)).rotated(tilt,rng.randf_range(0,TAU))
-			tips.append(Transform3D(basis*Basis.from_scale(Vector3(size,size*1.35,size)),at))
+		if terrain.solid(cell+side): continue
+		append_face(tips,cell,side,exposure)
 	if tips.is_empty(): return
 	if not clusters.has(cell):
 		var group = MultiMeshInstance3D.new()
@@ -63,8 +102,7 @@ func expose_cluster(cell):
 		add_child(group)
 		clusters[cell] = group
 	if obj.material_override is ShaderMaterial:
-		clusters[cell].set_instance_shader_parameter("brushed",exposure)
-		clusters[cell].set_instance_shader_parameter("matrix_cover",1.0-exposure)
+		mark_face(clusters[cell],exposure,cut)
 	var batch = clusters[cell].multimesh
 	batch.instance_count = tips.size()
 	for i in tips.size(): batch.set_instance_transform(i,tips[i])
@@ -238,6 +276,12 @@ func reveal(removed,flash=false,impact_normal=Vector3.ZERO,precise=null,method=0
 				obj.position = exposed_position(cell,p)
 				if flash: sparkle(obj.position - Vector3(offset)*0.17)
 			if visible_ores.has(p) and Assay.FEED.has(ores[p]): exposed[p] = true
+	# Opening the next face changes the endpoint on the older exposed face too.
+	for p in exposed.keys():
+		if not veins.members.has(p): continue
+		for side in veins.DIRECTIONS:
+			var neighbor = p+side
+			if clusters.has(neighbor) and ores.get(neighbor,-1)==ores[p]: exposed[neighbor] = true
 	for p in exposed: expose_cluster(p)
 	# Rebuilding a chunk can remove the resting surface of a sleeping body.
 	if not removed.is_empty():
@@ -310,6 +354,7 @@ func graded(kind,q,source=null):
 	for part in obj.get_children(): part.visibility_range_end = 18.0
 	if not q and not form: return obj
 	obj.scale = Vector3.ONE*Quality.SIZES[q]
+	if form: obj.scale *= specimen_scale(mass_band(kind,q,source))
 	var tint = Color(Quality.COLORS[q])
 	var mat = obj.material_override.duplicate()
 	if mat is ShaderMaterial:
@@ -329,6 +374,15 @@ func graded(kind,q,source=null):
 	obj.material_override = mat
 	return obj
 
+# Five sizes bound the number of shared pick meshes and convex hulls.
+# Physics and assay values retain the exact mass.
+func mass_band(kind,q,source):
+	if not source is Vector3i or not Assay.FEED.has(kind): return -1
+	return clampi(int((Assay.sample(world_seed,kind,q,source).x-520)/204),0,4)
+
+func specimen_scale(band):
+	return pow((622.0+204.0*band)/900.0,1.0/3.0)
+
 func grams(kind,q):
 	return Assay.sample(world_seed,kind,q).x if Assay.FEED.has(kind) else 0
 
@@ -340,17 +394,21 @@ func release(key,kind,obj,pos,q=0,cut=0,source=null):
 	var weight = grams(kind,q)
 	if weight>0:
 		body.origin_cell = key if key is Vector3i else source
-		# Density varies while the shared collision geometry stays grade-sized.
+		# Natural specimens already carry their size from the exposed face.
 		body.mass = Assay.sample(world_seed,kind,q,body.origin_cell).x*0.001
-		obj.scale *= pow(weight/900.0,1.0/3.0)*body.size_factor()
+		if not body.origin_cell is Vector3i: obj.scale *= pow(weight/900.0,1.0/3.0)
+		obj.scale *= body.size_factor()
 	# Picking keeps the gaps between crystals. Movement uses a shared convex
 	# envelope including the side crystals, with the same rotation and scale.
 	obj.position = Vector3.ZERO
-	var shape_id = kind+(q+cut*5+natural_form(kind,body.origin_cell)*15)*Catalog.VALUES.size()
+	var form = natural_form(kind,body.origin_cell)
+	var size_key = mass_band(kind,q,body.origin_cell)+1
+	var shape_id = kind+(q+cut*5+(form+size_key*(FORMS+1))*15)*Catalog.VALUES.size()
 	if weight>0:
 		for part in [obj]+obj.get_children():
 			if part.material_override is ShaderMaterial:
 				part.set_instance_shader_parameter("matrix_cover",0.0)
+				part.set_instance_shader_parameter("ore_hit",Vector4.ZERO)
 	if not aim_shapes.has(shape_id):
 		var faces = obj.transform * obj.mesh.get_faces()
 		for part in obj.get_children():

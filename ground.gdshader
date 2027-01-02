@@ -273,9 +273,12 @@ void fragment() {
 	float inclusion = 0.0;
 	float mineral_height = 0.0;
 	if (world.y < -0.4 && seam_tint.a>0.025 && dot(seam_tint.rgb,vec3(1.0))>0.001) {
-		float vein_axis = dot(world,vec3(3.1,5.7,-3.3))+3.7*coarse.g+0.83*chips.g;
+		// Fold the mineral bands in world space so the pattern continues over chunk edges.
+		vec2 bed_uv = world.xy+world.z*vec2(-0.73,0.57);
+		float fold = noise2(bed_uv*0.86);
+		float vein_axis = dot(world,vec3(1.8,3.1,-2.4))+8.2*fold+3.7*coarse.g+0.83*chips.g;
 		float strand = abs(sin(vein_axis))+0.21*abs(sin(vein_axis*3.7+chips.b));
-		float width = 0.105+0.28*seam_tint.a+0.36*grit;
+		float width = 0.045+0.22*seam_tint.a+0.34*grit+0.14*abs(fold-0.5);
 		inclusion = (1.0-smoothstep(width,width+0.12,strand))*smoothstep(0.19,0.65,seam_tint.a);
 		vec3 mineral = seam_tint.rgb/max(0.05,seam_tint.a);
 		base = mix(base,mineral*(0.24+0.68*chips.r+0.3*grit),inclusion*0.79);

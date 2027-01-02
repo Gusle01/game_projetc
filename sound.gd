@@ -615,11 +615,11 @@ func stop_motor():
 	for key in MOTOR_LAYERS:
 		if players.has(key): players[key].stop()
 
-func impact(tool_index,y,ore=false,layer_index=-1,tier=0,partial=false,boring=false):
+func impact(tool_index,y,ore=false,layer_index=-1,tier=0,partial=false,boring=false,response=1.0):
 	var body = ["dig","steel","drill","solar"][tool_index]
 	var layer_id = Mining.surface(y) if layer_index<0 else layer_index
 	var surface = Mining.SURFACES[layer_id]
-	var pitch = 0.87+0.13*Mining.hardness(layer_id,ore)
+	var pitch = (0.87+0.13*Mining.hardness(layer_id,ore))*sqrt(response)
 	var layers = [surface] if boring else [body,surface]
 	var resonance = [0.88,1.0,1.13,0.94,0.92,0.81,0.96,1.06][layer_id]
 	if not partial and y< -5 and layer_id in [1,2,5,7] and not players.fracture.playing:

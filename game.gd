@@ -841,8 +841,10 @@ func strike_feedback(hit,normal,required,ore,removed,burst,partial,cell):
 	if required>=Rules.HARD: layer = 5 if required==Rules.HARD else 2
 	if required>Rules.SOFT: layer = mining.material_layer(terrain.ores.get(cell,-1),layer)
 	tool.resistance = mining.hardness(layer,ore>=0)+0.12*maxi(0,required-1)
+	var response = mining.mineral_load(terrain.ores.get(cell,-1)) if required>Rules.SOFT else 1.0
+	tool.resistance *= response
 	if required==Rules.SOFT: tool.resistance *= Rules.ground_drag(self,cell)
-	sound.impact(equipped,hit.y,ore>=0,layer,guide.hit_tier,partial,boring)
+	sound.impact(equipped,hit.y,ore>=0,layer,guide.hit_tier,partial,boring,response)
 	var debris = terrain.strata(hit.y,normal.y)
 	if required==Rules.SOFT: debris = Color("905b36").darkened(0.32*Rules.moisture(self,cell))
 	work_load = minf(1.0,work_load+[0.19,0.23,0.17,0.16][equipped]*tool.resistance)
