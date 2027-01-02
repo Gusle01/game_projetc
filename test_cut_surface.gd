@@ -45,6 +45,14 @@ func run():
 		fx.cutting(Vector3.ZERO,Vector3.BACK,1,2,0.9,1)
 		var stream = fx.tailings
 		assert(stream.emitting and stream.amount==42)
+		var jets = fx.swarf
+		var speed = jets.initial_velocity_max
+		var density = fx.drill_dust.color.a
+		fx.cutting(Vector3.ZERO,Vector3.BACK,1,2,0.9,1,PI)
+		assert(jets==fx.swarf and jets.initial_velocity_max<speed)
+		assert(fx.drill_dust.color.a<density and jets.amount==20)
+		fx.cutting(Vector3.ZERO,Vector3.BACK,1,2,0.9,0.01)
+		assert(not jets.emitting and not fx.drill_dust.emitting)
 		fx.cutting(Vector3.ZERO,Vector3.BACK,2,1,0.8,1)
 		assert(fx.tailings==stream and stream.amount==18)
 		fx.cutting(Vector3.ZERO,Vector3.UP,1,1,0.9,1)

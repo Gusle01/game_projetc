@@ -14,10 +14,67 @@ var mineral_sums = {}
 var holes := {}
 var fractures := {}
 var recent_cuts = []
+var section_cuts = {}
+
+# Adjacent sections share corners. Keep references to the original marks.
+func index_cut(cell):
+	for index in range(section(cell.y+1),section(cell.y-1)+1):
+		if fractures.has(cell):
+			if not section_cuts.has(index): section_cuts[index] = {}
+			section_cuts[index][cell] = fractures[cell]
+		elif section_cuts.has(index):
+			section_cuts[index].erase(cell)
+			if section_cuts[index].is_empty(): section_cuts.erase(index)
+
+# Cosmetic tracks sit on the newly exposed face, never on the removed voxel.
+const TRACK_LIMIT = 3
+var tracks = []
+var pending_track = null
+var track_frame = -1
+
+func leave_track(origin,normal,across,slot,reach):
+	track_frame = Engine.get_physics_frames()
+	pending_track = [origin,normal,across,slot,reach]
+	set_physics_process(true)
+
+func _physics_process(_dt):
+	# Wait for the replacement collision shapes to enter the space.
+	if Engine.get_physics_frames()==track_frame: return
+	set_physics_process(false)
+	if pending_track==null: return
+	var request = pending_track
+	pending_track = null
+	var start = request[0]+request[1]*0.12
+	var end = request[0]-request[1]*request[4]
+	var ray = PhysicsRayQueryParameters3D.create(start,end,1)
+	var hit = get_world_3d().direct_space_state.intersect_ray(ray)
+	if not hit or hit.collider!=self or hit.normal.dot(request[1])<0.35: return
+	var axis = request[2].slide(hit.normal).normalized()
+	if axis.length_squared()<0.5: return
+	for i in range(tracks.size()-1,-1,-1):
+		if tracks[i][0].distance_squared_to(hit.position)<0.09: tracks.remove_at(i)
+	tracks.push_front([hit.position,hit.normal,axis,mini(2,request[3])])
+	if tracks.size()>TRACK_LIMIT: tracks.pop_back()
+	var centers = PackedVector4Array()
+	var axes = PackedVector3Array()
+	var normals = PackedVector3Array()
+	centers.resize(TRACK_LIMIT)
+	axes.resize(TRACK_LIMIT)
+	normals.resize(TRACK_LIMIT)
+	for i in tracks.size():
+		var p = tracks[i][0]
+		centers[i] = Vector4(p.x,p.y,p.z,tracks[i][3])
+		normals[i] = tracks[i][1]
+		axes[i] = tracks[i][2]
+	mat.set_shader_parameter("track_centers",centers)
+	mat.set_shader_parameter("track_axes",axes)
+	mat.set_shader_parameter("track_normals",normals)
+	mat.set_shader_parameter("track_count",tracks.size())
 
 # Keep a bounded set of scars visible while looking away. All damage is
 # still stored by cell, including cuts outside this small shader cache.
 func remember_cut(cell):
+	index_cut(cell)
 	recent_cuts.erase(cell)
 	if fractures.has(cell): recent_cuts.push_front(cell)
 	if recent_cuts.size()>3: recent_cuts.pop_back()
@@ -71,6 +128,7 @@ func alternate(face):
 const SIGNS = [-1,1]
 
 func _ready():
+	set_physics_process(false)
 	mat.shader = preload("res://ground.gdshader")
 	mat.set_shader_parameter("gravel",preload("res://nature/gravelly_sand.res"))
 	mat.set_shader_parameter("gravel_surface",preload("res://nature/gravelly_sand_surface.res"))
@@ -127,7 +185,9 @@ func excavate(hit: Vector3, radius: float, fallen=null, power=Rules.EXTREME,focu
 			above += Vector3i.UP
 	var dirty = {}
 	for p in removed:
-		if fractures.erase(p): mark_dent(p)
+		if fractures.erase(p):
+			mark_dent(p)
+			index_cut(p)
 		if p in recent_cuts: remember_cut(p)
 		update_edges(p)
 		# A changed cell corner can be shared only by samples one layer away.
@@ -187,6 +247,11 @@ func section(y):
 	return maxi(0,floori(-y / float(HEIGHT)))
 
 func rebuild():
+	tracks.clear()
+	pending_track = null
+	mat.set_shader_parameter("track_count",0)
+	section_cuts.clear()
+	for cell in fractures: index_cut(cell)
 	recent_cuts.clear()
 	mat.set_shader_parameter("scar_count",0)
 	for cell in fractures.keys().slice(-3): remember_cut(cell)
@@ -280,7 +345,7 @@ func flush_points():
 			var center = Vector3(cell)+Vector3.ONE*0.5
 			var bend = 1.0-maxf(absf(normal.x),absf(normal.z))
 			point += normal*face*(0.061*ledge+0.12*chip+0.43*bend*(center-point).dot(normal))
-		if not fractures.is_empty(): point += dent_offset(cell,point)
+		if section_cuts.has(section(cell.y)): point += dent_offset(cell,point)
 		points[cell] = point
 
 	changed.clear()
@@ -349,9 +414,9 @@ func rebuild_section(index):
 		indices[write+4] = quad.z
 		indices[write+5] = quad.w
 		write += 6
-	if not fractures.is_empty():
+	if section_cuts.has(index):
 		var detail = preload("res://cut_detail.gd").new()
-		indices = detail.refine(fractures,index,self,vertices,normals,colors,seams,indices)
+		indices = detail.refine(section_cuts[index],index,self,vertices,normals,colors,seams,indices)
 	var arrays = []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = vertices

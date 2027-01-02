@@ -254,6 +254,29 @@ void fragment() {
 		ROUGHNESS = mix(ROUGHNESS,finish+0.08*grain.a,0.56);
 		SPECULAR = ore_id==53 ? 0.68 : (ore_id==4 ? 0.32 : 0.46);
 	}
+	// Preserve dull matrix between reflective ore grains. Use the facet
+	// texture rather than a view-space flash so inclusions rotate with ore.
+	if (rough_ore) {
+		float polish_grain = smoothstep(0.38,0.76,grain.b+0.19*grain.r);
+		float metal = fleck*(0.55+0.45*polish_grain);
+		if (ore_id==8) {
+			// Dark carbon bands reflect along the cleavage without a metallic tint.
+			float layer = smoothstep(0.18,0.82,sin(92.0*(local.y+0.28*local.x)+grain.r*3.2));
+			float carbon = (1.0-clay)*(1.0-shell);
+			ALBEDO = mix(ALBEDO,ALBEDO*0.052+vec3(0.004,0.005,0.007)*layer,carbon);
+			lustre *= 1.0-0.85*carbon;
+			METALLIC = 0.0;
+			ROUGHNESS = mix(0.78,0.29,0.56*metal+0.44*layer);
+		} else if (ore_id==36 || ore_id==43 || ore_id==33) {
+			METALLIC = 0.0;
+			ROUGHNESS = ore_id==43 ? 0.16+0.18*grain.r : 0.85-0.26*metal;
+		} else {
+			float finish = copper ? 0.25 : (ore_id==10 ? 0.16 : (ore_id==9 ? 0.43 : 0.31));
+			ROUGHNESS = mix(ROUGHNESS,finish,metal*0.72);
+			METALLIC = mix(METALLIC,0.96,metal);
+			ALBEDO *= 1.0+metal*(polish_grain-0.5)*0.29;
+		}
+	}
 	ROUGHNESS = mix(ROUGHNESS,0.97,max(clay,shell));
 	METALLIC *= 1.0-shell;
 	METALLIC *= 1.0-clay;

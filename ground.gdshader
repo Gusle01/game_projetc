@@ -25,6 +25,10 @@ uniform vec3 face_normal = vec3(0,1,0);
 uniform float fracture = 0.0;
 uniform vec3 split_origin;
 uniform float split_front = 2.0;
+uniform int track_count = 0;
+uniform vec4 track_centers[3];
+uniform vec3 track_axes[3];
+uniform vec3 track_normals[3];
 uniform int scar_count = 0;
 uniform vec4 scars[3];
 uniform vec3 scar_normals[3];
@@ -323,6 +327,41 @@ void fragment() {
 		base = mix(base,vec3(0.96,0.32,0.05),zone*(0.24+0.16*bands));
 		EMISSION = vec3(1.0,0.51,0.08)*(edge+zone*0.09);
 	}
+	// Directional scrape on the freshly opened face. Reject the opposite
+	// wall and nearby lips before evaluating any fine detail.
+	for (int i=0; i<track_count; i++) {
+		vec3 delta = world-track_centers[i].xyz;
+		if (dot(delta,delta)>0.28) continue;
+		vec3 plane = track_normals[i];
+		float fade = (1.0-smoothstep(0.04,0.16,abs(dot(delta,plane))))*smoothstep(0.45,0.91,dot(plane,n));
+		if (fade<=0.0) continue;
+		vec3 side = track_axes[i];
+		vec2 uv = vec2(dot(delta,side),dot(delta,cross(plane,side)));
+		float kind = track_centers[i].w;
+		float line;
+		float patch;
+		if (kind<0.5) {
+			// Curved leading lip with parallel drag scratches.
+			uv.y += 0.74*uv.x*uv.x+0.018*grit;
+			patch = 1.0-smoothstep(0.58,1.0,length(uv*vec2(3.4,2.6)));
+			line = 0.55*sin(147.0*uv.x+grit*4.0)+0.45*sin(82.0*uv.x);
+			patch *= 0.72+0.28*dirt;
+		} else if (kind<1.5) {
+			uv.x += 0.35*uv.y+0.025*grit;
+			patch = 1.0-smoothstep(0.42,1.0,length(uv*vec2(6.8,2.9)));
+			line = sin(42.0*abs(uv.x)+grit*2.0-1.5);
+		} else {
+			float d = length(uv);
+			patch = 1.0-smoothstep(0.14,0.235,d+0.027*grit);
+			line = sin(151.0*d+grit*2.0);
+			side = (delta-plane*dot(delta,plane))/max(0.001,d);
+		}
+		patch *= fade;
+		base *= 1.0+patch*(0.34*line-0.29);
+		rough = mix(rough,kind<0.5 ? 0.69 : 0.39,patch);
+		NORMAL = normalize(NORMAL+mat3(VIEW_MATRIX)*side*(patch*line*0.34));
+		break;
+	}
 	if (spade_cut.w>0.0 && distance(world,spade_cut.xyz)<0.61) {
 		vec3 offset = world-spade_cut.xyz;
 		vec3 along = cross(spade_normal,spade_axis);
@@ -337,6 +376,9 @@ void fragment() {
 		float tear_width = 0.008+0.025*opened;
 		float torn = (1.0-smoothstep(0.002,tear_width,abs(split_x)))*opened;
 		base *= 1.0-0.85*torn*pressure;
+		float furrows = 0.5+0.5*sin(161.0*x+grit*3.0);
+		base *= 1.0-pressure*opened*(0.19+0.32*furrows);
+		rough = mix(rough,0.61-0.21*wet,pressure*opened);
 		float slit = 1.0-smoothstep(0.006,0.038+0.013*spade_pry,abs(y));
 		float bank = 1.0-smoothstep(0.003,0.039,abs(abs(y)-0.047));
 		base = mix(base,vec3(0.085,0.038,0.014)*(0.45+dirt),pressure*bank);
@@ -374,7 +416,9 @@ void fragment() {
 		float split_line = abs(sin(seam));
 		float fork = abs(sin(seam+max(d-0.13,0.0)*(3.3+1.6*noise2(uv*3.0))));
 		fork += 1.0-smoothstep(0.12,0.28,d);
-		float fissure = min(split_line,fork+0.036)*d;
+		// Hairline, branching split, then an undercut shoulder.
+		float spread = smoothstep(0.56,0.93,amount);
+		float fissure = min(split_line,fork+0.036+0.45*(1.0-spread))*d;
 		// Join nearby impacts on the same face, never across a corner.
 		if (amount>0.35 && scar_count>1) {
 			for (int k=0; k<scar_count; k++) {
@@ -398,7 +442,7 @@ void fragment() {
 		float lip = smoothstep(0.006,0.023,fissure)*(1.0-smoothstep(0.023,0.061,fissure));
 		NORMAL = normalize(NORMAL+mat3(VIEW_MATRIX)*offset*lip*max(0.0,extent-d)*1.8);
 		float mask = (1.0-smoothstep(extent*0.6,extent,d))*smoothstep(0.1,0.7,dot(n,axis_n));
-		float opening = 0.57+0.19*stress+0.71*smoothstep(0.35,1.14,amount);
+		float opening = 0.38+0.19*stress+0.61*spread+0.38*smoothstep(0.90,1.14,amount);
 		opening *= (0.92+0.23*grit+0.15*branch)*(1.0-0.71*smoothstep(0.0,max(extent,0.001),d));
 		// The windup only marks the aim. Open the rock on contact.
 		if (amount<0.18) {

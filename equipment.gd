@@ -214,6 +214,13 @@ func clean():
 
 var dust_color = Color.WHITE
 var embedded = false
+var soil_drag = 0.0
+
+# Compact soil briefly checks the edge before the blade breaks through.
+func insertion(phase):
+	var p = smoothstep(0.39,0.74,phase)
+	return p-0.19*soil_drag*sin(PI*p)*sin(PI*p)
+
 var resistance = 1.0
 var kind = 0
 var grade = 0
@@ -1239,7 +1246,7 @@ func animate(dt, swing, speed):
 func scoop_soil(t,hit,load_back,strength,payload):
 	# Brace the edge at the reticle. Lower the handle about that edge before
 	# pulling the loaded blade back and rolling the shaft to empty it.
-	var plant = smoothstep(0.39,0.73,windup)
+	var plant = insertion(windup)
 	var pry = smoothstep(0.67,1.0,windup)
 	var lever = smoothstep(0.0,0.26,t) if windup==0 else 0.0
 	var buried = plant if windup>0 else 1.0-smoothstep(0.26,0.44,t)
@@ -1260,7 +1267,8 @@ func scoop_soil(t,hit,load_back,strength,payload):
 	# The cutting lip stops on the surface before the short axial thrust.
 	# During the pry it is the fulcrum, not the hand, that stays still.
 	var pitch = -1.13+0.33*lever
-	if windup>0: pitch -= 0.13*(1.0-pry)*strength
+	if windup>0:
+		pitch -= (0.13*(1.0-pry)+0.075*soil_drag*sin(PI*plant))*strength
 	var angle = Vector3(pitch,0.41+0.08*lever,0.09-0.055*lever)
 	var blade = Basis(Vector3.BACK,slope_roll)*Basis.from_euler(angle)
 	var fulcrum = Vector3(0,0,-1.43)+aim_offset
@@ -1350,6 +1358,9 @@ func bore(dt,swing,hit,strength):
 		grip.rotation.x += (0.30 if solar else 0.36)*feed
 		var hammer_load = pressure*(0.44 if solar else 1.0)
 		var ripple = sin(percussion)+0.28*sin(2.0*percussion)
+		# Short axial punch, followed by a softer recoil under high load.
+		var impact = pow(maxf(0.0,cos(percussion)),6.0)
+		ripple -= (impact-0.15625)*smoothstep(0.36,1.28,pressure)*0.72
 		# Roll against motor torque about the bit before pinning its tip.
 		grip.rotation.z += (0.050 if solar else -0.052)*drill_brace
 		grip.rotation.z += 0.021*hammer_load*ripple

@@ -920,6 +920,8 @@ func dig(hit,normal=Vector3.UP,blast=false,focused=false,chiseled=null):
 		message(result)
 	workshop.observe(0,removed)
 	blasting.collapse(fallen)
+	if focused and not blast and graphics.quality>0:
+		terrain.leave_track(hit+normal*0.35,normal,camera.global_basis.x,equipped,radius*1.45+0.95)
 	if blast:
 		cooldown = 0.85
 		swing = 0

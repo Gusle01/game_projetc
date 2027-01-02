@@ -22,6 +22,7 @@ func clear_plant(g):
 	if scraping:
 		g.sound.stop_scrape()
 		scraping = false
+		g.tool.soil_drag = 0.0
 	if planted:
 		if g.mining.clod: g.mining.clod.hide()
 		g.terrain.mat.set_shader_parameter("spade_cut",Vector4.ZERO)
@@ -112,7 +113,10 @@ func chip(g,cell,level,hit,face,force_one=false):
 	mat.set_shader_parameter("split_front",2.0 if g.tool.reduced else start)
 	if not g.tool.reduced:
 		wave = g.terrain.create_tween()
-		wave.tween_property(mat,"shader_parameter/split_front",1.36,0.22)
+		# First the crushed core, then the slower fracture along the grain.
+		var front = 0.35+0.96*cuts[cell].fraction
+		wave.tween_property(mat,"shader_parameter/split_front",lerpf(start,front,0.55),0.052)
+		wave.tween_property(mat,"shader_parameter/split_front",1.36,0.15).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	show_cut(g,cell)
 	return true
 
@@ -206,7 +210,7 @@ func advance_bore(g,dt,pressed):
 			var extent = lerpf(0.18,0.78+0.46*progress,smoothstep(0.38,1.0,fraction))
 			if progress>0: extent = maxf(extent,0.35+0.96*progress)
 			g.blasting.cracks(point,normal,extent)
-		g.mining.cutting(point,normal,layer,g.graphics.quality,g.tool.penetration,g.tool.pressure)
+		g.mining.cutting(point,normal,layer,g.graphics.quality,g.tool.penetration,g.tool.pressure,percussion)
 	else:
 		g.mining.stop_cutting()
 		g.camera.h_offset = 0.0
@@ -297,7 +301,8 @@ func advance(g,dt,pressed,held=false):
 			scraping = true
 			var cell = target_cell(g.terrain,point,normal)
 			soil_water = maxf(g.Rules.moisture(g,cell),g.atmosphere.seepage.mud_at(point))
-		var pressure = smoothstep(0.39,0.74,phase)
+			g.tool.soil_drag = clampf((g.Rules.ground_drag(g,cell)-0.79)*1.35+0.31*soil_water,0,1)
+		var pressure = g.tool.insertion(phase)
 		var pry = smoothstep(0.65,1.0,phase)
 		g.sound.scrape(pressure,pry,soil_water,g.tool.cycle_scale)
 		if not g.tool.reduced:

@@ -367,7 +367,7 @@ func stop_cutting():
 	if drill_dust and drill_dust.emitting: drill_dust.emitting = false
 	if swarf and swarf.emitting: swarf.emitting = false
 
-func cutting(at,normal,layer,quality,depth=0.0,load_factor=1.0):
+func cutting(at,normal,layer,quality,depth=0.0,load_factor=1.0,phase=0.0):
 	if quality==0 or DisplayServer.get_name()=="headless":
 		stop_cutting()
 		return
@@ -395,10 +395,14 @@ func cutting(at,normal,layer,quality,depth=0.0,load_factor=1.0):
 		swarf.scale_amount_curve = taper
 		swarf.color = Color("c39663" if layer==0 else ("a9ddff" if layer==2 else "c4b9a5"))
 	# Chips give way to finer dust as the flights carry powder out of the bore.
-	var bite = smoothstep(0.12,0.94,depth)*clampf(load_factor,0,1)
+	var compression = smoothstep(0.15,1.42,load_factor)
+	var pulse = pow(maxf(0.0,cos(phase)),6.0)*compression
+	var bite = smoothstep(0.12,0.94,depth)*clampf(load_factor,0.0,1.0)
+	# Modulate velocity, not particle count (resizing restarts an emitter).
+	swarf.spread = 74.0-24.0*compression+9.0*pulse
 	spill_powder(at,normal,depth,bite,quality)
 	swarf.scale_amount_max = lerpf(0.29,0.15,bite)
-	swarf.initial_velocity_max = lerpf(1.45,2.6,bite)
+	swarf.initial_velocity_max = lerpf(1.45,2.6,bite)+0.72*pulse
 	if not drill_dust:
 		prepare_mist()
 		drill_dust = CPUParticles3D.new()
@@ -416,14 +420,14 @@ func cutting(at,normal,layer,quality,depth=0.0,load_factor=1.0):
 	drill_dust.position = at+normal*0.085
 	drill_dust.direction = normal
 	drill_dust.initial_velocity_min = 0.24
-	drill_dust.initial_velocity_max = 0.54+0.82*bite
+	drill_dust.initial_velocity_max = 0.54+0.82*bite+0.44*pulse
 	drill_dust.scale_amount_min = 0.19
 	drill_dust.scale_amount_max = 0.29+0.49*bite
-	drill_dust.color = Color(swarf.color,0.08+0.42*bite)
+	drill_dust.color = Color(swarf.color,0.08+bite*(0.28+0.14*compression+0.08*pulse))
 	drill_dust.emitting = bite>0.04
 	swarf.position = at+normal*0.048
 	swarf.direction = normal
-	if not swarf.emitting: swarf.emitting = true
+	swarf.emitting = load_factor>0.08
 
 func sift(origin,velocity,tint,mud):
 	if mud>=0.88 or DisplayServer.get_name()=="headless": return
