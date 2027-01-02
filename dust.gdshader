@@ -15,13 +15,17 @@ void vertex() {
 	vec3 ray = center-lamp_origin;
 	float along = dot(ray,lamp_axis);
 	float radius = length(ray-lamp_axis*along)/max(0.01,along);
-	float lit = 1.0-smoothstep(0.22*scatter.y,scatter.y,radius);
+	float lit = (1.0-smoothstep(0.22*scatter.y,scatter.y,radius))*smoothstep(0.05,0.22,along);
 	fade = smoothstep(0.65,1.85,-center.z) * (0.006+1.65*scatter.x*lit*lit*lamp_power)/(1.0+0.043*center.z*center.z);
 	tint = shaft_tint.rgb;
 	if (disturbance.w>0.0 && along>0.0 && lamp_power>0.0) {
 		vec3 delta = MODEL_MATRIX[3].xyz-disturbance.xyz;
 		float cloud = (1.0-smoothstep(0.18,2.1,length(delta)))*disturbance.w;
-		center.y += cloud*0.057*sin(4.0*delta.x+disturbance.w*5.2);
+		// A small swirl in world space remains stable when turning the camera.
+		vec3 drift = vec3(cos(delta.y*5.2+disturbance.w*3.7),
+			sin(4.0*delta.x+disturbance.w*5.2),sin(delta.z*5.4+disturbance.w*4.3));
+		center += mat3(VIEW_MATRIX)*drift*cloud*0.074;
+		size *= 1.0+0.36*cloud*lit;
 		float alignment = clamp(along/max(0.01,length(ray)),0.0,1.0);
 		float phase = 0.54+0.72*pow(alignment,12.0);
 		float scatter_light = cloud*lit*lamp_power;

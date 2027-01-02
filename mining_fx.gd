@@ -87,6 +87,8 @@ func burst(hit,normal,layer,tint,tool,ore,reduced,partial=false,incoming=Vector3
 		# Only loosen a little dust here. The soil leaves the blade on release.
 		if not reduced: plume(origin,drift,tint,true,true,get_parent().tool.mud)
 		return
+	if not partial and not reduced and layer in [1,2,5,7]:
+		loosen(hit+normal*0.65)
 	if partial:
 		spray(origin,eject,layer,tint.lightened(0.12),2 if reduced else 6,SPEED[layer]*0.69,fast,false,true)
 		if not reduced:
@@ -419,16 +421,73 @@ func dump_soil(origin,velocity,tint,loaded=false,mud=0.0,catch_time=0.0):
 	# Reuse the capped physics pool. This material cannot be picked up.
 	scatter(to_local(origin),Vector3.UP,0,tint,velocity,loaded,mud,false,catch_time)
 
+func reserve_chip():
+	if cursor==chips.size():
+		var node = MeshInstance3D.new()
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		node.material_override = StandardMaterial3D.new()
+		add_child(node)
+		chips.append({"node":node,"life":0.0})
+	var chip = chips[cursor]
+	cursor = (cursor+1)%16
+	return chip
+
+# At most one delayed release. A subsequent drill pulse cannot postpone it.
+var grit_delay = 0.0
+var grit_origin = Vector3.ZERO
+var grit_cooldown = 0.0
+
+func loosen(origin):
+	var g = get_parent()
+	if origin.y> -6.0 or g.tool.reduced or g.graphics.quality==0 or grit_delay>0 or grit_cooldown>0: return
+	grit_origin = origin
+	grit_delay = 0.23
+	set_physics_process(true)
+
+func shed_grit(space):
+	var g = get_parent()
+	if g.tool.reduced or g.graphics.quality==0 or g.camera.global_position.distance_squared_to(grit_origin)>36: return 0
+	# Probe only at release, once the excavation has updated the collider.
+	ray.collision_mask = 1
+	ray.from = grit_origin
+	ray.to = grit_origin+Vector3.UP*3.65
+	var roof = space.intersect_ray(ray)
+	if not roof or roof.collider!=g.terrain or roof.normal.y> -0.54: return 0
+	var source = roof.position+roof.normal*0.064
+	if source.distance_squared_to(g.camera.global_position)<0.36: return 0
+	var count = 2 if g.graphics.quality==2 else 1
+	for i in count:
+		var chip = reserve_chip()
+		chip.node.mesh = shard(1,1+i)
+		chip.node.global_position = source
+		chip.layer = 1
+		chip.earth = false
+		chip.thrown = false
+		chip.dusted = true
+		chip.resting = false
+		chip.mud = 0.0
+		chip.life = 1.8
+		chip.fade = 0.32
+		chip.size = 0.46-0.15*i
+		chip.node.scale = Vector3.ONE*chip.size
+		chip.velocity = Vector3(0.19-0.41*i,-0.24-0.46*i,0.12)
+		chip.axis = Vector3(0.28,1,0.61).normalized()
+		chip.spin = 7.3-13.6*i
+		var mat = chip.node.material_override
+		mat.vertex_color_use_as_albedo = true
+		mat.albedo_texture = preload("res://nature/rock_face.res")
+		mat.uv1_triplanar = true
+		mat.uv1_scale = Vector3.ONE*3.2
+		mat.roughness = 0.86
+		mat.metallic = 0.0
+		mat.albedo_color = g.terrain.strata(source.y,roof.normal.y).lightened(0.37)
+		chip.node.show()
+	set_process(true)
+	return count
+
 func scatter(origin,normal,layer,tint,throw_velocity=Vector3.ZERO,loaded=false,mud=0.0,partial=false,catch_time=0.0):
 	for i in 4:
-		if cursor==chips.size():
-			var node = MeshInstance3D.new()
-			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			node.material_override = StandardMaterial3D.new()
-			add_child(node)
-			chips.append({"node":node,"life":0.0})
-		var chip = chips[cursor]
-		cursor = (cursor+1)%16
+		var chip = reserve_chip()
 		chip.node.mesh = shard(layer,i if layer!=0 else 0)
 		chip.thrown = loaded
 		chip.mud = mud
@@ -483,7 +542,7 @@ func _process(dt):
 	if bounce:
 		bounce.light_energy = 0.62*pow(remaining/0.14,2)
 		bounce.visible = remaining>0
-	var active = remaining>0
+	var active = remaining>0 or grit_delay>0
 	for chip in chips:
 		if chip.life<=0: continue
 		chip.life -= dt
@@ -494,7 +553,7 @@ func _process(dt):
 		active = true
 		node.scale = Vector3.ONE*chip.size*smoothstep(0.0,chip.fade,chip.life)
 	set_process(active)
-	if not active and not loose_floor: set_physics_process(false)
+	if not active and not loose_floor and grit_cooldown<=0: set_physics_process(false)
 
 func _physics_process(dt):
 	dust_delay = maxf(0,dust_delay-dt)
@@ -503,9 +562,14 @@ func _physics_process(dt):
 	var moved = terrain.revision!=last_revision
 	last_revision = terrain.revision
 	var space = get_world_3d().direct_space_state
-	if loose_floor:
-		resettle(space)
-		if not is_processing(): set_physics_process(false)
+	grit_cooldown = maxf(0.0,grit_cooldown-dt)
+	if grit_delay>0:
+		grit_delay = maxf(0,grit_delay-dt)
+		if grit_delay==0:
+			shed_grit(space)
+			grit_cooldown = 0.55
+	if loose_floor: resettle(space)
+	if not is_processing() and grit_cooldown<=0 and grit_delay<=0: set_physics_process(false)
 	for chip in chips:
 		if chip.life<=0 or (chip.resting and not moved): continue
 		chip.resting = false
@@ -523,8 +587,7 @@ func _physics_process(dt):
 			var tangent = chip.velocity.slide(n)
 			if not chip.earth and skip_delay<=0 and -chip.velocity.dot(n)>2.2:
 				var audio = get_parent().sound
-				audio.players.stone_skip.pitch_scale = 1.35-0.29*chip.size
-				audio.play("stone_skip")
+				audio.play_at(contact.position,audio.clips.stone_skip,1.35-0.29*chip.size,-23.0+3.0*minf(chip.size,1.5))
 				skip_delay = 0.13
 			# Loose dirt sticks on first contact. Stone skips and rolls, with
 			# smaller chips losing less energy to deformation.

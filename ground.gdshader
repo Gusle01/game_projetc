@@ -246,11 +246,19 @@ void fragment() {
 		rough = mix(rough,0.19,feed*(1.0-smoothstep(0.02,0.13,channel)));
 	}
 	wet = min(1.0,wet+0.58*seep);
+	vec3 water_slope = vec3(0.0);
 	if (flowing && seep>0.06 && dist<7.0) {
 		float trail = (world.x+world.z)*26.0+0.7*sin(world.y*4.0+chips.r);
 		float runnel = smoothstep(0.74,0.99,cos(trail));
 		float film = smoothstep(0.1,0.98,sin(world.y*6.0+TIME*2.2+trail*0.16));
-		wet = min(1.0,wet+runnel*film*seep*close*0.64);
+		// Narrow reflective rivulets, with a thicker front moving down the face.
+		float head = pow(film,4.0)*runnel*seep;
+		float stream = runnel*film*seep*close;
+		float strength = 1.0-smoothstep(3.0,7.0,dist);
+		wet = min(1.0,wet+stream*0.78);
+		rough = mix(rough,0.14,stream*strength);
+		vec3 across = vec3(n.z,0.0,-n.x);
+		water_slope = (across*1.7*sin(trail)*stream+vec3(0.0,-0.36*head,0.0))*strength;
 	}
 	base *= mix(vec3(1.0),vec3(1.15,0.92,0.76),depth_mix*smoothstep(0.1,0.83,sin(bedding*2.35)));
 	base = base*(1.0-0.54*crack)+vec3(0.21,0.185,0.14)*calcite;
@@ -303,7 +311,7 @@ void fragment() {
 	float determinant = dot(dx,r1);
 	vec3 slope = r1*dFdx(relief)+r2*dFdy(relief);
 	NORMAL = normalize(NORMAL-sign(determinant)*slope/max(abs(determinant),0.000001));
-	NORMAL = normalize(NORMAL+mat3(VIEW_MATRIX)*(detail-n*dot(detail,n)));
+	NORMAL = normalize(NORMAL+mat3(VIEW_MATRIX)*(detail-n*dot(detail,n)+water_slope));
 	if (blast_radius > 0.0) {
 		float d = distance(world, aim);
 		float edge = 1.0 - smoothstep(0.025, 0.09, abs(d-blast_radius));
@@ -537,7 +545,7 @@ void fragment() {
 	if (groundwater && world.y < -6.0 && n.y>0.72 && close>0.0) {
 		float floor_mask = smoothstep(0.72,0.96,n.y)*close;
 		float hollow = noise2(world.xz*1.14+vec2(world.y*0.47))+0.31*(coarse.g-0.5)+0.085*grit;
-		float water = smoothstep(0.51,0.62,hollow)*0.57;
+		float water = smoothstep(0.54,0.68,hollow)*0.36;
 		float mud_rim = 0.0;
 		for (int i=0;i<puddle_count;i++) {
 			vec4 puddle = puddles[i];
@@ -548,13 +556,19 @@ void fragment() {
 			water = max(water,level*(1.0-smoothstep(puddle.w*0.76,puddle.w,edge)));
 		}
 		vec2 wave = vec2(0.0);
+		float crest_light = 0.0;
 		if (splash.w>0.0 && abs(world.y-splash.y)<0.17) {
 			vec2 offset = world.xz-splash.xz;
-			float radius = length(offset);
+			float radius = length(offset)+0.008*grit+0.014*(chips.r-0.5);
 			float age = 1.25-splash.w;
 			float crest = radius-age*0.59;
 			float motion = sin(crest*68.0)*smoothstep(-0.29,-0.09,crest)*(1.0-smoothstep(0.0,0.09,crest));
+			// A smaller crest follows the leading ring; both fade at the shore.
+			float tail = radius-age*0.39;
+			motion += sin(tail*95.0)*smoothstep(-0.11,-0.05,tail)*(1.0-smoothstep(0.0,0.05,tail))*0.46;
 			wave = offset/max(0.001,radius)*motion*0.38*splash.w;
+			float facing = dot(offset/max(0.001,radius),vec2(0.67,-0.74));
+			crest_light = max(0.0,motion*facing+0.14*abs(motion))*splash.w*(0.47+0.52*chips.r);
 			water = max(water,smoothstep(0.0,0.42,splash.w)*(1.0-smoothstep(0.37,0.53,radius+0.06*grit)));
 		}
 		base = mix(base,vec3(0.19,0.114,0.066)*(0.86+0.24*grit),floor_mask*mud_rim*0.66);
@@ -565,7 +579,24 @@ void fragment() {
 		NORMAL = normalize(mix(NORMAL,film,0.95*pool));
 		float fresnel = pow(1.0-clamp(dot(NORMAL,VIEW),0.0,1.0),3.0);
 		vec3 reflected = reflect(-VIEW,NORMAL);
-		float glint = smoothstep(0.55,0.97,reflected.y+reflected.z*0.34);
+		vec3 ray = VERTEX-lamp_origin;
+		vec3 lamp_dir = ray/max(0.001,length(ray));
+		float cone = smoothstep(0.68+0.22*spot_focus,0.97,dot(lamp_dir,lamp_axis));
+		float glint = pow(max(0.0,dot(reflected,-lamp_dir)),24.0)*cone;
+		float bank = meniscus*floor_mask*(0.36+0.64*grit);
+		base += vec3(0.057,0.071,0.078)*bank*(0.4+fresnel);
+		// Approximate the reflected wet rock with a single projected cliff sample.
+		// A broken ring stays visible at grazing angles outside the direct glint.
+		if (flowing && pool>0.15 && dist<6.0) {
+			vec3 bounce = mat3(INV_VIEW_MATRIX)*reflected;
+			vec2 reflected_uv = world.xz*0.16+0.64*bounce.xz/max(0.32,bounce.y);
+			vec3 ceiling = textureLod(cliff,reflected_uv,2.6).rgb;
+			float reflectance = smoothstep(0.25,0.93,pool)*(1.0-smoothstep(4.0,6.0,dist));
+			base = mix(base,ceiling*vec3(0.62,0.81,0.91),reflectance*(0.32+0.46*fresnel));
+			EMISSION += vec3(0.018,0.035,0.049)*lamp_power*reflectance*(0.38+0.62*cone);
+		}
+		EMISSION += vec3(0.28,0.29,0.27)*lamp_power*pool*glint;
+		EMISSION += vec3(0.15,0.21,0.26)*lamp_power*pool*crest_light*(0.38+0.62*cone);
 		EMISSION += pool*lamp_power*vec3(0.12,0.175,0.205)*(0.10+fresnel+0.38*glint)/(1.0+dist*dist*0.09);
 		base *= mix(vec3(1.0),vec3(0.51,0.64,0.68),pool);
 	}

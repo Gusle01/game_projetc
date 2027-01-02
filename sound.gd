@@ -341,6 +341,15 @@ func _ready():
 var impacts = []
 
 func ore_impact(point,soft,strength,kg):
+	var clip = clips.earth_fall if soft else clips.stone_skip
+	play_at(point,clip,clampf(1.28-0.34*kg,0.69,1.2),lerpf(-24,-9,strength))
+
+func drip_at(point,pitch):
+	var deep = smoothstep(8,380,-point.y)
+	play_at(point,clips.drip,pitch*(1.0-0.15*deep),-22.0+deep*2.0)
+
+# Drops, ore and small rock strikes share four spatial voices and the mine bus.
+func play_at(point,clip,pitch,db):
 	if muted or effects<=0 or DisplayServer.get_name()=="headless": return
 	var voice
 	for slot in impacts:
@@ -355,10 +364,10 @@ func ore_impact(point,soft,strength,kg):
 		voice.max_distance = 12.0
 		add_child(voice)
 		impacts.append(voice)
-	voice.stream = clips.earth_fall if soft else clips.stone_skip
+	voice.stream = clip
 	voice.global_position = point
-	voice.pitch_scale = clampf(1.28-0.34*kg,0.69,1.2)
-	voice.volume_db = lerpf(-24,-9,strength)+linear_to_db(effects/100.0)
+	voice.pitch_scale = pitch
+	voice.volume_db = db+linear_to_db(effects/100.0)
 	voice.play()
 
 func set_mix(music_level,effects_level):
@@ -545,9 +554,10 @@ func ambience(dt,depth,daylight,rain=0.0):
 	region = layer(depth)
 	next_call -= dt
 	if next_call>0 or muted or rain>0.3: return
-	next_call = randf_range(3.2,7.1)
+	var deep = smoothstep(12,420,depth)
+	next_call = randf_range(3.2,7.1)*(1.0+deep*0.29)
 	var key = "cricket" if region==0 and daylight<=0.5 else AMBIENT[region]
-	players[key].pitch_scale = randf_range(0.87,1.1)
+	players[key].pitch_scale = randf_range(0.87,1.1)*(1.0-0.14*deep)
 	play(key)
 
 # Seamless motor whine and a separate pneumatic rattle. Only the
@@ -658,7 +668,7 @@ func space(amount,room,openness=0.0,depth=0.0,span=1.0,length=1.0):
 	reflections.tap1_delay_ms = 4.0+ms_per_metre*lerpf(1.0,8.0,width)
 	reflections.tap2_delay_ms = reflections.tap1_delay_ms+ms_per_metre*maxf(length,span)
 	reflections.tap1_level_db = -12.0-4.0*width+linear_to_db(maxf(wet*2.6,0.001))
-	reflections.tap2_level_db = reflections.tap1_level_db-4.0
+	reflections.tap2_level_db = reflections.tap1_level_db-4.0+1.8*deep
 	last_span = width
 	last_size = size
 	last_mix = wet
@@ -667,7 +677,7 @@ func space(amount,room,openness=0.0,depth=0.0,span=1.0,length=1.0):
 	reverb.damping = lerpf(0.65,0.36,size)+0.075*(1.0-width)
 	# Long narrow galleries absorb more high frequencies than open chambers.
 	var gallery = (1.0-width)*size
-	reverb.damping += gallery*0.13
+	reverb.damping += gallery*0.13+deep*0.048
 	reverb.room_size = lerpf(0.46,0.90,size)-0.09*gallery
 	reverb.spread = lerpf(0.32,0.85,size)+0.15*width
 	reverb.hipass = lerpf(0.18,0.04,size)

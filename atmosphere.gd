@@ -142,6 +142,39 @@ func setup(owner):
 	seepage.setup(game,self)
 	update(0.0)
 
+var adaptation = 0.0
+var suspended: FogVolume
+
+# Adapt the indirect light only. The lamp, menus and sun keep their settings.
+func adjust_vision(dt,deep,quiet):
+	if quiet or blend<=0.01:
+		adaptation = 0.0
+		return 0.0
+	var light = clampf(brightness*0.01,0,1) if enabled else 0.0
+	var target = blend*(1.0-light*(0.71+0.21*reflection))
+	var rate = 0.42 if target>adaptation else 2.8
+	adaptation = lerpf(adaptation,target,1.0-exp(-dt*rate))
+	return blend*adaptation*lerpf(0.052,0.036,deep)
+
+# Reuse a single local volume, illuminated by the existing shadowed lights.
+func update_cloud(active,ventilated):
+	if not active or dust_age<=0.0:
+		if suspended: suspended.hide()
+		return
+	if not suspended:
+		suspended = FogVolume.new()
+		suspended.shape = RenderingServer.FOG_VOLUME_SHAPE_ELLIPSOID
+		suspended.material = FogMaterial.new()
+		suspended.material.edge_fade = 0.68
+		add_child(suspended)
+	var t = 1.0-dust_age/maxf(0.001,dust_duration)
+	suspended.global_position = cloud_position()
+	suspended.size = Vector3(1.45,0.97,1.45)*(0.54+1.42*t)
+	suspended.material.density = dust_age*0.093*(1.0-t)*(0.24 if ventilated else 1.0)
+	suspended.material.albedo = dust_tint
+	suspended.show()
+
+var dust_tint = Color.WHITE
 var dust_age = 0.0
 var dust_hit = Vector3.ZERO
 
@@ -154,7 +187,8 @@ func disturb(point,water,normal=Vector3.UP,color=Color.WHITE):
 	dust_normal = normal.normalized()
 	dust_duration = 1.55*(1.0-0.72*water)
 	dust_age = dust_duration
-	dust.mesh.material.set_shader_parameter("impact_tint",Color.WHITE.lerp(color,0.46))
+	dust_tint = Color.WHITE.lerp(color,0.46)
+	dust.mesh.material.set_shader_parameter("impact_tint",dust_tint)
 
 func cloud_position():
 	var t = 1.0-dust_age/maxf(0.001,dust_duration)
@@ -262,14 +296,15 @@ func update(dt):
 	town.sun.light_energy = town.surface_sun*(1.0-blend)
 	town.sun.visible = not game.lodge.inside and town.sun.light_energy>0.0
 	var deep = smoothstep(18.0,390.0,depth)
-	if advanced: beam.light_volumetric_fog_energy = lerpf(1.05,1.65,deep)
+	var adapted = adjust_vision(dt,deep,quiet)
+	if advanced: beam.light_volumetric_fog_energy = lerpf(1.05,1.65,deep)*(1.0+0.36*spot)
 	if game.lodge.inside:
 		env.ambient_light_color = Color("bfd1df")
 		env.ambient_light_energy = 0.16+town.daylight*0.09
 		game.lodge.interior.lighting(town.daylight,town.weather.rain,shadows)
 	else:
 		env.ambient_light_color = town.surface_tint.lerp(Color("a2b6c9").lerp(palette,0.14),blend)
-		env.ambient_light_energy = lerpf(town.surface_ambient,0.15-0.072*deep,blend)
+		env.ambient_light_energy = lerpf(town.surface_ambient,0.15-0.072*deep,blend)+adapted
 	var exterior = 0.0 if game.lodge.inside else 1.0-blend
 	var haze = town.weather.surface_fog()
 	var gold = town.twilight
@@ -322,6 +357,7 @@ func update(dt):
 		dust_age = maxf(0.0,dust_age-dt) if floating else 0.0
 		var center = cloud_position()
 		dust.mesh.material.set_shader_parameter("disturbance",Vector4(center.x,center.y,center.z,dust_age))
+	update_cloud(advanced and floating and quality==2,game.building.services.ventilated)
 	var motes = 128 if quality==2 else 58
 	if dust.amount!=motes: dust.amount = motes
 	dust.mesh.material.set_shader_parameter("shaft_tint",mineral_haze)
@@ -337,8 +373,8 @@ func update(dt):
 		var jumped = dust.global_position.distance_squared_to(pos)>100
 		dust.global_position = pos
 		if jumped or not dust.emitting: dust.restart()
-	dust.visible = floating
-	dust.emitting = floating
+	if dust.visible!=floating: dust.visible = floating
+	if dust.emitting!=floating: dust.emitting = floating
 	art.show_room(room)
 	var space = cavity_size() if blend>0 else 0.0
 	game.sound.space(blend,room>=0,space,depth,enclosing_span,longest_span)

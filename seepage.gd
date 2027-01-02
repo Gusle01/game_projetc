@@ -13,10 +13,12 @@ var age = 0.0
 var flight = 0.0
 var splash_age = -1.0
 var revision = -1
+var query = PhysicsRayQueryParameters3D.new()
 const GRAVITY = 9.81
 
 func setup(owner,parent):
 	game = owner
+	query.collision_mask = 1
 	var mesh = SphereMesh.new()
 	mesh.radial_segments = 10
 	mesh.rings = 5
@@ -64,7 +66,11 @@ func update(dt,enabled):
 	if drop.visible:
 		age += dt
 		var t = maxf(0.0,age-0.23)
-		drop.scale = Vector3(0.037,0.053+0.052*t,0.037)*smoothstep(0.0,0.23,age)
+		# A suspended bead stretches at the neck and rounds out after release.
+		var neck = smoothstep(0.12,0.23,age)*(1.0-smoothstep(0.0,0.09,t))
+		var stretch = 1.0+0.74*neck+0.13*sin(35*t)*exp(-4.0*t)
+		var width = 0.041/sqrt(stretch)
+		drop.scale = Vector3(width,0.050*stretch,width)*smoothstep(0.0,0.23,age)
 		drop.global_position = origin+Vector3.DOWN*(0.018+0.5*GRAVITY*t*t)
 		if t>=flight:
 			drop.hide()
@@ -75,8 +81,7 @@ func update(dt,enabled):
 				ripple = floor_point
 				accumulate(floor_point)
 				revision = game.terrain.revision
-				game.sound.players.drip.pitch_scale = clampf(1.2-0.21*flight,0.86,1.15)
-				game.sound.play("drip")
+				game.sound.drip_at(floor_point,clampf(1.2-0.21*flight,0.86,1.15))
 				splash_age = 0.0
 				mark()
 		return
@@ -88,7 +93,9 @@ func update(dt,enabled):
 		wait = 1.55+0.17*(index%5) if start(eye,eye+game.player.global_basis*offset) else 0.53
 
 func trace(a,b):
-	return game.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(a,b,1))
+	query.from = a
+	query.to = b
+	return game.get_world_3d().direct_space_state.intersect_ray(query)
 
 func start(eye,p):
 	if trace(eye,p): return false
@@ -195,7 +202,7 @@ func flow(dt,active):
 		splash_age = 0
 		revision = game.terrain.revision
 		mark()
-	game.sound.play("drip")
+	game.sound.drip_at(bed.position,0.94+0.03*(pulses%3))
 
 func mud_at(feet):
 	var drag = 0.0
@@ -240,8 +247,7 @@ func basins(dt):
 			ripple = feet
 			splash_age = 0.0
 			revision = pool_revision
-			game.sound.players.drip.pitch_scale = 0.76
-			game.sound.play("drip")
+			game.sound.drip_at(feet,0.76)
 			mark()
 	pool_clock = 0.0
 	if dirty: publish()
